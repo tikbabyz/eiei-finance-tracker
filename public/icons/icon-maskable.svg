@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="50%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#06b6d4" />
+    </linearGradient>
+  </defs>
+
+  <!-- Full Bleed Background for Maskable Icon -->
+  <rect width="512" height="512" fill="url(#bg)" />
+
+  <!-- Safe Zone Content (80% Center) -->
+  <rect x="100" y="110" width="312" height="290" rx="32" fill="#ffffff" opacity="0.95" />
+  <path d="M100 170 C 100 137, 127 110, 160 110 L 352 110 C 385 110, 412 137, 412 170 L 412 200 L 100 200 Z" fill="#6366f1" />
+
+  <!-- Coin Clasp -->
+  <circle cx="370" cy="260" r="30" fill="#f59e0b" />
+  <circle cx="370" cy="260" r="20" fill="#fbbf24" />
+  <text x="370" y="269" font-size="22" font-family="system-ui, sans-serif" font-weight="bold" text-anchor="middle" fill="#78350f">฿</text>
+</svg>

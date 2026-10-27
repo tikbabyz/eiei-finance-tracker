@@ -1,0 +1,32 @@
+import { TransactionType } from './transaction';
+
+export interface FinancialSummary {
+  totalIncome: number;
+  totalExpense: number;
+  netBalance: number;
+  transactionCount: number;
+  incomeCount: number;
+  expenseCount: number;
+}
+
+export interface CategoryBreakdownItem {
+  categoryId: string;
+  categoryName: string;
+  categoryType: TransactionType;
+  color: string;
+  icon: string;
+  totalAmount: number;
+  percentage: number;
+  transactionCount: number;
+}
+
+export type TimeFilterPeriod = 'all' | 'today' | 'this_week' | 'this_month' | 'this_year' | 'custom';
+
+export interface TransactionFilter {
+  period: TimeFilterPeriod;
+  startDate?: string;
+  endDate?: string;
+  type?: 'all' | TransactionType;
+  categoryId?: string;
+  searchQuery?: string;
+}

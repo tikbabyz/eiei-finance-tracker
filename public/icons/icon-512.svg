@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="50%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#06b6d4" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-opacity="0.35" flood-color="#1e1b4b" />
+    </filter>
+  </defs>
+
+  <!-- Background Base -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+
+  <!-- Inner Glowing Container -->
+  <rect x="76" y="96" width="360" height="320" rx="36" fill="#ffffff" filter="url(#shadow)" opacity="0.96" />
+
+  <!-- Wallet / Finance Graphic -->
+  <path d="M120 160 C 120 142, 134 128, 152 128 L 360 128 C 378 128, 392 142, 392 160 L 392 352 C 392 370, 378 384, 360 384 L 152 384 C 134 384, 120 370, 120 352 Z" fill="#ffffff" />
+  
+  <!-- Modern Flap -->
+  <path d="M120 180 C 120 155, 140 136, 165 136 L 347 136 C 372 136, 392 155, 392 180 L 392 205 L 120 205 Z" fill="#6366f1" />
+  
+  <!-- Accent Card -->
+  <rect x="156" y="235" width="200" height="40" rx="10" fill="#f1f5f9" />
+  <circle cx="180" cy="255" r="10" fill="#10b981" />
+  <rect x="204" y="249" width="120" height="12" rx="6" fill="#94a3b8" />
+
+  <!-- Coin Clasp -->
+  <circle cx="360" cy="270" r="28" fill="#f59e0b" filter="url(#shadow)" />
+  <circle cx="360" cy="270" r="18" fill="#fbbf24" />
+  <text x="360" y="278" font-size="20" font-family="system-ui, sans-serif" font-weight="bold" text-anchor="middle" fill="#78350f">฿</text>
+</svg>

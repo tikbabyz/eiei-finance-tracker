@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="50%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#06b6d4" />
+    </linearGradient>
+  </defs>
+
+  <rect width="192" height="192" rx="42" fill="url(#bg)" />
+
+  <!-- Inner Card -->
+  <rect x="28" y="36" width="136" height="120" rx="14" fill="#ffffff" />
+  <path d="M28 54 C 28 44, 36 36, 46 36 L 146 36 C 156 36, 164 44, 164 54 L 164 68 L 28 68 Z" fill="#6366f1" />
+
+  <!-- Coin Clasp -->
+  <circle cx="148" cy="100" r="14" fill="#f59e0b" />
+  <circle cx="148" cy="100" r="9" fill="#fbbf24" />
+  <text x="148" y="104" font-size="10" font-family="system-ui, sans-serif" font-weight="bold" text-anchor="middle" fill="#78350f">฿</text>
+</svg>
