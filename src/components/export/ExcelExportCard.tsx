@@ -1,29 +1,154 @@
 'use client';
 
-import React from 'react';
-import { FileSpreadsheet, Download, ShieldCheck, CheckCircle2, Layers } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { FileSpreadsheet, Download, ShieldCheck, Layers } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { AnalyticsEngine } from '../../services/analytics/AnalyticsEngine';
+import { ExcelExportService } from '../../services/excel/ExcelExportService';
+import { TransactionFilter } from '../../types/analytics';
 import { Button } from '../ui/Button';
 import { TimeFilterBar } from '../dashboard/TimeFilterBar';
+import { formatThaiDateAD, getTodayDateString } from '../../utils/dateUtils';
+import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+
+const PERIOD_LABEL_MAP: Record<TransactionFilter['period'], string> = {
+  all: 'ทั้งหมด',
+  today: 'วันนี้',
+  this_week: 'สัปดาห์นี้',
+  this_month: 'เดือนนี้',
+  this_year: 'ปีนี้',
+  custom: 'กำหนดเอง',
+};
+
+function formatThb(val: number): string {
+  return new Intl.NumberFormat('th-TH', {
+    style: 'currency',
+    currency: 'THB',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(val);
+}
 
 export const ExcelExportCard: React.FC = () => {
-  const { exportExcel, isExporting, summary, filteredTransactions } = useFinance();
+  const {
+    transactions,
+    categories,
+    budgets,
+    savingsGoals,
+    debts,
+    plannerTasks,
+    addToast,
+  } = useFinance();
 
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('th-TH', {
-      style: 'currency',
-      currency: 'THB',
-      minimumFractionDigits: 2,
-    }).format(val);
+  // Independent local filter so Excel export NEVER mutates Dashboard's global filter
+  const [localFilter, setLocalFilter] = useState<TransactionFilter>({
+    period: 'this_month',
+    type: 'all',
+  });
+  const [isExportingLocal, setIsExportingLocal] = useState(false);
+
+  const localTransactions = useMemo(
+    () => AnalyticsEngine.filterTransactions(transactions, localFilter, categories),
+    [transactions, localFilter, categories]
+  );
+
+  const localSummary = useMemo(
+    () => AnalyticsEngine.calculateSummary(localTransactions),
+    [localTransactions]
+  );
+
+  const handleLocalFilterChange = (patch: Partial<TransactionFilter>) => {
+    setLocalFilter((prev) => ({ ...prev, ...patch }));
   };
 
+  const handleExportExcel = async () => {
+    SoundSynthesizer.playClickSound();
+    setIsExportingLocal(true);
+    try {
+      const { start, end } = AnalyticsEngine.getDateRangeForPeriod(
+        localFilter.period,
+        localFilter.startDate,
+        localFilter.endDate
+      );
+      const dateRangeLabel =
+        start && end
+          ? `${formatThaiDateAD(start)} ถึง ${formatThaiDateAD(end)}`
+          : 'ข้อมูลทั้งหมด';
+
+      const blob = await ExcelExportService.exportToExcel(
+        localTransactions,
+        categories,
+        {
+          periodLabel: PERIOD_LABEL_MAP[localFilter.period] || localFilter.period,
+          dateRangeLabel,
+          generatedAt: new Date().toLocaleString('th-TH'),
+        },
+        {
+          budgets,
+          savingsGoals,
+          debts,
+          plannerTasks,
+        }
+      );
+
+      const dateStr = getTodayDateString();
+      ExcelExportService.downloadExcelBlob(blob, `CPK_Finance_Report_${dateStr}.xlsx`);
+      addToast('ส่งออกรายงาน Excel ครบชุดเรียบร้อยแล้ว', 'success');
+    } catch (error) {
+      console.error('[ExcelExportCard] Export failed:', error);
+      addToast('เกิดข้อผิดพลาดในการสร้างไฟล์ Excel', 'error');
+    } finally {
+      setIsExportingLocal(false);
+    }
+  };
+
+  const sheetItems = [
+    {
+      num: 1,
+      name: 'สรุปภาพรวม',
+      desc: 'KPI รายรับ-รายจ่าย สุทธิ อัตราออม และตารางสัดส่วนรายหมวดหมู่',
+    },
+    {
+      num: 2,
+      name: 'รายการธุรกรรม',
+      desc: `รายการทั้งหมดในช่วงที่เลือก (${localTransactions.length} รายการ) พร้อมแถวสรุปยอด`,
+    },
+    {
+      num: 3,
+      name: 'งบประมาณ',
+      desc: `แผนงบประมาณรายเดือนและวงเงินรายหมวด (${budgets.length} เดือน)`,
+    },
+    {
+      num: 4,
+      name: 'เป้าหมายออม',
+      desc: `ความคืบหน้าและยอดคงเหลือของเป้าหมายการออม (${savingsGoals.length} เป้าหมาย)`,
+    },
+    {
+      num: 5,
+      name: 'หนี้สิน/ผ่อนชำระ',
+      desc: `ยอดคงเหลือ อัตราดอกเบี้ย และวันครบกำหนดผ่อนชำระ (${debts.length} รายการ)`,
+    },
+    {
+      num: 6,
+      name: 'แผนชีวิตประจำวัน',
+      desc: `กิจกรรม วันที่ เวลา ความสำคัญ และงบประมาณการ (${plannerTasks.length} กิจกรรม)`,
+    },
+  ];
+
+  const canExport =
+    localTransactions.length > 0 ||
+    budgets.length > 0 ||
+    savingsGoals.length > 0 ||
+    debts.length > 0 ||
+    plannerTasks.length > 0;
+
   return (
-    <div className="glass-card" style={{ padding: '1.5rem', marginBottom: '1.5rem' }}>
+    <div className="fintech-card" data-testid="excel-export-card" style={{ padding: '1.35rem' }}>
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '0.625rem',
+          gap: '0.7rem',
           marginBottom: '1rem',
         }}
       >
@@ -31,111 +156,168 @@ export const ExcelExportCard: React.FC = () => {
           style={{
             width: '38px',
             height: '38px',
-            borderRadius: 'var(--radius-md)',
-            background: 'var(--color-income-gradient)',
+            borderRadius: '11px',
+            backgroundColor: 'var(--color-income-bg)',
+            color: 'var(--color-income)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#ffffff',
+            flexShrink: 0,
           }}
         >
-          <FileSpreadsheet size={22} />
+          <FileSpreadsheet size={20} aria-hidden="true" />
         </div>
         <div>
-          <h3 style={{ fontSize: '1.15rem', fontWeight: 600 }}>
-            ส่งออกไฟล์ Excel (.xlsx) แบบ 2 ชีท
+          <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>
+            ส่งออกรายงาน Excel (.xlsx) สูงสุด 6 แผ่นงาน
           </h3>
-          <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-            สร้างสมุดงาน Excel พร้อมการจัดรูปแบบเซลล์ สูตรคำนวณอัตโนมัติ และแยก 2 แผ่นงาน
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
+            เลือกช่วงเวลาของรายการธุรกรรมได้อิสระโดยไม่กระทบตัวกรองบนหน้าภาพรวม
           </p>
         </div>
       </div>
 
-      {/* Filter range for export */}
-      <TimeFilterBar />
+      {/* Controlled Local Period Filter */}
+      <TimeFilterBar
+        value={localFilter}
+        onChange={handleLocalFilterChange}
+        hideTypeFilter
+        compact
+      />
 
       {/* Export Preview Statistics */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: '1rem',
-          marginBottom: '1.25rem',
-          padding: '1rem',
-          borderRadius: 'var(--radius-md)',
-          backgroundColor: 'var(--bg-app)',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
+          gap: '0.85rem',
+          marginBottom: '1.1rem',
+          padding: '0.95rem',
+          borderRadius: '12px',
+          backgroundColor: 'var(--bg-surface-2)',
           border: '1px solid var(--border-subtle)',
         }}
       >
         <div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>ชีท 1: ภาพรวม & รายรับ</div>
-          <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--color-income)', marginTop: '0.2rem' }}>
-            {summary.incomeCount} รายการ ({formatCurrency(summary.totalIncome)})
-          </div>
-        </div>
-
-        <div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>ชีท 2: รายการรายจ่าย</div>
-          <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--color-expense)', marginTop: '0.2rem' }}>
-            {summary.expenseCount} รายการ ({formatCurrency(summary.totalExpense)})
-          </div>
-        </div>
-
-        <div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>ยอดเงินคงเหลือสุทธิ</div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>รายรับในช่วงที่เลือก</div>
           <div
+            className="stat-number"
+            style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--color-income)', marginTop: '0.15rem' }}
+          >
+            {formatThb(localSummary.totalIncome)}
+          </div>
+          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            {localSummary.incomeCount} รายการ
+          </div>
+        </div>
+
+        <div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>รายจ่ายในช่วงที่เลือก</div>
+          <div
+            className="stat-number"
+            style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--color-expense)', marginTop: '0.15rem' }}
+          >
+            {formatThb(localSummary.totalExpense)}
+          </div>
+          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            {localSummary.expenseCount} รายการ
+          </div>
+        </div>
+
+        <div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>ยอดเงินคงเหลือสุทธิ</div>
+          <div
+            className="stat-number"
             style={{
-              fontSize: '1.1rem',
+              fontSize: '1.05rem',
               fontWeight: 700,
-              color: summary.netBalance >= 0 ? 'var(--color-balance)' : 'var(--color-expense)',
-              marginTop: '0.2rem',
+              color: localSummary.netBalance >= 0 ? 'var(--color-primary)' : 'var(--color-expense)',
+              marginTop: '0.15rem',
             }}
           >
-            {formatCurrency(summary.netBalance)}
+            {formatThb(localSummary.netBalance)}
+          </div>
+          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            รวม {localSummary.transactionCount} รายการ
           </div>
         </div>
       </div>
 
-      {/* Specifications Checklist */}
+      {/* 6 Sheets Checklist */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+          gap: '0.55rem',
+          marginBottom: '1rem',
+        }}
+      >
+        {sheetItems.map((sheet) => (
+          <div
+            key={sheet.num}
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '0.5rem',
+              padding: '0.6rem 0.75rem',
+              borderRadius: '10px',
+              backgroundColor: 'var(--bg-surface-2)',
+              border: '1px solid var(--border-subtle)',
+              fontSize: '0.78rem',
+            }}
+          >
+            <Layers size={14} color="var(--color-primary)" style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+            <div>
+              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                ชีท {sheet.num}: {sheet.name}
+              </div>
+              <div style={{ color: 'var(--text-muted)', marginTop: '0.1rem', lineHeight: 1.35 }}>
+                {sheet.desc}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Security Note + Export Action */}
       <div
         style={{
           display: 'flex',
-          flexDirection: 'column',
-          gap: '0.5rem',
-          fontSize: '0.8125rem',
-          color: 'var(--text-secondary)',
-          marginBottom: '1.5rem',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '0.85rem',
+          paddingTop: '0.85rem',
+          borderTop: '1px solid var(--border-subtle)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Layers size={15} color="var(--color-primary)" />
-          <span>แผ่นงานที่ 1: ตารางสรุปภาพรวมทางการเงิน + ตารางบันทึกรายรับ พร้อมแถวผลรวมสูตร Excel</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Layers size={15} color="var(--color-primary)" />
-          <span>แผ่นงานที่ 2: สรุปค่าใช้จ่ายแยกตามหมวดหมู่ + ตารางบันทึกรายจ่าย พร้อมแถวผลรวมสูตร Excel</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <ShieldCheck size={15} color="var(--color-income)" />
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.45rem',
+            fontSize: '0.78rem',
+            color: 'var(--text-secondary)',
+            flex: '1 1 240px',
+          }}
+        >
+          <ShieldCheck size={16} color="var(--color-income)" style={{ flexShrink: 0 }} aria-hidden="true" />
           <span>
-            <strong>ความปลอดภัย (US-13):</strong> ป้องกัน Formula Injection (ตรวจสอบและใส่เครื่องหมาย Single Quote นำหน้าอักขระ =, +, -, @)
+            ป้องกัน Formula Injection อัตโนมัติสำหรับอักขระสูตร (=, +, -, @) ในทุกเซลล์ข้อความ
           </span>
         </div>
-      </div>
 
-      {/* Export Action Button */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <Button
           variant="success"
-          size="lg"
-          isLoading={isExporting}
-          onClick={exportExcel}
-          disabled={filteredTransactions.length === 0}
-          icon={<Download size={18} />}
+          size="md"
+          isLoading={isExportingLocal}
+          onClick={handleExportExcel}
+          disabled={!canExport}
+          icon={<Download size={17} aria-hidden="true" />}
         >
-          {filteredTransactions.length === 0
-            ? 'ไม่มีข้อมูลสำหรับส่งออก'
-            : `ดาวน์โหลดไฟล์ Excel (${filteredTransactions.length} รายการ)`}
+          {canExport
+            ? `ดาวน์โหลดไฟล์ Excel (${localTransactions.length} รายการ)`
+            : 'ยังไม่มีข้อมูลสำหรับส่งออก'}
         </Button>
       </div>
     </div>

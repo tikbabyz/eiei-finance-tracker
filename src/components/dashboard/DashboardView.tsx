@@ -1,63 +1,37 @@
 'use client';
 
 import React from 'react';
-import { SummaryCards } from './SummaryCards';
 import { TimeFilterBar } from './TimeFilterBar';
+import { SummaryCards } from './SummaryCards';
+import { SixMonthCashflowChart } from './SixMonthCashflowChart';
 import { SpendingDonutChart } from './SpendingDonutChart';
-import { IncomeExpenseBarChart } from './IncomeExpenseBarChart';
+import { TodayPlanWidget } from './TodayPlanWidget';
+import { UpcomingBillsStrip } from './UpcomingBillsStrip';
 import { BudgetMiniWidget } from '../budget/BudgetMiniWidget';
-import { useFinance } from '../../context/FinanceContext';
-import { Button } from '../ui/Button';
-import { PlusCircle, FileSpreadsheet } from 'lucide-react';
 
 export const DashboardView: React.FC = () => {
-  const { setActiveTab } = useFinance();
-
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column' }}>
-      {/* Time Period Filter Bar */}
+      {/* 1. Time Period Filter Bar */}
       <TimeFilterBar />
 
-      {/* Top Metric Cards */}
+      {/* 2. Hero KPI Cards + Safe-to-Spend & Health Score */}
       <SummaryCards />
 
-      {/* Monthly Budget Mini Widget */}
-      <BudgetMiniWidget />
-
-      {/* Charts Grid */}
-      <div className="grid-charts">
+      {/* 3. Analytics Charts Row: 6M Cashflow + Category Donut */}
+      <div className="grid-charts" style={{ marginTop: 0 }}>
+        <SixMonthCashflowChart />
         <SpendingDonutChart />
-        <IncomeExpenseBarChart />
       </div>
 
-      {/* Quick Action Footer */}
-      <div
-        style={{
-          marginTop: '2rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '1rem',
-          flexWrap: 'wrap',
-        }}
-      >
-        <Button
-          variant="primary"
-          size="md"
-          icon={<PlusCircle size={18} />}
-          onClick={() => setActiveTab('transactions')}
-        >
-          บันทึกรายการใหม่
-        </Button>
-        <Button
-          variant="secondary"
-          size="md"
-          icon={<FileSpreadsheet size={18} />}
-          onClick={() => setActiveTab('export')}
-        >
-          ส่งออกไฟล์ Excel (.xlsx)
-        </Button>
+      {/* 4. Action Row: Today Plan + Upcoming Bills */}
+      <div className="grid-charts" style={{ marginBottom: '1.25rem' }}>
+        <TodayPlanWidget />
+        <UpcomingBillsStrip />
       </div>
+
+      {/* 5. Monthly Budget Mini Widget */}
+      <BudgetMiniWidget />
     </div>
   );
 };

@@ -1,32 +1,32 @@
 'use client';
 
 import React from 'react';
-import { CategoryList } from './CategoryList';
 import { ShieldCheck } from 'lucide-react';
+import { CategoryList } from './CategoryList';
 
 export const CategoriesView: React.FC = () => {
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* Category Management List */}
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <CategoryList />
 
-      {/* Info card regarding US-09 safety */}
       <div
-        className="glass-card"
+        className="fintech-card"
         style={{
-          padding: '1rem 1.25rem',
+          padding: '0.95rem 1.15rem',
           display: 'flex',
           alignItems: 'center',
           gap: '0.75rem',
-          fontSize: '0.8125rem',
+          fontSize: '0.82rem',
           color: 'var(--text-secondary)',
           backgroundColor: 'var(--color-primary-bg)',
-          borderColor: 'rgba(99, 102, 241, 0.2)',
+          borderColor: 'var(--color-primary-border)',
+          lineHeight: 1.5,
         }}
       >
-        <ShieldCheck size={20} color="var(--color-primary)" style={{ flexShrink: 0 }} />
+        <ShieldCheck size={19} color="var(--color-primary)" style={{ flexShrink: 0 }} aria-hidden="true" />
         <span>
-          <strong>ระบบความปลอดภัย (US-09):</strong> หมวดหมู่ที่มีรายการทางการเงินผูกอยู่จะไม่สามารถลบได้ เพื่อป้องกันข้อมูลการเงินเสียหาย คุณสามารถเปลี่ยนหมวดหมู่ของรายการเหล่านั้นก่อนดำเนินการลบ
+          <strong style={{ color: 'var(--text-primary)' }}>ระบบปกป้องความถูกต้องของข้อมูล:</strong>{' '}
+          หมวดหมู่ที่มีรายการธุรกรรมหรือรายการประจำผูกอยู่จะไม่สามารถลบได้ทันที เพื่อป้องกันข้อมูลการเงินคลาดเคลื่อน และคุณสามารถกำหนดกลุ่มจัดสรร (Needs / Wants / Debt / Savings) ของหมวดรายจ่ายเพื่อให้ที่ปรึกษาการเงินวิเคราะห์ได้แม่นยำขึ้น
         </span>
       </div>
     </div>

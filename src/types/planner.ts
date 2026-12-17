@@ -46,7 +46,7 @@ export const PlannerTaskSchema = z.object({
 
 export type PlannerTask = z.infer<typeof PlannerTaskSchema>;
 
-export const CreatePlannerTaskDTOSchema = z.object({
+const PlannerTaskFieldsBaseSchema = z.object({
   title: z
     .string()
     .trim()
@@ -54,18 +54,24 @@ export const CreatePlannerTaskDTOSchema = z.object({
     .max(120, 'ชื่อแผนงานต้องไม่เกิน 120 ตัวอักษร'),
   date: CalendarDateSchema,
   time: TimeStringSchema.optional(),
-  lifeCategory: LifeCategorySchema.default('personal'),
-  priority: TaskPrioritySchema.default('medium'),
-  isCompleted: z.boolean().default(false),
+  lifeCategory: LifeCategorySchema,
+  priority: TaskPrioritySchema,
+  isCompleted: z.boolean(),
   estimatedCost: z.number().nonnegative('ค่าใช้จ่ายประมาณการต้องไม่ติดลบ').max(999999999.99).optional(),
   linkedCategoryId: z.string().min(1).optional(),
   linkedTransactionId: z.string().min(1).optional(),
   notes: z.string().max(255).optional(),
 });
 
+export const CreatePlannerTaskDTOSchema = PlannerTaskFieldsBaseSchema.extend({
+  lifeCategory: LifeCategorySchema.default('personal'),
+  priority: TaskPrioritySchema.default('medium'),
+  isCompleted: z.boolean().default(false),
+});
+
 export type CreatePlannerTaskDTO = z.input<typeof CreatePlannerTaskDTOSchema>;
 
-export const UpdatePlannerTaskDTOSchema = CreatePlannerTaskDTOSchema.partial().extend({
+export const UpdatePlannerTaskDTOSchema = PlannerTaskFieldsBaseSchema.partial().extend({
   time: TimeStringSchema.nullable().optional(),
   estimatedCost: z.number().nonnegative().max(999999999.99).nullable().optional(),
   linkedCategoryId: z.string().min(1).nullable().optional(),
