@@ -20,6 +20,15 @@ export interface CategoryBreakdownItem {
   transactionCount: number;
 }
 
+export interface MonthlyCashflowPoint {
+  month: string; // YYYY-MM
+  label: string; // e.g. ธ.ค. 2026
+  income: number;
+  expense: number;
+  net: number;
+  savingsRate: number; // % of income saved (0 when income === 0)
+}
+
 export type TimeFilterPeriod = 'all' | 'today' | 'this_week' | 'this_month' | 'this_year' | 'custom';
 
 export interface TransactionFilter {

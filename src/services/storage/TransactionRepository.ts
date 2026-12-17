@@ -1,30 +1,22 @@
 import { z } from 'zod';
-import { Transaction, CreateTransactionDTO, UpdateTransactionDTO, TransactionSchema } from '../../types/transaction';
+import {
+  Transaction,
+  CreateTransactionDTO,
+  UpdateTransactionDTO,
+  TransactionSchema,
+} from '../../types/transaction';
 import { StorageResult } from '../../types/storage';
 import { StorageService } from './StorageService';
 import { STORAGE_KEYS } from '../../constants/storageKeys';
+import { generateId, round2 } from '../../utils/dateUtils';
 
 const TransactionsListSchema = z.array(TransactionSchema);
 
 export class TransactionRepository {
-  private static generateId(): string {
-    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-      return crypto.randomUUID();
-    }
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-      const r = (Math.random() * 16) | 0;
-      const v = c === 'x' ? r : (r & 0x3) | 0x8;
-      return v.toString(16);
-    });
-  }
-
   public static getAll(): Transaction[] {
-    const list = StorageService.getItem(STORAGE_KEYS.TRANSACTIONS, TransactionsListSchema);
-    if (!list) {
-      return [];
-    }
+    const list = StorageService.getCollectionSafe(STORAGE_KEYS.TRANSACTIONS, TransactionSchema);
     // เรียงตามวันที่ล่าสุดก่อน (Descending) และ createdAt ล่าสุดก่อน
-    return list.sort((a, b) => {
+    return [...list].sort((a, b) => {
       const dateCompare = b.date.localeCompare(a.date);
       if (dateCompare !== 0) return dateCompare;
       return b.createdAt.localeCompare(a.createdAt);
@@ -39,9 +31,9 @@ export class TransactionRepository {
   public static create(dto: CreateTransactionDTO): StorageResult<Transaction> {
     const now = new Date().toISOString();
     const newTransaction: Transaction = {
-      id: this.generateId(),
+      id: generateId(),
       type: dto.type,
-      amount: Math.round((dto.amount + Number.EPSILON) * 100) / 100,
+      amount: round2(dto.amount),
       date: dto.date,
       categoryId: dto.categoryId,
       description: (dto.description || '').trim(),
@@ -62,14 +54,14 @@ export class TransactionRepository {
     }
 
     const currentList = this.getAll();
-    const updatedList = [newTransaction, ...currentList];
+    const updatedList = [validation.data, ...currentList];
 
     const saveResult = StorageService.setItem(STORAGE_KEYS.TRANSACTIONS, updatedList);
     if (!saveResult.success) {
       return saveResult;
     }
 
-    return { success: true, data: newTransaction };
+    return { success: true, data: validation.data };
   }
 
   public static update(id: string, dto: UpdateTransactionDTO): StorageResult<Transaction> {
@@ -90,8 +82,9 @@ export class TransactionRepository {
     const updatedTransaction: Transaction = {
       ...currentItem,
       ...dto,
-      amount: dto.amount !== undefined ? Math.round((dto.amount + Number.EPSILON) * 100) / 100 : currentItem.amount,
-      description: dto.description !== undefined ? dto.description.trim() : currentItem.description,
+      amount: dto.amount !== undefined ? round2(dto.amount) : currentItem.amount,
+      description:
+        dto.description !== undefined ? dto.description.trim() : currentItem.description,
       updatedAt: new Date().toISOString(),
     };
 
@@ -107,13 +100,13 @@ export class TransactionRepository {
       };
     }
 
-    currentList[targetIndex] = updatedTransaction;
+    currentList[targetIndex] = validation.data;
     const saveResult = StorageService.setItem(STORAGE_KEYS.TRANSACTIONS, currentList);
     if (!saveResult.success) {
       return saveResult;
     }
 
-    return { success: true, data: updatedTransaction };
+    return { success: true, data: validation.data };
   }
 
   public static delete(id: string): StorageResult<boolean> {
@@ -151,6 +144,10 @@ export class TransactionRepository {
         },
       };
     }
-    return StorageService.setItem(STORAGE_KEYS.TRANSACTIONS, transactions);
+    const normalized = validation.data.map((t) => ({
+      ...t,
+      amount: round2(t.amount),
+    }));
+    return StorageService.setItem(STORAGE_KEYS.TRANSACTIONS, normalized);
   }
 }

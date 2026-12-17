@@ -8,3 +8,10 @@ export const SensorySettingsSchema = z.object({
 });
 
 export type SensorySettings = z.infer<typeof SensorySettingsSchema>;
+
+export const DEFAULT_SENSORY_SETTINGS: SensorySettings = {
+  soundEnabled: true,
+  hapticEnabled: true,
+  tiltEnabled: true,
+  volume: 0.5,
+};
