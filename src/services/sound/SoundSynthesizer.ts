@@ -1,6 +1,10 @@
 import { STORAGE_KEYS } from '../../constants/storageKeys';
 import { StorageService } from '../storage/StorageService';
-import { SensorySettings } from '../../types/sensory';
+import {
+  DEFAULT_SENSORY_SETTINGS,
+  SensorySettings,
+  SensorySettingsSchema,
+} from '../../types/sensory';
 
 export class SoundSynthesizer {
   private static audioCtx: AudioContext | null = null;
@@ -9,9 +13,15 @@ export class SoundSynthesizer {
     if (typeof window === 'undefined') return null;
 
     if (!this.audioCtx) {
-      const AudioCtxClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtxClass =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (AudioCtxClass) {
-        this.audioCtx = new AudioCtxClass();
+        try {
+          this.audioCtx = new AudioCtxClass();
+        } catch {
+          return null;
+        }
       }
     }
 
@@ -22,32 +32,67 @@ export class SoundSynthesizer {
     return this.audioCtx;
   }
 
+  /**
+   * โหลดการตั้งค่าประสาทสัมผัสพร้อมตรวจสอบด้วย SensorySettingsSchema (SSR-safe)
+   */
   public static getSettings(): SensorySettings {
-    const data = StorageService.getItem<SensorySettings>(STORAGE_KEYS.SENSORY_SETTINGS);
-    return {
-      soundEnabled: data?.soundEnabled ?? true,
-      hapticEnabled: data?.hapticEnabled ?? true,
-      tiltEnabled: data?.tiltEnabled ?? true,
-      volume: data?.volume ?? 0.5,
-    };
+    if (typeof window === 'undefined') {
+      return { ...DEFAULT_SENSORY_SETTINGS };
+    }
+
+    const validated = StorageService.getItem(
+      STORAGE_KEYS.SENSORY_SETTINGS,
+      SensorySettingsSchema
+    );
+    if (!validated) {
+      return { ...DEFAULT_SENSORY_SETTINGS };
+    }
+
+    return { ...validated };
   }
 
+  /**
+   * อัปเดตและบันทึกการตั้งค่าประสาทสัมผัสพร้อมตรวจสอบด้วย Zod Schema (SSR-safe)
+   */
   public static updateSettings(newSettings: Partial<SensorySettings>): SensorySettings {
     const current = this.getSettings();
-    const updated = { ...current, ...newSettings };
-    StorageService.setItem(STORAGE_KEYS.SENSORY_SETTINGS, updated);
+    const candidate = { ...current, ...newSettings };
+    const validation = SensorySettingsSchema.safeParse(candidate);
+
+    if (!validation.success) {
+      console.warn('[SoundSynthesizer] Invalid sensory settings ignored:', validation.error.issues);
+      return current;
+    }
+
+    const updated = { ...validation.data };
+    if (typeof window !== 'undefined') {
+      StorageService.setItem(STORAGE_KEYS.SENSORY_SETTINGS, updated);
+    }
     return updated;
   }
 
   /**
+   * รีเซ็ตการตั้งค่าเสียงและสัมผัสกลับเป็นค่าเริ่มต้น (SSR-safe)
+   */
+  public static resetSettings(): SensorySettings {
+    const defaults = { ...DEFAULT_SENSORY_SETTINGS };
+    if (typeof window !== 'undefined') {
+      StorageService.setItem(STORAGE_KEYS.SENSORY_SETTINGS, defaults);
+    }
+    return defaults;
+  }
+
+  /**
    * เสียงเหรียญตกลงกระปุก (Coin Drop Chime)
-   * สังเคราะห์คลื่นเสียง Sine 2 ระดับความถี่ที่ประสานกัน (B5: 987Hz และ E6: 1318Hz)
+   * สั่นตอบสนองแยกอิสระจาก soundEnabled ผ่าน playHaptic()
    */
   public static playCoinSound(): void {
     const settings = this.getSettings();
-    if (!settings.soundEnabled) return;
 
+    // Haptic ทำงานอิสระตาม hapticEnabled แม้ปิดเสียงไว้
     this.playHaptic([20, 40, 20]);
+
+    if (!settings.soundEnabled) return;
 
     const ctx = this.getAudioContext();
     if (!ctx) return;
@@ -63,7 +108,7 @@ export class SoundSynthesizer {
       osc1.frequency.setValueAtTime(987.77, now);
       osc1.frequency.exponentialRampToValueAtTime(1318.51, now + 0.08); // E6
 
-      gain1.gain.setValueAtTime(0.3 * vol, now);
+      gain1.gain.setValueAtTime(Math.max(0.001, 0.3 * vol), now);
       gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
 
       osc1.connect(gain1);
@@ -77,7 +122,7 @@ export class SoundSynthesizer {
       osc2.type = 'triangle';
       osc2.frequency.setValueAtTime(1975.53, now + 0.02);
 
-      gain2.gain.setValueAtTime(0.15 * vol, now + 0.02);
+      gain2.gain.setValueAtTime(Math.max(0.001, 0.15 * vol), now + 0.02);
       gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
 
       osc2.connect(gain2);
@@ -91,13 +136,15 @@ export class SoundSynthesizer {
 
   /**
    * เสียงเฉลิมฉลองเมื่อบรรลุเป้าหมาย (Celebration Fanfare Chord)
-   * สังเคราะห์คอร์ด Major (C5 - E5 - G5 - C6)
+   * สั่นตอบสนองแยกอิสระจาก soundEnabled ผ่าน playHaptic()
    */
   public static playCelebrationSound(): void {
     const settings = this.getSettings();
-    if (!settings.soundEnabled) return;
 
+    // Haptic ทำงานอิสระตาม hapticEnabled แม้ปิดเสียงไว้
     this.playHaptic([40, 60, 40, 60, 80]);
+
+    if (!settings.soundEnabled) return;
 
     const ctx = this.getAudioContext();
     if (!ctx) return;
@@ -115,7 +162,7 @@ export class SoundSynthesizer {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, startTime);
 
-        gain.gain.setValueAtTime(0.25 * vol, startTime);
+        gain.gain.setValueAtTime(Math.max(0.001, 0.25 * vol), startTime);
         gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.6);
 
         osc.connect(gain);
@@ -148,7 +195,7 @@ export class SoundSynthesizer {
       osc.frequency.setValueAtTime(800, now);
       osc.frequency.exponentialRampToValueAtTime(200, now + 0.03);
 
-      gain.gain.setValueAtTime(0.08 * settings.volume, now);
+      gain.gain.setValueAtTime(Math.max(0.001, 0.08 * settings.volume), now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
 
       osc.connect(gain);
@@ -163,14 +210,21 @@ export class SoundSynthesizer {
 
   /**
    * สั่นตอบสนองบนอุปกรณ์พกพา (Haptic Vibration)
+   * ตรวจสอบเฉพาะ hapticEnabled อิสระจาก soundEnabled (SSR-safe)
    */
   public static playHaptic(pattern: number[] = [15]): void {
+    if (typeof window === 'undefined') return;
+
     const settings = this.getSettings();
     if (!settings.hapticEnabled) return;
 
-    if (typeof window !== 'undefined' && 'navigator' in window && 'vibrate' in navigator) {
+    const nav =
+      (typeof window.navigator !== 'undefined' ? window.navigator : undefined) ||
+      (typeof navigator !== 'undefined' ? navigator : undefined);
+
+    if (nav && typeof nav.vibrate === 'function') {
       try {
-        navigator.vibrate(pattern);
+        nav.vibrate(pattern);
       } catch {
         // Fallback
       }

@@ -2,42 +2,84 @@ import { Transaction } from '../../types/transaction';
 import { Category } from '../../types/category';
 import { MonthlyBudget } from '../../types/budget';
 import { SavingsGoal } from '../../types/savingsGoal';
-import { BackupData, BackupDataSchema } from '../../types/backup';
-import { StorageResult } from '../../types/storage';
+import { DebtItem } from '../../types/debt';
+import { PlannerTask } from '../../types/planner';
+import { RecurringTransaction } from '../../types/recurringTransaction';
+import { SalaryPlanSettings } from '../../types/salaryPlan';
+import { SensorySettings } from '../../types/sensory';
+import {
+  BackupData,
+  BackupDataInput,
+  BackupDataSchema,
+  BackupDataV2,
+  RestoreSummary,
+} from '../../types/backup';
+import { StorageResult, ThemeMode } from '../../types/storage';
+import { StorageService } from '../storage/StorageService';
 import { TransactionRepository } from '../storage/TransactionRepository';
 import { CategoryRepository } from '../storage/CategoryRepository';
 import { BudgetRepository } from '../storage/BudgetRepository';
 import { SavingsGoalRepository } from '../storage/SavingsGoalRepository';
-import { APP_METADATA } from '../../constants/storageKeys';
+import { DebtRepository } from '../storage/DebtRepository';
+import { PlannerTaskRepository } from '../storage/PlannerTaskRepository';
+import { RecurringRepository } from '../storage/RecurringRepository';
+import { SalaryPlanRepository } from '../storage/SalaryPlanRepository';
+import { SoundSynthesizer } from '../sound/SoundSynthesizer';
+import { APP_METADATA, STORAGE_KEYS } from '../../constants/storageKeys';
+import { getTodayDateString } from '../../utils/dateUtils';
+
+export interface ExportBackupOptions {
+  debts?: DebtItem[];
+  plannerTasks?: PlannerTask[];
+  recurringTransactions?: RecurringTransaction[];
+  salaryPlan?: SalaryPlanSettings;
+  sensorySettings?: SensorySettings;
+  theme?: ThemeMode;
+}
 
 export class BackupRestoreService {
   /**
-   * สร้างอ็อบเจกต์สำรองข้อมูลพร้อมระบุเวอร์ชันและ Timestamp
+   * สร้างอ็อบเจกต์สำรองข้อมูล v2 ครบทุก Entity พร้อม Metadata และ Timestamp
    */
   public static exportBackup(
-    transactions: Transaction[],
-    categories: Category[],
+    transactions: Transaction[] = TransactionRepository.getAll(),
+    categories: Category[] = CategoryRepository.getAll(),
     budgets: MonthlyBudget[] = BudgetRepository.getAll(),
-    savingsGoals: SavingsGoal[] = SavingsGoalRepository.getAll()
-  ): BackupData {
+    savingsGoals: SavingsGoal[] = SavingsGoalRepository.getAll(),
+    options?: ExportBackupOptions
+  ): BackupDataV2 {
+    const exportedAt = new Date().toISOString();
+
     return {
-      version: APP_METADATA.CURRENT_VERSION,
+      version: APP_METADATA.BACKUP_VERSION,
       appName: APP_METADATA.APP_NAME,
-      exportedAt: new Date().toISOString(),
-      transactions,
+      exportedAt,
+      metadata: {
+        appName: APP_METADATA.APP_NAME,
+        version: APP_METADATA.BACKUP_VERSION,
+        schemaVersion: APP_METADATA.SCHEMA_VERSION,
+        exportedAt,
+      },
       categories,
+      transactions,
       budgets,
       savingsGoals,
+      debts: options?.debts ?? DebtRepository.getAll(),
+      plannerTasks: options?.plannerTasks ?? PlannerTaskRepository.getAll(),
+      recurringTransactions: options?.recurringTransactions ?? RecurringRepository.getAll(),
+      salaryPlan: options?.salaryPlan ?? SalaryPlanRepository.getSettings(),
+      sensorySettings: options?.sensorySettings ?? SoundSynthesizer.getSettings(),
+      theme: options?.theme ?? StorageService.getTheme(),
     };
   }
 
   /**
-   * ดาวน์โหลดไฟล์สำรองข้อมูล JSON ลงเครื่องผู้ใช้
+   * ดาวน์โหลดไฟล์สำรองข้อมูล JSON ลงเครื่องผู้ใช้ (ใช้ Local Date ป้องกัน UTC shift)
    */
   public static downloadBackupJson(backup: BackupData, filename?: string): void {
     if (typeof window === 'undefined') return;
 
-    const dateStr = new Date().toISOString().split('T')[0];
+    const dateStr = getTodayDateString();
     const finalFilename = filename || `CPK_Finance_Backup_${dateStr}.json`;
 
     const jsonString = JSON.stringify(backup, null, 2);
@@ -53,11 +95,13 @@ export class BackupRestoreService {
   }
 
   /**
-   * ตรวจสอบความถูกต้องของข้อความ JSON และสกีมาด้วย Zod (Atomic Validation)
+   * ตรวจสอบความถูกต้องของข้อความ JSON และสกีมาด้วย Zod (รองรับทั้ง v1 และ v2)
    */
-  public static validateAndParseBackup(jsonString: string): { success: true; data: BackupData } | { success: false; error: string } {
+  public static validateAndParseBackup(
+    jsonString: string
+  ): { success: true; data: BackupData } | { success: false; error: string } {
     try {
-      const parsed = JSON.parse(jsonString);
+      const parsed: unknown = JSON.parse(jsonString);
       const validation = BackupDataSchema.safeParse(parsed);
 
       if (!validation.success) {
@@ -82,31 +126,140 @@ export class BackupRestoreService {
   }
 
   /**
-   * กู้คืนข้อมูลลงในพื้นที่จัดเก็บแบบ Atomic
+   * กู้คืนข้อมูลลงในพื้นที่จัดเก็บแบบ Atomic พร้อม Snapshot & Rollback ทุกคีย์หากเขียนล้มเหลว
+   * - รองรับทั้งไฟล์สำรอง v1 และ v2
+   * - เขียนทับทุกคอลเลกชันเสมอแม้จะเป็นอาร์เรย์ว่าง [] เพื่อป้องกันข้อมูลค้างเก่า (Stale Data)
+   * - คืนค่าสรุปจำนวนรายการที่กู้คืนทั้งหมด (RestoreSummary)
    */
-  public static restoreBackup(backupData: BackupData): StorageResult<boolean> {
-    // 1. บันทึกหมวดหมู่
-    const categoryResult = CategoryRepository.bulkSet(backupData.categories);
+  public static restoreBackup(
+    backupData: BackupData | BackupDataInput
+  ): StorageResult<RestoreSummary> {
+    const validation = BackupDataSchema.safeParse(backupData);
+    if (!validation.success) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'ข้อมูลสำรองไม่ผ่านการตรวจสอบโครงสร้าง',
+          details: validation.error.issues,
+        },
+      };
+    }
+
+    const data = validation.data;
+
+    // 1. Snapshot ALL storage keys before writing anything
+    const allKeys = Object.values(STORAGE_KEYS);
+    const snapshot = new Map<string, string | null>();
+    for (const key of allKeys) {
+      snapshot.set(key, StorageService.getRawItem(key));
+    }
+
+    const rollback = (): void => {
+      for (const [key, previousValue] of snapshot.entries()) {
+        if (previousValue === null) {
+          StorageService.removeItem(key);
+        } else {
+          StorageService.setRawItem(key, previousValue);
+        }
+      }
+    };
+
+    // 2. Write every collection unconditionally (including empty [])
+    const categoryResult = CategoryRepository.bulkSet(data.categories);
     if (!categoryResult.success) {
+      rollback();
       return categoryResult;
     }
 
-    // 2. บันทึกรายการธุรกรรม
-    const transactionResult = TransactionRepository.bulkSet(backupData.transactions);
+    const transactionResult = TransactionRepository.bulkSet(data.transactions);
     if (!transactionResult.success) {
+      rollback();
       return transactionResult;
     }
 
-    // 3. บันทึกงบประมาณ (ถ้ามี)
-    if (backupData.budgets && backupData.budgets.length > 0) {
-      BudgetRepository.saveAll(backupData.budgets);
+    const budgetResult = BudgetRepository.saveAll(data.budgets);
+    if (!budgetResult.success) {
+      rollback();
+      return budgetResult;
     }
 
-    // 4. บันทึกเป้าหมายการออม (ถ้ามี)
-    if (backupData.savingsGoals && backupData.savingsGoals.length > 0) {
-      SavingsGoalRepository.saveAll(backupData.savingsGoals);
+    const goalResult = SavingsGoalRepository.saveAll(data.savingsGoals);
+    if (!goalResult.success) {
+      rollback();
+      return goalResult;
     }
 
-    return { success: true, data: true };
+    const debtResult = DebtRepository.bulkSet(data.debts);
+    if (!debtResult.success) {
+      rollback();
+      return debtResult;
+    }
+
+    const plannerResult = PlannerTaskRepository.bulkSet(data.plannerTasks);
+    if (!plannerResult.success) {
+      rollback();
+      return plannerResult;
+    }
+
+    const recurringResult = RecurringRepository.bulkSet(data.recurringTransactions);
+    if (!recurringResult.success) {
+      rollback();
+      return recurringResult;
+    }
+
+    // 3. Optional settings & preferences (present in v2, omitted in v1)
+    if (data.salaryPlan !== undefined) {
+      const salaryResult = SalaryPlanRepository.saveSettings(data.salaryPlan);
+      if (!salaryResult.success) {
+        rollback();
+        return salaryResult;
+      }
+    }
+
+    if (data.sensorySettings !== undefined) {
+      const sensoryResult = StorageService.setItem(
+        STORAGE_KEYS.SENSORY_SETTINGS,
+        data.sensorySettings
+      );
+      if (!sensoryResult.success) {
+        rollback();
+        return sensoryResult;
+      }
+    }
+
+    if (data.theme !== undefined) {
+      const themeResult = StorageService.setTheme(data.theme);
+      if (!themeResult.success) {
+        rollback();
+        return themeResult;
+      }
+    }
+
+    // 4. Stamp schema version
+    const versionResult = StorageService.setRawItem(
+      STORAGE_KEYS.SCHEMA_VERSION,
+      APP_METADATA.SCHEMA_VERSION
+    );
+    if (!versionResult.success) {
+      rollback();
+      return versionResult;
+    }
+
+    return {
+      success: true,
+      data: {
+        categories: data.categories.length,
+        transactions: data.transactions.length,
+        budgets: data.budgets.length,
+        savingsGoals: data.savingsGoals.length,
+        debts: data.debts.length,
+        plannerTasks: data.plannerTasks.length,
+        recurringTransactions: data.recurringTransactions.length,
+        hasSalaryPlan: data.salaryPlan !== undefined,
+        hasSensorySettings: data.sensorySettings !== undefined,
+        hasTheme: data.theme !== undefined,
+      },
+    };
   }
 }

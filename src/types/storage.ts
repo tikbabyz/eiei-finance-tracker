@@ -1,4 +1,4 @@
-export type StorageErrorCode = 
+export type StorageErrorCode =
   | 'QUOTA_EXCEEDED'
   | 'INVALID_DATA'
   | 'STORAGE_UNAVAILABLE'
@@ -13,12 +13,35 @@ export interface StorageError {
   details?: unknown;
 }
 
-export type StorageResult<T> = 
+export type StorageResult<T> =
   | { success: true; data: T }
   | { success: false; error: StorageError };
 
-export type TabType = 'dashboard' | 'transactions' | 'budget' | 'categories' | 'export';
+export interface StorageKeyUsage {
+  key: string;
+  label: string;
+  bytes: number;
+  kilobytes: number;
+  itemCount: number;
+}
 
+export interface StorageUsageReport {
+  totalBytes: number;
+  totalKilobytes: number;
+  estimatedQuotaBytes: number;
+  usagePercent: number;
+  breakdown: StorageKeyUsage[];
+}
+
+export type TabType =
+  | 'dashboard'
+  | 'transactions'
+  | 'budget'
+  | 'planner'
+  | 'advisor'
+  | 'categories'
+  | 'export'
+  | 'settings';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -31,5 +54,3 @@ export interface ToastMessage {
   duration?: number;
   createdAt?: number;
 }
-
-

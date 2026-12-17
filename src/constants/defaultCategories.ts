@@ -1,4 +1,4 @@
-import { Category } from '../types/category';
+import { Category, CategoryBucket } from '../types/category';
 
 export const DEFAULT_CATEGORIES: Category[] = [
   // หมวดหมู่รายรับ (Income)
@@ -55,6 +55,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
     type: 'expense',
     color: '#EF4444', // Red
     icon: 'Utensils',
+    bucket: 'needs',
     isSystem: true,
     createdAt: '2026-01-01T00:00:00.000Z',
   },
@@ -64,6 +65,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
     type: 'expense',
     color: '#F97316', // Orange
     icon: 'Car',
+    bucket: 'needs',
     isSystem: true,
     createdAt: '2026-01-01T00:00:00.000Z',
   },
@@ -73,6 +75,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
     type: 'expense',
     color: '#3B82F6', // Blue
     icon: 'Home',
+    bucket: 'needs',
     isSystem: true,
     createdAt: '2026-01-01T00:00:00.000Z',
   },
@@ -82,6 +85,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
     type: 'expense',
     color: '#EC4899', // Pink
     icon: 'ShoppingBag',
+    bucket: 'wants',
     isSystem: true,
     createdAt: '2026-01-01T00:00:00.000Z',
   },
@@ -91,6 +95,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
     type: 'expense',
     color: '#14B8A6', // Teal
     icon: 'HeartPulse',
+    bucket: 'needs',
     isSystem: true,
     createdAt: '2026-01-01T00:00:00.000Z',
   },
@@ -100,6 +105,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
     type: 'expense',
     color: '#84CC16', // Lime
     icon: 'GraduationCap',
+    bucket: 'needs',
     isSystem: true,
     createdAt: '2026-01-01T00:00:00.000Z',
   },
@@ -109,6 +115,17 @@ export const DEFAULT_CATEGORIES: Category[] = [
     type: 'expense',
     color: '#A855F7', // Violet
     icon: 'Gamepad2',
+    bucket: 'wants',
+    isSystem: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'cat-exp-debt',
+    name: 'ผ่อนชำระ / หนี้สิน',
+    type: 'expense',
+    color: '#e11d48', // Rose 600
+    icon: 'CreditCard',
+    bucket: 'debt',
     isSystem: true,
     createdAt: '2026-01-01T00:00:00.000Z',
   },
@@ -118,7 +135,88 @@ export const DEFAULT_CATEGORIES: Category[] = [
     type: 'expense',
     color: '#6B7280', // Gray
     icon: 'MoreHorizontal',
+    bucket: 'wants',
     isSystem: true,
     createdAt: '2026-01-01T00:00:00.000Z',
   },
 ];
+
+export const DEFAULT_EXPENSE_CATEGORY_BUCKETS: Record<string, CategoryBucket> = {
+  'cat-exp-food': 'needs',
+  'cat-exp-transport': 'needs',
+  'cat-exp-housing': 'needs',
+  'cat-exp-shopping': 'wants',
+  'cat-exp-health': 'needs',
+  'cat-exp-education': 'needs',
+  'cat-exp-entertainment': 'wants',
+  'cat-exp-debt': 'debt',
+  'cat-exp-misc': 'wants',
+};
+
+/**
+ * Infer a sensible default bucket for an expense category when bucket is missing (e.g. v1 migration).
+ */
+export function inferExpenseCategoryBucket(
+  category: Pick<Category, 'id' | 'name' | 'type' | 'icon' | 'bucket'>
+): CategoryBucket | undefined {
+  if (category.type !== 'expense') {
+    return undefined;
+  }
+  if (category.bucket) {
+    return category.bucket;
+  }
+  const mapped = DEFAULT_EXPENSE_CATEGORY_BUCKETS[category.id];
+  if (mapped) {
+    return mapped;
+  }
+
+  const name = category.name.toLowerCase();
+  const icon = category.icon.toLowerCase();
+
+  if (
+    name.includes('หนี้') ||
+    name.includes('ผ่อน') ||
+    name.includes('บัตรเครดิต') ||
+    name.includes('สินเชื่อ') ||
+    name.includes('กู้') ||
+    icon.includes('creditcard')
+  ) {
+    return 'debt';
+  }
+
+  if (
+    name.includes('ออม') ||
+    name.includes('ลงทุน') ||
+    name.includes('กองทุน') ||
+    icon.includes('piggybank')
+  ) {
+    return 'savings';
+  }
+
+  if (
+    name.includes('อาหาร') ||
+    name.includes('กิน') ||
+    name.includes('เดินทาง') ||
+    name.includes('รถ') ||
+    name.includes('บ้าน') ||
+    name.includes('ห้อง') ||
+    name.includes('เช่า') ||
+    name.includes('น้ำ') ||
+    name.includes('ไฟ') ||
+    name.includes('สุขภาพ') ||
+    name.includes('แพทย์') ||
+    name.includes('ยา') ||
+    name.includes('ประกัน') ||
+    name.includes('ศึกษา') ||
+    name.includes('เรียน') ||
+    icon.includes('utensils') ||
+    icon.includes('car') ||
+    icon.includes('home') ||
+    icon.includes('heartpulse') ||
+    icon.includes('graduationcap')
+  ) {
+    return 'needs';
+  }
+
+  return 'wants';
+}

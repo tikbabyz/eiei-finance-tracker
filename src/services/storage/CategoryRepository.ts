@@ -1,35 +1,77 @@
 import { z } from 'zod';
-import { Category, CreateCategoryDTO, UpdateCategoryDTO, CategorySchema } from '../../types/category';
-import { StorageResult } from '../../types/storage';
+import {
+  Category,
+  CreateCategoryDTO,
+  CreateCategorySchema,
+  UpdateCategoryDTO,
+  UpdateCategorySchema,
+  CategorySchema,
+} from '../../types/category';
+import { StorageErrorCode, StorageResult } from '../../types/storage';
 import { StorageService } from './StorageService';
 import { TransactionRepository } from './TransactionRepository';
+import { BudgetRepository } from './BudgetRepository';
+import { RecurringRepository } from './RecurringRepository';
 import { STORAGE_KEYS } from '../../constants/storageKeys';
-import { DEFAULT_CATEGORIES } from '../../constants/defaultCategories';
+import { DEFAULT_CATEGORIES, inferExpenseCategoryBucket } from '../../constants/defaultCategories';
+import { generateId } from '../../utils/dateUtils';
 
 const CategoryListSchema = z.array(CategorySchema);
 
+export interface CategoryDeleteCheck {
+  canDelete: boolean;
+  reason?: StorageErrorCode;
+  message?: string;
+  counts: {
+    transactions: number;
+    budgets: number;
+    recurring: number;
+  };
+}
+
 export class CategoryRepository {
-  private static generateId(): string {
-    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-      return crypto.randomUUID();
+  private static normalizeCategory(cat: Category): Category {
+    if (cat.type === 'expense') {
+      return {
+        ...cat,
+        bucket: cat.bucket ?? inferExpenseCategoryBucket(cat),
+      };
     }
-    return 'cat-' + Math.random().toString(36).substring(2, 9);
+    return {
+      ...cat,
+      bucket: undefined,
+    };
   }
 
   public static initializeDefaults(): void {
-    const existing = StorageService.getItem(STORAGE_KEYS.CATEGORIES, CategoryListSchema);
-    if (!existing || existing.length === 0) {
-      StorageService.setItem(STORAGE_KEYS.CATEGORIES, DEFAULT_CATEGORIES);
+    const existing = StorageService.getCollectionSafe(STORAGE_KEYS.CATEGORIES, CategorySchema);
+    if (existing.length === 0) {
+      StorageService.setItem(
+        STORAGE_KEYS.CATEGORIES,
+        DEFAULT_CATEGORIES.map((c) => ({ ...c }))
+      );
     }
   }
 
-  public static getAll(): Category[] {
-    const list = StorageService.getItem(STORAGE_KEYS.CATEGORIES, CategoryListSchema);
-    if (!list || list.length === 0) {
-      this.initializeDefaults();
-      return DEFAULT_CATEGORIES;
+  /**
+   * Overwrite stored categories with the built-in DEFAULT_CATEGORIES set.
+   */
+  public static resetToDefaults(): StorageResult<Category[]> {
+    const defaults = DEFAULT_CATEGORIES.map((c) => ({ ...c }));
+    const saveRes = StorageService.setItem(STORAGE_KEYS.CATEGORIES, defaults);
+    if (!saveRes.success) {
+      return saveRes;
     }
-    return list;
+    return { success: true, data: defaults };
+  }
+
+  public static getAll(): Category[] {
+    const list = StorageService.getCollectionSafe(STORAGE_KEYS.CATEGORIES, CategorySchema);
+    if (list.length === 0) {
+      this.initializeDefaults();
+      return DEFAULT_CATEGORIES.map((c) => ({ ...c }));
+    }
+    return list.map((c) => this.normalizeCategory(c));
   }
 
   public static getById(id: string): Category | undefined {
@@ -38,12 +80,26 @@ export class CategoryRepository {
   }
 
   public static create(dto: CreateCategoryDTO): StorageResult<Category> {
+    const dtoValidation = CreateCategorySchema.safeParse(dto);
+    if (!dtoValidation.success) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'ข้อมูลหมวดหมู่ไม่ถูกต้อง',
+          details: dtoValidation.error.issues,
+        },
+      };
+    }
+
     const currentList = this.getAll();
-    const trimmedName = dto.name.trim();
+    const trimmedName = dtoValidation.data.name.trim();
 
     // ตรวจสอบชื่อซ้ำในประเภทเดียวกัน (Case-insensitive)
     const isDuplicate = currentList.some(
-      (c) => c.type === dto.type && c.name.toLowerCase() === trimmedName.toLowerCase()
+      (c) =>
+        c.type === dtoValidation.data.type &&
+        c.name.toLowerCase() === trimmedName.toLowerCase()
     );
 
     if (isDuplicate) {
@@ -51,22 +107,33 @@ export class CategoryRepository {
         success: false,
         error: {
           code: 'INVALID_DATA',
-          message: `มีหมวดหมู่ชื่อ "${trimmedName}" ในกลุ่ม${dto.type === 'income' ? 'รายรับ' : 'รายจ่าย'}อยู่แล้ว`,
+          message: `มีหมวดหมู่ชื่อ "${trimmedName}" ในกลุ่ม${dtoValidation.data.type === 'income' ? 'รายรับ' : 'รายจ่าย'}อยู่แล้ว`,
         },
       };
     }
 
-    const newCategory: Category = {
-      id: this.generateId(),
+    const rawCategory: Category = {
+      id: generateId(),
       name: trimmedName,
-      type: dto.type,
-      color: dto.color,
-      icon: dto.icon,
+      type: dtoValidation.data.type,
+      color: dtoValidation.data.color,
+      icon: dtoValidation.data.icon,
+      bucket:
+        dtoValidation.data.type === 'expense'
+          ? dtoValidation.data.bucket ??
+            inferExpenseCategoryBucket({
+              id: '',
+              name: trimmedName,
+              type: dtoValidation.data.type,
+              icon: dtoValidation.data.icon,
+              bucket: dtoValidation.data.bucket,
+            })
+          : undefined,
       isSystem: false,
       createdAt: new Date().toISOString(),
     };
 
-    const validation = CategorySchema.safeParse(newCategory);
+    const validation = CategorySchema.safeParse(rawCategory);
     if (!validation.success) {
       return {
         success: false,
@@ -78,16 +145,28 @@ export class CategoryRepository {
       };
     }
 
-    const updatedList = [...currentList, newCategory];
+    const updatedList = [...currentList, validation.data];
     const saveResult = StorageService.setItem(STORAGE_KEYS.CATEGORIES, updatedList);
     if (!saveResult.success) {
       return saveResult;
     }
 
-    return { success: true, data: newCategory };
+    return { success: true, data: validation.data };
   }
 
   public static update(id: string, dto: UpdateCategoryDTO): StorageResult<Category> {
+    const dtoValidation = UpdateCategorySchema.safeParse(dto);
+    if (!dtoValidation.success) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'ข้อมูลหมวดหมู่ที่แก้ไขไม่ถูกต้อง',
+          details: dtoValidation.error.issues,
+        },
+      };
+    }
+
     const currentList = this.getAll();
     const targetIndex = currentList.findIndex((c) => c.id === id);
 
@@ -102,12 +181,16 @@ export class CategoryRepository {
     }
 
     const currentItem = currentList[targetIndex];
+    const data = dtoValidation.data;
 
     // หากมีการแก้ไขชื่อ ให้ตรวจสอบชื่อซ้ำ
-    if (dto.name) {
-      const trimmedName = dto.name.trim();
+    if (data.name) {
+      const trimmedName = data.name.trim();
       const isDuplicate = currentList.some(
-        (c) => c.id !== id && c.type === currentItem.type && c.name.toLowerCase() === trimmedName.toLowerCase()
+        (c) =>
+          c.id !== id &&
+          c.type === currentItem.type &&
+          c.name.toLowerCase() === trimmedName.toLowerCase()
       );
       if (isDuplicate) {
         return {
@@ -120,12 +203,13 @@ export class CategoryRepository {
       }
     }
 
-    const updatedCategory: Category = {
+    const updatedCategory: Category = this.normalizeCategory({
       ...currentItem,
-      name: dto.name ? dto.name.trim() : currentItem.name,
-      color: dto.color || currentItem.color,
-      icon: dto.icon || currentItem.icon,
-    };
+      name: data.name ? data.name.trim() : currentItem.name,
+      color: data.color || currentItem.color,
+      icon: data.icon || currentItem.icon,
+      bucket: data.bucket !== undefined ? data.bucket : currentItem.bucket,
+    });
 
     const validation = CategorySchema.safeParse(updatedCategory);
     if (!validation.success) {
@@ -139,56 +223,86 @@ export class CategoryRepository {
       };
     }
 
-    currentList[targetIndex] = updatedCategory;
+    currentList[targetIndex] = validation.data;
     const saveResult = StorageService.setItem(STORAGE_KEYS.CATEGORIES, currentList);
     if (!saveResult.success) {
       return saveResult;
     }
 
-    return { success: true, data: updatedCategory };
+    return { success: true, data: validation.data };
+  }
+
+  /**
+   * ตรวจสอบสิทธิ์ก่อนลบหมวดหมู่ (Category Deletion Guard):
+   * ตรวจทั้งหมวดหมู่ระบบ, ธุรกรรม, งบประมาณรายหมวด, และรายการประจำ
+   */
+  public static canDelete(id: string): CategoryDeleteCheck {
+    const currentList = this.getAll();
+    const target = currentList.find((c) => c.id === id);
+
+    if (!target) {
+      return {
+        canDelete: false,
+        reason: 'NOT_FOUND',
+        message: 'ไม่พบหมวดหมู่ที่ต้องการลบ',
+        counts: { transactions: 0, budgets: 0, recurring: 0 },
+      };
+    }
+
+    if (target.isSystem) {
+      return {
+        canDelete: false,
+        reason: 'SYSTEM_CATEGORY_IMMUTABLE',
+        message: 'ไม่สามารถลบหมวดหมู่ตั้งต้นของระบบได้',
+        counts: { transactions: 0, budgets: 0, recurring: 0 },
+      };
+    }
+
+    const transactions = TransactionRepository.countByCategoryId(id);
+    const budgets = BudgetRepository.countByCategoryId(id);
+    const recurring = RecurringRepository.countByCategoryId(id);
+
+    if (transactions > 0 || budgets > 0 || recurring > 0) {
+      const reasons: string[] = [];
+      if (transactions > 0) reasons.push(`รายการธุรกรรม ${transactions} รายการ`);
+      if (budgets > 0) reasons.push(`งบประมาณ ${budgets} เดือน`);
+      if (recurring > 0) reasons.push(`รายการประจำ ${recurring} รายการ`);
+
+      return {
+        canDelete: false,
+        reason: 'CATEGORY_IN_USE',
+        message: `ไม่สามารถลบหมวดหมู่ "${target.name}" ได้ เนื่องจากยังถูกใช้งานอยู่ใน${reasons.join(', ')} กรุณาลบหรือย้ายรายการเหล่านั้นก่อน`,
+        counts: { transactions, budgets, recurring },
+      };
+    }
+
+    return {
+      canDelete: true,
+      counts: { transactions: 0, budgets: 0, recurring: 0 },
+    };
   }
 
   /**
    * ลบหมวดหมู่ พร้อมระบบตรวจสอบ Category Deletion Guard (US-09)
    */
   public static delete(id: string): StorageResult<boolean> {
+    const check = this.canDelete(id);
+    if (!check.canDelete) {
+      return {
+        success: false,
+        error: {
+          code: check.reason || 'UNKNOWN_ERROR',
+          message: check.message || 'ไม่สามารถลบหมวดหมู่ได้',
+          details: {
+            linkedCount:
+              check.counts.transactions + check.counts.budgets + check.counts.recurring,
+            ...check.counts,
+          },
+        },
+      };
+    }
+
     const currentList = this.getAll();
-    const target = currentList.find((c) => c.id === id);
-
-    if (!target) {
-      return {
-        success: false,
-        error: {
-          code: 'NOT_FOUND',
-          message: 'ไม่พบหมวดหมู่ที่ต้องการลบ',
-        },
-      };
-    }
-
-    // กฎ: ห้ามลบหมวดหมู่ระบบ
-    if (target.isSystem) {
-      return {
-        success: false,
-        error: {
-          code: 'SYSTEM_CATEGORY_IMMUTABLE',
-          message: 'ไม่สามารถลบหมวดหมู่ตั้งต้นของระบบได้',
-        },
-      };
-    }
-
-    // กฎสำคัญ (Category Deletion Guard - US-09): ตรวจสอบว่ามีธุรกรรมผูกอยู่หรือไม่
-    const linkedTransactionsCount = TransactionRepository.countByCategoryId(id);
-    if (linkedTransactionsCount > 0) {
-      return {
-        success: false,
-        error: {
-          code: 'CATEGORY_IN_USE',
-          message: `ไม่สามารถลบหมวดหมู่ "${target.name}" ได้ เนื่องจากยังมีรายการธุรกรรมที่ใช้งานอยู่จำนวน ${linkedTransactionsCount} รายการ กรุณาลบหรือย้ายรายการเหล่านั้นก่อน`,
-          details: { linkedCount: linkedTransactionsCount },
-        },
-      };
-    }
-
     const updatedList = currentList.filter((c) => c.id !== id);
     return StorageService.setItem(STORAGE_KEYS.CATEGORIES, updatedList);
   }
@@ -205,6 +319,7 @@ export class CategoryRepository {
         },
       };
     }
-    return StorageService.setItem(STORAGE_KEYS.CATEGORIES, categories);
+    const normalized = validation.data.map((c) => this.normalizeCategory(c));
+    return StorageService.setItem(STORAGE_KEYS.CATEGORIES, normalized);
   }
 }
