@@ -1,84 +1,63 @@
 # คู่มือการติดตั้งและ Deploy ระบบ (Operations & Deployment Guide)
-# ระบบบันทึกรายรับ-รายจ่าย (EIEI Income & Expense Tracker)
+# CPK Finance — Personal Finance, Debt & Life Planner
+
+> **สำหรับผู้เริ่มต้น (ไม่เคย Deploy เว็บมาก่อนเลย):** แนะนำให้อ่านคู่มือฉบับจับมือทำทีละขั้นตอนแบบละเอียดที่ **[DEPLOYMENT_GUIDE_BEGINNER.md](../../DEPLOYMENT_GUIDE_BEGINNER.md)** ซึ่งอธิบายตั้งแต่สมัคร GitHub, Vercel, เชื่อมฐานข้อมูล Neon/Supabase Postgres ฟรี, ตั้งรหัสผ่านล็อกแอป, ไปจนถึงการติดตั้งลงหน้าจอมือถือครับ
 
 ---
 
-## 1. ข้อมูลภาพรวมสถาปัตยกรรมสำหรับ Production
-- **Framework**: Next.js 16 (App Router) + React 19 + TypeScript
-- **Styling**: Pure Vanilla CSS (CSS Variables, Glassmorphism, Responsive Grid)
-- **Data Persistence**: Client-Side LocalStorage + PWA Offline Service Worker (ไม่ต้องมี Backend Server หรือ External Database)
-- **Prerendering**: Static Content (`○ Prerendered Static Route`)
-- **PWA Support**: Service Worker (`/sw.js`), Web App Manifest (`/manifest.json`), รองรับการติดตั้งลงมือถือ iOS & Android 100%
+## 1. ภาพรวมสถาปัตยกรรมสำหรับ Production (Cloud-Ready + Local-First Fallback)
+- **Framework**: Next.js 16 (App Router, `cacheComponents: true`) + React 19 + TypeScript
+- **Database (Optional Cloud Sync)**: PostgreSQL ผ่าน `pg` (`DATABASE_URL` หรือ `POSTGRES_URL`) รองรับทั้ง **Neon Serverless Postgres** (1-click ผ่าน Vercel Storage) และ **Supabase Postgres**
+  - หากไม่ได้ตั้งค่า `DATABASE_URL` / `POSTGRES_URL` ระบบจะทำงานในโหมด **Local-Only (`localStorage`)** ได้ทันทีโดยไม่ Error
+  - เมื่อเชื่อมต่อ Postgres แล้ว แอปจะรัน Idempotent DDL (`ensureSchema()`) สร้างตารางทั้ง 9 ตารางให้อัตโนมัติ (`cpk_categories`, `cpk_transactions`, `cpk_budgets`, `cpk_savings_goals`, `cpk_debts`, `cpk_planner_tasks`, `cpk_recurring_transactions`, `cpk_app_settings`, `cpk_sync_meta`) สามารถดูสคีมาอ้างอิงได้ที่ `src/lib/db/schema.sql`
+- **Personal Authentication**: Personal Passcode Lock (`APP_PASSCODE` + `AUTH_SECRET`) ตรวจสอบรหัสผ่านแบบ Timing-safe (`SHA-256` + `crypto.timingSafeEqual`), ออก Session Cookie แบบ `HttpOnly; SameSite=Lax; Secure` ลงนามด้วย `HMAC-SHA256` อายุ 30 วัน พร้อม Rate Limiting ป้องกัน Brute-Force (สูงสุด 5 ครั้ง / 5 นาที)
+- **API Endpoints**:
+  - `GET /api/health` — ตรวจสอบสถานะแอปและการเชื่อมต่อฐานข้อมูล (`SELECT 1`) โดยไม่เปิดเผยข้อมูลลับ
+  - `GET /api/auth/status` — ตรวจสอบสถานะ `cloudEnabled`, `authRequired`, `authenticated`
+  - `POST /api/auth/login` — ตรวจสอบ Passcode และตั้งค่า Session Cookie `cpk_session`
+  - `POST /api/auth/logout` — ล้าง Session Cookie
+  - `GET /api/sync` — ดึง `WorkspaceSnapshot` ล่าสุดจาก Postgres
+  - `PUT /api/sync` — ตรวจสอบ Schema ด้วย Zod และบันทึก `WorkspaceSnapshot` แบบ Transactional (`BEGIN ... COMMIT`)
+- **PWA Support**: Service Worker (`/sw.js`), Web App Manifest (`/manifest.json`) รองรับการติดตั้งบนหน้าจอมือถือ iOS & Android
 
 ---
 
-## 2. ทางเลือกการ Deploy ที่แนะนำ (Deployment Options)
+## 2. Environment Variables ที่ใช้งาน
 
-### 🚀 ทางเลือกที่ 1: Vercel (แนะนำที่สุด - ฟรี 100% & ออกแบบมาเพื่อ Next.js โดยเฉพาะ)
-Vercel คือผู้พัฒนา Next.js จึงรองรับการ Deploy แบบ Zero-Config โดยอัตโนมัติ มี HTTPS/SSL ฟรี และ CDN เครือข่ายทั่วโลก
+ดูตัวอย่างครบถ้วนได้ที่ `.env.example`:
 
-#### วิธีที่ 1.1: Deploy ผ่าน GitHub (แนะนำสำหรับการอัปเดตอัตโนมัติ)
-1. เริ่มต้นสร้าง Git Repository ในเครื่องของคุณ:
-   ```bash
-   git init
-   git add .
-   git commit -m "feat: complete finance tracker with clean UI and PWA support"
-   ```
-2. สร้าง Repository ใหม่บน [GitHub.com](https://github.com) (เช่น `cpk-finance-tracker`)
-3. เชื่อมต่อและ Push โค้ดขึ้น GitHub:
-   ```bash
+| ตัวแปร | จำเป็นหรือไม่ | คำอธิบาย |
+| :--- | :---: | :--- |
+| `DATABASE_URL` | ทางเลือก *(จำเป็นสำหรับ Cloud Sync)* | PostgreSQL Connection String จาก Neon หรือ Supabase (รองรับ `POSTGRES_URL` อัตโนมัติสำหรับ Vercel Neon Integration) |
+| `APP_PASSCODE` | ทางเลือก *(แนะนำมากใน Production)* | รหัสผ่านส่วนตัวสำหรับล็อกหน้าเว็บและ API `/api/sync` |
+| `AUTH_SECRET` | จำเป็นใน Production เมื่อเปิดใช้ `APP_PASSCODE` | กุญแจสุ่มความยาวอย่างน้อย 32 bytes สำหรับเซ็น HMAC-SHA256 Session Cookie (สุ่มด้วย `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) |
+
+---
+
+## 3. ขั้นตอนการ Deploy ที่แนะนำ (Vercel + Neon Postgres)
+
+### ทางเลือกที่ 1: Vercel + Neon Postgres (แนะนำที่สุด — ฟรี 100%)
+1. Push โค้ดขึ้น GitHub Repository (แนะนำตั้งเป็น Private):
+   ```powershell
    git branch -M main
    git remote add origin https://github.com/<YOUR_USERNAME>/<REPO_NAME>.git
    git push -u origin main
    ```
-4. ไปที่ [vercel.com](https://vercel.com) แล้วล็อกอินด้วย GitHub
-5. กดปุ่ม **"Add New..."** -> **"Project"** แล้วเลือก Repository ที่เพิ่งสร้าง
-6. กด **"Deploy"** (ไม่ต้องตั้งค่า Environment Variables ใดๆ)
-7. รอประมาณ 1-2 นาที คุณจะได้ URL เว็บไซต์พร้อมใช้งานทันที เช่น `https://cpk-finance-tracker.vercel.app`
+2. ล็อกอินที่ [vercel.com](https://vercel.com) ด้วย GitHub → กด **Add New... → Project** → เลือก Repository → กด **Deploy**
+3. ในหน้าโปรเจกต์ Vercel ไปที่แท็บ **Storage** → **Create Database** → เลือก **Neon (Serverless Postgres)** → เลือก Region **Singapore (`sin1`)** แผน **Free** → กด **Create & Connect** *(Vercel จะสร้างและผูก `DATABASE_URL` / `POSTGRES_URL` ให้อัตโนมัติ)*
+4. ไปที่ **Settings → Environment Variables** และเพิ่ม:
+   - `APP_PASSCODE`: รหัสผ่านส่วนตัวของคุณ
+   - `AUTH_SECRET`: สตริงสุ่ม 64 ตัวอักษร hex
+5. ไปที่แท็บ **Deployments** → กดจุดสามจุด **`...`** ที่ Deployment ล่าสุด → กด **Redeploy**
+6. ตรวจสอบสถานะที่ `https://<YOUR_APP>.vercel.app/api/health` ต้องได้ `"cloudEnabled": true, "dbOk": true`
 
-#### วิธีที่ 1.2: Deploy ด้วย Vercel CLI (ตรงจากเครื่อง ไม่ต้องผ่าน GitHub)
-1. รันคำสั่งใน Terminal:
-   ```bash
-   npx vercel
-   ```
-2. ทำตามขั้นตอนบนหน้าจอ:
-   - เข้าสู่ระบบ Vercel ผ่านเบราว์เซอร์
-   - ตอบคำถามยืนยัน Project Scope
-   - เมื่อสร้างเสร็จ รัน `npx vercel --prod` เพื่อส่งขึ้น Production URL ทันที
+### ทางเลือกที่ 2: Vercel + Supabase Postgres (ฟรี 100%)
+1. สร้างโปรเจกต์ใหม่บน [supabase.com](https://supabase.com) เลือก Region **Southeast Asia (Singapore)**
+2. คัดลอก Connection String (URI) จากเมนู **Connect → Transaction pooler / Session pooler** แล้วใส่รหัสผ่าน DB จริงแทน `[YOUR-PASSWORD]`
+3. นำไปเพิ่มใน Vercel **Settings → Environment Variables** ชื่อ `DATABASE_URL` พร้อมกับ `APP_PASSCODE` และ `AUTH_SECRET` แล้วกด **Redeploy**
 
----
-
-### 🌐 ทางเลือกที่ 2: Netlify / Cloudflare Pages (ฟรี 100%)
-1. อัปโหลดโค้ดขึ้น GitHub
-2. เชื่อมต่อบัญชีที่ [Netlify.com](https://netlify.com) หรือ [Cloudflare Pages](https://pages.cloudflare.com)
-3. ตั้งค่า Build Command:
-   - **Build Command**: `npm run build`
-   - **Output Directory**: `.next`
-
----
-
-### 📱 ทางเลือกที่ 3: ติดตั้งใช้งานเป็นแอปบนมือถือ (PWA Installation)
-เมื่อเว็บ Deploy ขึ้นอินเทอร์เน็ต (มี HTTPS) เรียบร้อยแล้ว:
-
-#### บนโทรศัพท์ Android:
-1. เปิด URL ของเว็บผ่านเบราว์เซอร์ Google Chrome
-2. จะมีแถบหรือปุ่ม **"ติดตั้งแอป"** ปรากฏขึ้นบนแถบด้านบนขวา (ข้างปุ่มเสียง)
-3. กดปุ่ม **"ติดตั้ง"** เพื่อสร้างไอคอนแอปบนหน้าจอมือถือ
-4. ใช้งานแบบเต็มจอ (Full Screen Standalone) เสมือนแอป Native จาก Play Store
-
-#### บนโทรศัพท์ iPhone / iPad (iOS Safari):
-1. เปิด URL ของเว็บผ่าน Safari
-2. กดปุ่ม **Share** (ไอคอนกล่องสี่เหลี่ยมลูกศรชี้ขึ้นที่ขอบล่างของหน้าจอ)
-3. เลื่อนลงแล้วเลือก **"Add to Home Screen" (เพิ่มไปยังหน้าจอโฮม)**
-4. ไอคอนแอปจะถูกสร้างไว้บนหน้าจอโฮม ใช้งานออฟไลน์และเต็มจอได้ทันที
-
----
-
-### 🐳 ทางเลือกที่ 4: Docker Container (สำหรับ Self-Hosted บน VPS / Cloud Server)
-หากต้องการรันบน Server ส่วนตัว สามารถใช้ Docker Compose หรือ Dockerfile ดังนี้:
-
+### ทางเลือกที่ 3: Docker Container (Self-Hosted บน VPS / Cloud Server)
 ```dockerfile
-# Dockerfile
 FROM node:20-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
@@ -99,18 +78,28 @@ EXPOSE 3000
 CMD ["npm", "run", "start"]
 ```
 
-รันคำสั่ง:
+รันพร้อม Environment Variables:
 ```bash
 docker build -t cpk-finance-tracker .
-docker run -p 3000:3000 cpk-finance-tracker
+docker run -p 3000:3000 \
+  -e DATABASE_URL="postgresql://..." \
+  -e APP_PASSCODE="your-passcode" \
+  -e AUTH_SECRET="your-64-hex-secret" \
+  cpk-finance-tracker
 ```
 
 ---
 
-## 3. Checklist ความพร้อมก่อนปล่อยใช้งานจริง (Production Readiness)
-- [x] ทดสอบ Unit & Property Tests ผ่าน 100% (57/57 tests)
-- [x] ตรวจสอบ TypeScript ไม่มี Error (`npx tsc --noEmit`)
-- [x] ตรวจสอบ Production Build สำเร็จด้วย Turbopack Prerendering
-- [x] Web Manifest & Icons รองรับอุปกรณ์ทุกขนาด (192px, 512px, Maskable)
-- [x] มีระบบ Backup & Restore ไฟล์ JSON และ Excel ป้องกันข้อมูลสูญหาย
-- [x] ข้อมูลจัดเก็บในเบราว์เซอร์ของผู้ใช้ ปลอดภัยและเป็นส่วนตัว 100%
+## 4. การติดตั้งแอปบนมือถือ (PWA Installation)
+- **iPhone / iPad (Safari)**: เปิดลิงก์เว็บ → แตะปุ่ม **Share** → เลือก **Add to Home Screen (เพิ่มไปยังหน้าจอโฮม)** → แตะ **Add**
+- **Android (Chrome)**: เปิดลิงก์เว็บ → แตะปุ่ม **ติดตั้งแอป** หรือเมนู **`⋮`** → **Install app (ติดตั้งแอป)**
+
+---
+
+## 5. Production Readiness Checklist
+- [x] รองรับ Next.js 16 Dynamic Route Handlers (`await cookies()`, `await connection()`) ภายใต้ `cacheComponents: true`
+- [x] Schema Validation ด้วย Zod (`WorkspaceSnapshotSchema`) ก่อนเขียนลงฐานข้อมูลทุกครั้ง
+- [x] Transactional Sync (`BEGIN ... COMMIT` + `ROLLBACK`) ป้องกันข้อมูลขาดช่วงกลางทาง
+- [x] Personal Passcode Lock พร้อม Timing-Safe Comparison, HMAC-SHA256 `HttpOnly` Cookie และ Rate Limiting
+- [x] Health Endpoint (`/api/health`) ปลอดภัย ไม่เปิดเผย Connection String หรือ Env Secrets
+- [x] คู่มือติดตั้งฉบับมือใหม่ภาษาไทยครบทุกขั้นตอนที่ [DEPLOYMENT_GUIDE_BEGINNER.md](../../DEPLOYMENT_GUIDE_BEGINNER.md)
