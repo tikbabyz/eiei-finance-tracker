@@ -27,20 +27,32 @@ export const Card: React.FC<CardProps> = ({
   onClick,
   'data-testid': testId,
 }) => {
-  const paddingMap = {
+  const paddingMap: Record<NonNullable<CardProps['padding']>, string> = {
     none: '0',
     sm: '1rem',
     md: '1.25rem',
-    lg: '1.75rem',
+    lg: '1.5rem',
   };
 
-  const hasHeader = Boolean(title || action);
+  const hasHeader = Boolean(title || subtitle || action);
+  const isInteractive = typeof onClick === 'function';
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!onClick) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick();
+    }
+  };
 
   return (
     <div
       data-testid={testId}
       onClick={onClick}
-      className={`glass-card ${className}`}
+      onKeyDown={isInteractive ? handleKeyDown : undefined}
+      role={isInteractive ? 'button' : undefined}
+      tabIndex={isInteractive ? 0 : undefined}
+      className={`fintech-card ${isInteractive ? 'fintech-card-interactive' : ''} ${className}`.trim()}
       style={{
         padding: paddingMap[padding],
         display: 'flex',
@@ -52,27 +64,40 @@ export const Card: React.FC<CardProps> = ({
         <div
           style={{
             display: 'flex',
-            alignItems: 'center',
+            alignItems: 'flex-start',
             justifyContent: 'space-between',
             marginBottom: '1rem',
             gap: '0.75rem',
           }}
         >
-          <div>
+          <div style={{ minWidth: 0 }}>
             {typeof title === 'string' ? (
-              <h3 style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+              <h3
+                style={{
+                  fontSize: '1.0625rem',
+                  fontWeight: 600,
+                  color: 'var(--text-primary)',
+                  margin: 0,
+                }}
+              >
                 {title}
               </h3>
             ) : (
               title
             )}
             {subtitle && (
-              <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '0.125rem' }}>
+              <p
+                style={{
+                  fontSize: '0.8125rem',
+                  color: 'var(--text-muted)',
+                  marginTop: '0.15rem',
+                }}
+              >
                 {subtitle}
               </p>
             )}
           </div>
-          {action && <div>{action}</div>}
+          {action && <div style={{ flexShrink: 0 }}>{action}</div>}
         </div>
       )}
 
@@ -81,7 +106,7 @@ export const Card: React.FC<CardProps> = ({
       {footer && (
         <div
           style={{
-            marginTop: '1.25rem',
+            marginTop: '1.125rem',
             paddingTop: '0.875rem',
             borderTop: '1px solid var(--border-subtle)',
           }}

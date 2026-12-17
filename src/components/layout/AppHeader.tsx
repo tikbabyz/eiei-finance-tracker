@@ -1,13 +1,110 @@
 'use client';
 
 import React from 'react';
-import { Sun, Moon, Wallet, HardDrive, Volume2, VolumeX, Sparkles } from 'lucide-react';
+import {
+  Cloud,
+  CloudOff,
+  HardDrive,
+  Lock,
+  Moon,
+  RefreshCw,
+  Sun,
+  Volume2,
+  VolumeX,
+  Wallet,
+} from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { PwaInstallButton } from '../pwa/PwaInstaller';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 
+function formatSyncTime(isoString: string | null): string {
+  if (!isoString) return '';
+  try {
+    return new Date(isoString).toLocaleTimeString('th-TH', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
 export const AppHeader: React.FC = () => {
-  const { theme, toggleTheme, transactions, sensorySettings, updateSensorySettings } = useFinance();
+  const {
+    isMounted,
+    theme,
+    toggleTheme,
+    sensorySettings,
+    updateSensorySettings,
+    authStatus,
+    syncStatus,
+    lastSyncedAt,
+    syncNow,
+    lockApp,
+    setActiveTab,
+  } = useFinance();
+
+  const effectiveTheme = isMounted ? theme : 'light';
+  const effectiveSound = isMounted ? sensorySettings.soundEnabled : true;
+  const canSyncCloud =
+    isMounted && authStatus.cloudEnabled && (!authStatus.authRequired || authStatus.authenticated);
+  const showLockButton = isMounted && authStatus.authRequired && authStatus.authenticated;
+
+  const getSyncPresentation = () => {
+    if (!isMounted || !authStatus.cloudEnabled || syncStatus === 'local') {
+      return {
+        label: 'โหมดในเครื่อง',
+        icon: <HardDrive size={14} color="var(--text-muted)" aria-hidden="true" />,
+        dotColor: 'var(--color-income)',
+        title: 'จัดเก็บข้อมูลในเบราว์เซอร์เครื่องนี้แบบส่วนตัว',
+        clickable: false,
+      };
+    }
+
+    if (syncStatus === 'syncing') {
+      return {
+        label: 'กำลังซิงก์...',
+        icon: <RefreshCw size={14} className="animate-spin" color="var(--color-primary)" aria-hidden="true" />,
+        dotColor: 'var(--color-primary)',
+        title: 'กำลังซิงก์ข้อมูลกับ Cloud Postgres',
+        clickable: false,
+      };
+    }
+
+    if (syncStatus === 'error') {
+      return {
+        label: 'ซิงก์ผิดพลาด',
+        icon: <CloudOff size={14} color="var(--color-expense)" aria-hidden="true" />,
+        dotColor: 'var(--color-expense)',
+        title: 'ไม่สามารถซิงก์กับ Cloud ได้ คลิกเพื่อลองซิงก์ใหม่',
+        clickable: true,
+      };
+    }
+
+    const syncedTime = formatSyncTime(lastSyncedAt);
+    return {
+      label: 'ซิงก์แล้ว',
+      icon: <Cloud size={14} color="var(--color-income)" aria-hidden="true" />,
+      dotColor: 'var(--color-income)',
+      title: syncedTime
+        ? `ซิงก์ข้อมูลล่าสุดเวลา ${syncedTime} น. (คลิกเพื่อซิงก์ทันที)`
+        : 'เชื่อมต่อ Cloud Postgres แล้ว (คลิกเพื่อซิงก์ทันที)',
+      clickable: canSyncCloud,
+    };
+  };
+
+  const syncUi = getSyncPresentation();
+
+  const handleSyncClick = () => {
+    if (!syncUi.clickable) return;
+    SoundSynthesizer.playClickSound();
+    void syncNow();
+  };
+
+  const handleLockClick = () => {
+    SoundSynthesizer.playClickSound();
+    void lockApp();
+  };
 
   return (
     <header
@@ -16,183 +113,165 @@ export const AppHeader: React.FC = () => {
         position: 'sticky',
         top: 0,
         zIndex: 50,
-        borderBottom: '1px solid var(--border-subtle)',
-        backdropFilter: 'blur(20px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(180%)',
       }}
     >
       <div
         className="app-header-container"
         style={{
-          maxWidth: '1240px',
+          maxWidth: '1200px',
           margin: '0 auto',
-          padding: '0.85rem 1.25rem',
+          padding: '0.75rem 1.25rem',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: '0.75rem',
         }}
       >
-        {/* Brand / Logo with Specular Aura */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+        {/* Brand Identity */}
+        <button
+          type="button"
+          onClick={() => {
+            SoundSynthesizer.playClickSound();
+            setActiveTab('dashboard');
+          }}
+          aria-label="กลับหน้าหลัก CPK Finance"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.75rem',
+            textAlign: 'left',
+            borderRadius: 'var(--radius-md)',
+            padding: '0.15rem 0.25rem 0.15rem 0',
+          }}
+        >
           <div
             style={{
-              width: '42px',
-              height: '42px',
-              minWidth: '42px',
+              width: '38px',
+              height: '38px',
+              minWidth: '38px',
               borderRadius: 'var(--radius-md)',
               background: 'var(--color-primary-gradient)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               color: '#ffffff',
-              boxShadow: '0 4px 16px rgba(99, 102, 241, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.4)',
+              boxShadow: 'var(--shadow-sm)',
               flexShrink: 0,
-              position: 'relative',
             }}
           >
-            <Wallet size={22} />
+            <Wallet size={20} aria-hidden="true" />
           </div>
 
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <h1
-                className="app-title"
-                style={{
-                  fontSize: '1.25rem',
-                  fontWeight: 700,
-                  color: 'var(--text-primary)',
-                  letterSpacing: '-0.025em',
-                }}
-              >
-                EIEI รายรับ-รายจ่าย
-              </h1>
-              <span
-                style={{
-                  fontSize: '0.6875rem',
-                  fontWeight: 700,
-                  background: 'var(--color-primary-gradient)',
-                  color: '#ffffff',
-                  padding: '0.15rem 0.55rem',
-                  borderRadius: 'var(--radius-pill)',
-                  boxShadow: '0 2px 8px rgba(99, 102, 241, 0.35)',
-                  letterSpacing: '0.02em',
-                }}
-              >
-                SPATIAL PRO
-              </span>
-            </div>
-            <p className="hide-mobile" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-              ระบบบันทึกการเงินความสมจริงสูง &bull; สรุปผลวิเคราะห์ และส่งออก Excel 2 ชีท
+          <div style={{ minWidth: 0 }}>
+            <h1
+              className="app-title"
+              style={{
+                fontSize: '1.125rem',
+                fontWeight: 700,
+                color: 'var(--text-primary)',
+                letterSpacing: '-0.02em',
+                lineHeight: 1.2,
+                margin: 0,
+              }}
+            >
+              CPK Finance
+            </h1>
+            <p
+              className="hide-mobile"
+              style={{
+                fontSize: '0.75rem',
+                color: 'var(--text-muted)',
+                marginTop: '0.1rem',
+                lineHeight: 1.2,
+              }}
+            >
+              รายรับ-รายจ่าย &amp; วางแผนชีวิต
             </p>
           </div>
-        </div>
+        </button>
 
-        {/* Right Actions: Storage indicator & Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-          {/* Storage Status Badge */}
-          <div
-            className="hide-mobile"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              padding: '0.35rem 0.85rem',
-              borderRadius: 'var(--radius-pill)',
-              backgroundColor: 'var(--bg-card)',
-              border: '1px solid var(--border-card)',
-              fontSize: '0.75rem',
-              fontWeight: 500,
-              color: 'var(--text-secondary)',
-              boxShadow: 'var(--shadow-sm)',
-            }}
-            title="ข้อมูลถูกบันทึกใน LocalStorage ของเบราว์เซอร์อย่างปลอดภัยและเป็นส่วนตัว 100%"
+        {/* Right Controls */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          {/* Cloud / Local Sync Status Chip */}
+          <button
+            type="button"
+            className="sync-status-chip"
+            onClick={handleSyncClick}
+            disabled={!syncUi.clickable}
+            title={syncUi.title}
+            aria-label={`สถานะการซิงก์: ${syncUi.label}`}
+            data-testid="sync-status-chip"
           >
             <span
+              aria-hidden="true"
               style={{
-                width: '8px',
-                height: '8px',
+                width: '7px',
+                height: '7px',
                 borderRadius: '50%',
-                backgroundColor: 'var(--color-income)',
-                boxShadow: '0 0 8px var(--color-income)',
-                animation: 'pulseGlow 2s infinite ease-in-out',
+                backgroundColor: syncUi.dotColor,
+                flexShrink: 0,
               }}
             />
-            <HardDrive size={13} color="var(--text-muted)" />
-            <span>จัดเก็บในเครื่อง ({transactions.length} รายการ)</span>
-          </div>
+            {syncUi.icon}
+            <span className="hide-mobile">{syncUi.label}</span>
+          </button>
 
           {/* PWA Install Button */}
           <PwaInstallButton />
 
-          {/* Sound Effect Toggle */}
+          {/* Passcode Lock Button (only when passcode auth is active & unlocked) */}
+          {showLockButton && (
+            <button
+              type="button"
+              onClick={handleLockClick}
+              className="icon-btn"
+              aria-label="ล็อกแอปพลิเคชัน"
+              title="ล็อกหน้าจอด้วยรหัสผ่าน"
+              data-testid="header-lock-btn"
+            >
+              <Lock size={17} aria-hidden="true" />
+            </button>
+          )}
+
+          {/* Sound Toggle */}
           <button
             type="button"
             onClick={() => {
-              const nextVal = !sensorySettings.soundEnabled;
+              const nextVal = !effectiveSound;
               updateSensorySettings({ soundEnabled: nextVal });
               if (nextVal) SoundSynthesizer.playCoinSound();
             }}
-            aria-label="Toggle sound effects"
-            title={sensorySettings.soundEnabled ? 'เปิดระบบเสียงสังเคราะห์ (คลิกเพื่อปิด)' : 'ปิดระบบเสียงสังเคราะห์ (คลิกเพื่อเปิด)'}
+            className="icon-btn"
+            aria-label={effectiveSound ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
+            title={effectiveSound ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '40px',
-              height: '40px',
-              borderRadius: 'var(--radius-md)',
-              backgroundColor: 'var(--bg-card)',
-              border: '1px solid var(--border-card)',
-              color: sensorySettings.soundEnabled ? 'var(--color-primary)' : 'var(--text-muted)',
-              transition: 'all 0.2s ease',
-              boxShadow: 'var(--shadow-sm)',
-              cursor: 'pointer',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = 'var(--border-focus)';
-              e.currentTarget.style.transform = 'translateY(-1px)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = 'var(--border-card)';
-              e.currentTarget.style.transform = 'none';
+              color: effectiveSound ? 'var(--color-primary)' : 'var(--text-muted)',
             }}
           >
-            {sensorySettings.soundEnabled ? <Volume2 size={19} /> : <VolumeX size={19} />}
+            {effectiveSound ? (
+              <Volume2 size={18} aria-hidden="true" />
+            ) : (
+              <VolumeX size={18} aria-hidden="true" />
+            )}
           </button>
 
-          {/* Theme Toggle Button */}
+          {/* Theme Toggle */}
           <button
             type="button"
             onClick={() => {
               SoundSynthesizer.playClickSound();
               toggleTheme();
             }}
-            aria-label="Toggle dark/light mode"
-            title={theme === 'dark' ? 'เปลี่ยนเป็นธีมสว่าง' : 'เปลี่ยนเป็นธีมมืด (Cyber-Spatial)'}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '40px',
-              height: '40px',
-              borderRadius: 'var(--radius-md)',
-              backgroundColor: 'var(--bg-card)',
-              border: '1px solid var(--border-card)',
-              color: 'var(--text-primary)',
-              transition: 'all 0.2s ease',
-              boxShadow: 'var(--shadow-sm)',
-              cursor: 'pointer',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = 'var(--border-focus)';
-              e.currentTarget.style.transform = 'translateY(-1px)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = 'var(--border-card)';
-              e.currentTarget.style.transform = 'none';
-            }}
+            className="icon-btn"
+            aria-label={effectiveTheme === 'dark' ? 'เปลี่ยนเป็นธีมสว่าง' : 'เปลี่ยนเป็นธีมมืด'}
+            title={effectiveTheme === 'dark' ? 'เปลี่ยนเป็นธีมสว่าง' : 'เปลี่ยนเป็นธีมมืด'}
+            data-testid="theme-toggle-btn"
           >
-            {theme === 'dark' ? <Sun size={19} color="#f59e0b" /> : <Moon size={19} />}
+            {effectiveTheme === 'dark' ? (
+              <Sun size={18} color="var(--color-warning)" aria-hidden="true" />
+            ) : (
+              <Moon size={18} aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>

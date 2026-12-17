@@ -10,18 +10,7 @@ export const ToastContainer: React.FC = () => {
   if (!toasts || toasts.length === 0) return null;
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: '1.25rem',
-        right: '1.25rem',
-        zIndex: 9999,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.625rem',
-        pointerEvents: 'none',
-      }}
-    >
+    <div className="toast-container" aria-label="การแจ้งเตือน" aria-live="polite">
       {toasts.map((toast) => (
         <Toast key={toast.id} toast={toast} onDismiss={removeToast} />
       ))}

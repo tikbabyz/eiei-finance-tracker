@@ -1,7 +1,64 @@
 'use client';
 
-import React, { useEffect, useCallback, useRef } from 'react';
+import React, { useEffect, useId, useRef, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+
+// ============================================================================
+// Module-level Modal Stack Store (z-index layering, Escape top-only, body lock)
+// ============================================================================
+let modalStack: string[] = [];
+let savedBodyOverflow: string | null = null;
+const stackListeners = new Set<() => void>();
+
+function emitStackChange() {
+  stackListeners.forEach((listener) => listener());
+}
+
+function subscribeModalStack(listener: () => void) {
+  stackListeners.add(listener);
+  return () => {
+    stackListeners.delete(listener);
+  };
+}
+
+function pushModal(id: string) {
+  if (modalStack.includes(id)) return;
+  if (modalStack.length === 0 && typeof document !== 'undefined') {
+    savedBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+  modalStack = [...modalStack, id];
+  emitStackChange();
+}
+
+function popModal(id: string) {
+  if (!modalStack.includes(id)) return;
+  modalStack = modalStack.filter((item) => item !== id);
+  if (modalStack.length === 0 && typeof document !== 'undefined') {
+    document.body.style.overflow = savedBodyOverflow ?? '';
+    savedBodyOverflow = null;
+  }
+  emitStackChange();
+}
+
+function isTopModal(id: string): boolean {
+  return modalStack.length > 0 && modalStack[modalStack.length - 1] === id;
+}
+
+function getModalStackIndex(id: string): number {
+  const index = modalStack.indexOf(id);
+  return index >= 0 ? index : modalStack.length;
+}
+
+/**
+ * Returns true if at least one Modal is currently mounted and open.
+ */
+export function hasOpenModal(): boolean {
+  return modalStack.length > 0;
+}
+
+const emptySubscribe = () => () => {};
 
 export interface ModalProps {
   isOpen: boolean;
@@ -22,75 +79,120 @@ export const Modal: React.FC<ModalProps> = ({
   maxWidth = '520px',
   'data-testid': testId,
 }) => {
+  const modalId = useId();
+  const titleId = `${modalId}-title`;
+  const dialogRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
 
-  // Handle ESC key press
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    },
-    [isOpen, onClose]
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  const stackIndex = useSyncExternalStore(
+    subscribeModalStack,
+    () => getModalStackIndex(modalId),
+    () => 0
   );
 
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-      // Ensure modal body always scrolls to top on open
-      if (bodyRef.current) {
-        bodyRef.current.scrollTop = 0;
-      }
-    } else {
-      document.body.style.overflow = 'unset';
+    if (!isOpen) return;
+
+    const previousFocused =
+      typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    pushModal(modalId);
+
+    if (bodyRef.current) {
+      bodyRef.current.scrollTop = 0;
     }
 
-    return () => {
-      document.body.style.overflow = 'unset';
-      window.removeEventListener('keydown', handleKeyDown);
+    // Move focus into the dialog unless a descendant (e.g., autoFocus input) already holds focus
+    const rafId = window.requestAnimationFrame(() => {
+      const dialogEl = dialogRef.current;
+      if (dialogEl && !dialogEl.contains(document.activeElement)) {
+        dialogEl.focus({ preventScroll: true });
+      }
+    });
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isTopModal(modalId)) {
+        e.preventDefault();
+        e.stopPropagation();
+        onCloseRef.current();
+      }
     };
-  }, [isOpen, handleKeyDown]);
 
-  if (!isOpen) return null;
+    window.addEventListener('keydown', handleKeyDown);
 
-  return (
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('keydown', handleKeyDown);
+      popModal(modalId);
+
+      if (previousFocused && previousFocused.isConnected) {
+        previousFocused.focus({ preventScroll: true });
+      }
+    };
+  }, [isOpen, modalId]);
+
+  if (!isOpen || !isClient || typeof document === 'undefined') {
+    return null;
+  }
+
+  const zIndex = 1000 + stackIndex * 10;
+
+  return createPortal(
     <div
       data-testid={testId}
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 1000,
+        zIndex,
         display: 'flex',
         alignItems: 'flex-start',
         justifyContent: 'center',
-        padding: '2rem 1rem',
+        padding: '1.5rem 1rem',
         overflowY: 'auto',
-        backgroundColor: 'rgba(0, 0, 0, 0.65)',
-        backdropFilter: 'blur(14px) saturate(160%)',
-        WebkitBackdropFilter: 'blur(14px) saturate(160%)',
+        backgroundColor: 'var(--bg-overlay)',
+        backdropFilter: 'blur(6px)',
+        WebkitBackdropFilter: 'blur(6px)',
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) {
+        if (e.target === e.currentTarget && isTopModal(modalId)) {
           onClose();
         }
       }}
     >
       <div
-        className="glass-card animate-scale-in"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="fintech-card animate-scale-in"
         style={{
           width: '100%',
           maxWidth,
           margin: 'auto',
           backgroundColor: 'var(--bg-card)',
           borderRadius: 'var(--radius-xl)',
-          border: '1px solid var(--border-card)',
-          boxShadow: '0 25px 60px -10px rgba(0, 0, 0, 0.6), var(--glass-specular)',
+          border: '1px solid var(--border-color)',
+          boxShadow: 'var(--shadow-xl)',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          maxHeight: 'calc(100vh - 4rem)',
+          maxHeight: 'calc(100vh - 3rem)',
           minHeight: 0,
+          outline: 'none',
         }}
       >
         {/* Modal Header */}
@@ -99,30 +201,28 @@ export const Modal: React.FC<ModalProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '1.25rem 1.5rem',
+            gap: '0.75rem',
+            padding: '1.125rem 1.375rem',
             borderBottom: '1px solid var(--border-subtle)',
             flexShrink: 0,
           }}
         >
-          <div style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+          <div
+            id={titleId}
+            style={{
+              fontSize: '1.0625rem',
+              fontWeight: 600,
+              color: 'var(--text-primary)',
+              lineHeight: 1.35,
+            }}
+          >
             {title}
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '32px',
-              height: '32px',
-              borderRadius: 'var(--radius-pill)',
-              color: 'var(--text-secondary)',
-              transition: 'background 0.15s ease',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--border-subtle)')}
-            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+            aria-label="ปิดหน้าต่าง"
+            className="icon-btn-ghost"
           >
             <X size={18} />
           </button>
@@ -132,7 +232,7 @@ export const Modal: React.FC<ModalProps> = ({
         <div
           ref={bodyRef}
           style={{
-            padding: '1.5rem',
+            padding: '1.25rem 1.375rem',
             overflowY: 'auto',
             flex: '1 1 auto',
             minHeight: 0,
@@ -148,10 +248,10 @@ export const Modal: React.FC<ModalProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'flex-end',
-              gap: '0.75rem',
-              padding: '1rem 1.5rem',
+              gap: '0.625rem',
+              padding: '0.95rem 1.375rem',
               borderTop: '1px solid var(--border-subtle)',
-              backgroundColor: 'rgba(0, 0, 0, 0.02)',
+              backgroundColor: 'var(--bg-surface-2)',
               flexShrink: 0,
             }}
           >
@@ -159,7 +259,8 @@ export const Modal: React.FC<ModalProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

@@ -16,7 +16,7 @@ export interface BadgeProps {
 
 export const Badge: React.FC<BadgeProps> = ({
   label,
-  color = '#6366f1',
+  color = 'var(--color-primary)',
   icon,
   size = 'md',
   variant = 'subtle',
@@ -29,52 +29,54 @@ export const Badge: React.FC<BadgeProps> = ({
   const baseStyle: React.CSSProperties = {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '0.375rem',
+    gap: '0.35rem',
     borderRadius: 'var(--radius-pill)',
     fontWeight: 500,
     fontSize: isSm ? '0.75rem' : '0.8125rem',
-    padding: isSm ? '0.2rem 0.55rem' : '0.3rem 0.75rem',
-    lineHeight: 1.2,
+    padding: isSm ? '0.2rem 0.55rem' : '0.28rem 0.72rem',
+    lineHeight: 1.25,
     whiteSpace: 'nowrap',
-    transition: 'all 0.15s ease',
-    ...style,
+    transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
   };
 
-  let dynamicStyle: React.CSSProperties = {};
+  let dynamicStyle: React.CSSProperties;
+  let iconColor: string;
 
   if (variant === 'filled') {
     dynamicStyle = {
       backgroundColor: color,
       color: '#ffffff',
+      border: '1px solid transparent',
     };
+    iconColor = '#ffffff';
   } else if (variant === 'outline') {
     dynamicStyle = {
       backgroundColor: 'transparent',
       borderColor: color,
       borderWidth: '1px',
       borderStyle: 'solid',
-      color: color,
+      color,
     };
+    iconColor = color;
   } else {
-    // Subtle / default: soft tint background, strong text
     dynamicStyle = {
-      backgroundColor: `${color}18`, // ~10% opacity in hex
-      color: color,
-      border: `1px solid ${color}35`,
+      backgroundColor: `color-mix(in srgb, ${color} 12%, transparent)`,
+      color,
+      border: `1px solid color-mix(in srgb, ${color} 28%, transparent)`,
     };
+    iconColor = color;
   }
 
   return (
     <span
       data-testid={testId}
-      className={`badge-pill ${className}`}
-      style={{ ...baseStyle, ...dynamicStyle }}
+      className={`badge-pill ${className}`.trim()}
+      style={{ ...baseStyle, ...dynamicStyle, ...style }}
     >
-      {icon && <CategoryIcon icon={icon} size={isSm ? 13 : 15} color={color} />}
+      {icon && <CategoryIcon icon={icon} size={isSm ? 13 : 15} color={iconColor} />}
       <span>{label}</span>
     </span>
   );
 };
-
 
 export default Badge;

@@ -1,97 +1,198 @@
 'use client';
 
-import React from 'react';
-import { LayoutDashboard, ReceiptText, Tags, Target, FileSpreadsheet } from 'lucide-react';
+import React, { useMemo, useRef } from 'react';
+import {
+  ArrowLeftRight,
+  CalendarCheck2,
+  LayoutDashboard,
+  Settings,
+  Sparkles,
+} from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { TabType } from '../../types/storage';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+import { getTodayDateString } from '../../utils/dateUtils';
+
+type PrimaryTabId = 'dashboard' | 'transactions' | 'planner' | 'advisor' | 'settings';
 
 interface TabItem {
-  id: TabType;
+  id: PrimaryTabId;
   label: string;
   icon: React.ReactNode;
+  mobileIcon: React.ReactNode;
   badge?: number;
 }
 
+function normalizePrimaryTab(tab: TabType): PrimaryTabId {
+  switch (tab) {
+    case 'budget':
+      return 'planner';
+    case 'categories':
+    case 'export':
+      return 'settings';
+    case 'dashboard':
+    case 'transactions':
+    case 'planner':
+    case 'advisor':
+    case 'settings':
+      return tab;
+    default:
+      return 'dashboard';
+  }
+}
+
 export const TabNavigation: React.FC = () => {
-  const { activeTab, setActiveTab, transactions, categories, savingsGoals } = useFinance();
+  const { activeTab, setActiveTab, transactions, plannerTasks } = useFinance();
+  const desktopTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const mobileTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const tabs: TabItem[] = [
-    {
-      id: 'dashboard',
-      label: 'ภาพรวม & สรุป',
-      icon: <LayoutDashboard size={17} />,
-    },
-    {
-      id: 'transactions',
-      label: 'บันทึกรายการ',
-      icon: <ReceiptText size={17} />,
-      badge: transactions.length,
-    },
-    {
-      id: 'categories',
-      label: 'หมวดหมู่',
-      icon: <Tags size={17} />,
-      badge: categories.length,
-    },
-    {
-      id: 'budget',
-      label: 'แผน & เป้าหมาย',
-      icon: <Target size={17} />,
-      badge: savingsGoals.length > 0 ? savingsGoals.length : undefined,
-    },
-    {
-      id: 'export',
-      label: 'ส่งออก & ตั้งค่า',
-      icon: <FileSpreadsheet size={17} />,
-    },
-  ];
+  const normalizedActiveTab = normalizePrimaryTab(activeTab);
 
-  const handleTabClick = (tabId: TabType) => {
-    if (activeTab !== tabId) {
+  const pendingTodayTasksCount = useMemo(() => {
+    const todayStr = getTodayDateString();
+    return plannerTasks.filter((task) => task.date === todayStr && !task.isCompleted).length;
+  }, [plannerTasks]);
+
+  const tabs: TabItem[] = useMemo(
+    () => [
+      {
+        id: 'dashboard',
+        label: 'ภาพรวม',
+        icon: <LayoutDashboard size={17} aria-hidden="true" />,
+        mobileIcon: <LayoutDashboard size={19} aria-hidden="true" />,
+      },
+      {
+        id: 'transactions',
+        label: 'ธุรกรรม',
+        icon: <ArrowLeftRight size={17} aria-hidden="true" />,
+        mobileIcon: <ArrowLeftRight size={19} aria-hidden="true" />,
+        badge: transactions.length > 0 ? transactions.length : undefined,
+      },
+      {
+        id: 'planner',
+        label: 'วางแผน',
+        icon: <CalendarCheck2 size={17} aria-hidden="true" />,
+        mobileIcon: <CalendarCheck2 size={19} aria-hidden="true" />,
+        badge: pendingTodayTasksCount > 0 ? pendingTodayTasksCount : undefined,
+      },
+      {
+        id: 'advisor',
+        label: 'ที่ปรึกษา',
+        icon: <Sparkles size={17} aria-hidden="true" />,
+        mobileIcon: <Sparkles size={19} aria-hidden="true" />,
+      },
+      {
+        id: 'settings',
+        label: 'ตั้งค่า',
+        icon: <Settings size={17} aria-hidden="true" />,
+        mobileIcon: <Settings size={19} aria-hidden="true" />,
+      },
+    ],
+    [transactions.length, pendingTodayTasksCount]
+  );
+
+  const handleSelectTab = (tabId: PrimaryTabId) => {
+    if (normalizedActiveTab !== tabId) {
       SoundSynthesizer.playClickSound();
       setActiveTab(tabId);
     }
   };
 
+  const handleTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+    refs: React.MutableRefObject<Array<HTMLButtonElement | null>>
+  ) => {
+    let nextIndex: number | null = null;
+
+    if (e.key === 'ArrowRight') {
+      nextIndex = (index + 1) % tabs.length;
+    } else if (e.key === 'ArrowLeft') {
+      nextIndex = (index - 1 + tabs.length) % tabs.length;
+    } else if (e.key === 'Home') {
+      nextIndex = 0;
+    } else if (e.key === 'End') {
+      nextIndex = tabs.length - 1;
+    }
+
+    if (nextIndex !== null) {
+      e.preventDefault();
+      const targetTab = tabs[nextIndex];
+      handleSelectTab(targetTab.id);
+      refs.current[nextIndex]?.focus();
+    }
+  };
+
   return (
-    <nav className="spatial-dock-container" aria-label="Main Navigation">
-      <div className="spatial-dock no-scrollbar" role="tablist">
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
+    <>
+      {/* Desktop Top Segmented Pill Navigation (>= 768px) */}
+      <nav className="desktop-nav-tabs" aria-label="เมนูหลัก">
+        <div className="desktop-nav-tablist no-scrollbar" role="tablist">
+          {tabs.map((tab, index) => {
+            const isActive = normalizedActiveTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  desktopTabRefs.current[index] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`desktop-tab-${tab.id}`}
+                aria-selected={isActive}
+                tabIndex={isActive ? 0 : -1}
+                onClick={() => handleSelectTab(tab.id)}
+                onKeyDown={(e) => handleTabKeyDown(e, index, desktopTabRefs)}
+                data-testid={`tab-${tab.id}`}
+                className={`desktop-nav-tab ${isActive ? 'active' : ''}`}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center' }}>{tab.icon}</span>
+                <span>{tab.label}</span>
+                {typeof tab.badge === 'number' && (
+                  <span className="desktop-nav-badge stat-number">
+                    {tab.badge > 99 ? '99+' : tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Mobile Fixed Bottom Tab Bar (< 768px) */}
+      <nav className="mobile-bottom-nav" aria-label="เมนูหลักบนมือถือ" role="tablist">
+        {tabs.map((tab, index) => {
+          const isActive = normalizedActiveTab === tab.id;
           return (
             <button
               key={tab.id}
+              ref={(el) => {
+                mobileTabRefs.current[index] = el;
+              }}
               type="button"
               role="tab"
+              id={`mobile-tab-${tab.id}`}
               aria-selected={isActive}
-              onClick={() => handleTabClick(tab.id)}
-              data-testid={`tab-${tab.id}`}
-              className={`spatial-dock-tab ${isActive ? 'active' : ''}`}
+              tabIndex={isActive ? 0 : -1}
+              onClick={() => handleSelectTab(tab.id)}
+              onKeyDown={(e) => handleTabKeyDown(e, index, mobileTabRefs)}
+              data-testid={`mobile-tab-${tab.id}`}
+              className={`mobile-bottom-tab ${isActive ? 'active' : ''}`}
             >
-              <span style={{ display: 'flex', alignItems: 'center' }}>{tab.icon}</span>
+              <span className="mobile-bottom-tab-icon">
+                {tab.mobileIcon}
+                {typeof tab.badge === 'number' && (
+                  <span className="mobile-bottom-badge stat-number">
+                    {tab.badge > 99 ? '99+' : tab.badge}
+                  </span>
+                )}
+              </span>
               <span>{tab.label}</span>
-              {typeof tab.badge === 'number' && (
-                <span
-                  style={{
-                    fontSize: '0.6875rem',
-                    fontWeight: 600,
-                    padding: '0.1rem 0.45rem',
-                    borderRadius: 'var(--radius-pill)',
-                    backgroundColor: isActive ? 'rgba(255, 255, 255, 0.28)' : 'rgba(148, 163, 184, 0.2)',
-                    color: isActive ? '#ffffff' : 'var(--text-muted)',
-                    marginLeft: '0.2rem',
-                    lineHeight: 1.2,
-                  }}
-                >
-                  {tab.badge}
-                </span>
-              )}
             </button>
           );
         })}
-      </div>
-    </nav>
+      </nav>
+    </>
   );
 };
 

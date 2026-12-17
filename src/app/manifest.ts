@@ -1,14 +1,15 @@
-import { MetadataRoute } from 'next';
+import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'CPK รายรับ-รายจ่าย',
-    short_name: 'CPK รายรับรายจ่าย',
-    description: 'ระบบบันทึกการเงิน รายรับ-รายจ่าย และส่งออก Excel แบบ 2 ชีท',
+    name: 'CPK Finance',
+    short_name: 'CPK Finance',
+    description:
+      'ระบบบันทึกรายรับ-รายจ่าย งบประมาณ หนี้สิน วางแผนชีวิตการเงิน และส่งออก Excel',
     start_url: '/',
     display: 'standalone',
     background_color: '#f8fafc',
-    theme_color: '#3b82f6',
+    theme_color: '#4f46e5',
     orientation: 'portrait-primary',
     icons: [
       {

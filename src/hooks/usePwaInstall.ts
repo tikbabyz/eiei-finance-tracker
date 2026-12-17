@@ -1,33 +1,54 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+function subscribeStandalone(callback: () => void) {
+  if (typeof window === 'undefined' || !window.matchMedia) {
+    return () => {};
+  }
+  const mq = window.matchMedia('(display-mode: standalone)');
+  mq.addEventListener('change', callback);
+  return () => mq.removeEventListener('change', callback);
+}
+
+function getStandaloneSnapshot(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true
+  );
+}
+
+function getStandaloneServerSnapshot(): boolean {
+  return false;
+}
+
 export function usePwaInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstallable, setIsInstallable] = useState(false);
-  const [isInstalled, setIsInstalled] = useState(false);
+  const [installedInSession, setInstalledInSession] = useState(false);
+
+  const isStandalone = useSyncExternalStore(
+    subscribeStandalone,
+    getStandaloneSnapshot,
+    getStandaloneServerSnapshot
+  );
+
+  const isInstalled = isStandalone || installedInSession;
 
   useEffect(() => {
-    // 1. Check if already running in standalone mode
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-
-    setIsInstalled(isStandalone);
-
-    // 2. Register Service Worker
+    // Register Service Worker in non-dev environments
     if ('serviceWorker' in navigator && process.env.NODE_ENV !== 'development') {
       navigator.serviceWorker
-        .register('/sw.js')
+        .register('/sw.js', { scope: '/', updateViaCache: 'none' })
         .catch(() => {});
     }
 
-    // 3. Listen for beforeinstallprompt
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
@@ -35,7 +56,7 @@ export function usePwaInstall() {
     };
 
     const handleAppInstalled = () => {
-      setIsInstalled(true);
+      setInstalledInSession(true);
       setIsInstallable(false);
       setDeferredPrompt(null);
     };
@@ -56,13 +77,13 @@ export function usePwaInstall() {
       await deferredPrompt.prompt();
       const choice = await deferredPrompt.userChoice;
       if (choice.outcome === 'accepted') {
-        setIsInstalled(true);
+        setInstalledInSession(true);
         setIsInstallable(false);
         setDeferredPrompt(null);
         return true;
       }
     } catch {
-      // Fallback
+      // Gracefully ignore cancelled or unsupported prompt errors
     }
     return false;
   }, [deferredPrompt]);

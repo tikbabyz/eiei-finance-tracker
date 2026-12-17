@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useSyncExternalStore } from 'react';
 
 export interface ConfettiEffectProps {
   active: boolean;
@@ -8,63 +8,93 @@ export interface ConfettiEffectProps {
   duration?: number;
 }
 
-interface Particle {
+interface ConfettiParticleSpec {
   id: number;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
+  tx: number;
+  ty: number;
+  rot: number;
   color: string;
-  size: number;
-  rotation: number;
-  vRot: number;
-  opacity: number;
+  width: number;
+  height: number;
+  delayMs: number;
 }
 
-const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6', '#ffd700'];
+const COLORS = ['#4f46e5', '#10b981', '#f59e0b', '#e11d48', '#0284c7', '#8b5cf6'];
+
+// Deterministic precomputed polar burst — pure render, zero Math.random() in render, zero setState in effect
+const CONFETTI_PARTICLES: ConfettiParticleSpec[] = Array.from({ length: 42 }, (_, i) => {
+  const goldenAngle = i * 2.399963229728653;
+  const radius = 85 + ((i * 37) % 145);
+  const tx = Math.round(Math.cos(goldenAngle) * radius);
+  const ty = Math.round(Math.sin(goldenAngle) * radius - 55);
+  const rot = (i % 2 === 0 ? 1 : -1) * (180 + ((i * 53) % 360));
+  const width = 6 + (i % 5);
+  const height = Math.round(width * 0.65);
+
+  return {
+    id: i,
+    tx,
+    ty,
+    rot,
+    color: COLORS[i % COLORS.length],
+    width,
+    height,
+    delayMs: (i % 6) * 28,
+  };
+});
+
+function subscribeReducedMotion(callback: () => void) {
+  if (typeof window === 'undefined' || !window.matchMedia) {
+    return () => {};
+  }
+  const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  mq.addEventListener('change', callback);
+  return () => mq.removeEventListener('change', callback);
+}
+
+function getReducedMotionSnapshot(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function getReducedMotionServerSnapshot(): boolean {
+  return false;
+}
 
 export const ConfettiEffect: React.FC<ConfettiEffectProps> = ({
   active,
   onComplete,
-  duration = 2000,
+  duration = 1900,
 }) => {
-  const [particles, setParticles] = useState<Particle[]>([]);
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  const prefersReducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot
+  );
 
   useEffect(() => {
-    if (!active) {
-      setParticles([]);
-      return;
-    }
+    if (!active) return;
 
-    // Spawn 45 confetti particles
-    const newParticles: Particle[] = Array.from({ length: 45 }).map((_, i) => {
-      const angle = (Math.PI * 2 * i) / 45 + (Math.random() - 0.5) * 0.5;
-      const speed = 4 + Math.random() * 8;
-      return {
-        id: i,
-        x: 50, // Start from center %
-        y: 50,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 2, // Slight upward boost
-        color: COLORS[Math.floor(Math.random() * COLORS.length)],
-        size: 6 + Math.random() * 6,
-        rotation: Math.random() * 360,
-        vRot: (Math.random() - 0.5) * 20,
-        opacity: 1,
-      };
-    });
+    const effectiveDuration = prefersReducedMotion ? 50 : duration;
+    const timer = window.setTimeout(() => {
+      onCompleteRef.current?.();
+    }, effectiveDuration);
 
-    setParticles(newParticles);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [active, duration, prefersReducedMotion]);
 
-    const timer = setTimeout(() => {
-      setParticles([]);
-      if (onComplete) onComplete();
-    }, duration);
-
-    return () => clearTimeout(timer);
-  }, [active, duration, onComplete]);
-
-  if (!active || particles.length === 0) return null;
+  if (!active || prefersReducedMotion) {
+    return null;
+  }
 
   return (
     <div
@@ -73,29 +103,30 @@ export const ConfettiEffect: React.FC<ConfettiEffectProps> = ({
         position: 'fixed',
         inset: 0,
         pointerEvents: 'none',
-        zIndex: 9999,
+        zIndex: 2500,
         overflow: 'hidden',
       }}
     >
-      {particles.map((p) => (
+      {CONFETTI_PARTICLES.map((p) => (
         <div
           key={p.id}
-          className="animate-fade-in"
-          style={{
-            position: 'absolute',
-            left: `${p.x}%`,
-            top: `${p.y}%`,
-            width: `${p.size}px`,
-            height: `${p.size * 0.6}px`,
-            backgroundColor: p.color,
-            borderRadius: '2px',
-            transform: `translate(${p.vx * 15}px, ${p.vy * 15}px) rotate(${p.rotation}deg)`,
-            opacity: p.opacity,
-            transition: `transform ${duration}ms cubic-bezier(0.1, 0.8, 0.3, 1), opacity ${duration}ms ease-out`,
-            boxShadow: `0 0 8px ${p.color}`,
-          }}
+          className="confetti-particle"
+          style={
+            {
+              width: `${p.width}px`,
+              height: `${p.height}px`,
+              backgroundColor: p.color,
+              animationDelay: `${p.delayMs}ms`,
+              '--tx': `${p.tx}px`,
+              '--ty': `${p.ty}px`,
+              '--rot': `${p.rot}deg`,
+              '--confetti-duration': `${Math.max(600, duration - p.delayMs)}ms`,
+            } as React.CSSProperties
+          }
         />
       ))}
     </div>
   );
 };
+
+export default ConfettiEffect;

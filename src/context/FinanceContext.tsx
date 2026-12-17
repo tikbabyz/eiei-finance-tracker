@@ -1,38 +1,117 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
-import { Transaction, CreateTransactionDTO, UpdateTransactionDTO } from '../types/transaction';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  CreateTransactionDTO,
+  Transaction,
+  TransactionType,
+  UpdateTransactionDTO,
+} from '../types/transaction';
 import { Category, CreateCategoryDTO, UpdateCategoryDTO } from '../types/category';
-import { FinancialSummary, CategoryBreakdownItem, TransactionFilter } from '../types/analytics';
-import { MonthlyBudget, SetMonthlyBudgetDTO, MonthlyBudgetSummary } from '../types/budget';
-import { SavingsGoal, CreateSavingsGoalDTO, UpdateSavingsGoalDTO } from '../types/savingsGoal';
-import { SalaryPlanSettings, SalaryAdviceSummary } from '../types/salaryPlan';
+import {
+  CategoryBreakdownItem,
+  FinancialSummary,
+  TransactionFilter,
+} from '../types/analytics';
+import {
+  CategoryBudgetLimit,
+  MonthlyBudget,
+  MonthlyBudgetSummary,
+  SetMonthlyBudgetDTO,
+} from '../types/budget';
+import {
+  CreateSavingsGoalDTO,
+  SavingsGoal,
+  UpdateSavingsGoalDTO,
+} from '../types/savingsGoal';
+import { CreateDebtDTO, DebtItem, UpdateDebtDTO } from '../types/debt';
+import {
+  CreatePlannerTaskDTO,
+  PlannerTask,
+  UpdatePlannerTaskDTO,
+} from '../types/planner';
+import {
+  SalaryAdviceResult,
+  SalaryPlanSettings,
+  SalaryPlanSettingsInput,
+} from '../types/salaryPlan';
+import {
+  CreateRecurringTransactionDTO,
+  RecurringTransaction,
+  UpdateRecurringTransactionDTO,
+} from '../types/recurringTransaction';
+import { DEFAULT_SENSORY_SETTINGS, SensorySettings } from '../types/sensory';
 import { TabType, ThemeMode, ToastMessage, ToastType } from '../types/storage';
+import { ExcelExportItem, ExcelExportPayload } from '../types/excel';
+import { STORAGE_KEYS } from '../constants/storageKeys';
+import { StorageService } from '../services/storage/StorageService';
 import { TransactionRepository } from '../services/storage/TransactionRepository';
 import { CategoryRepository } from '../services/storage/CategoryRepository';
 import { BudgetRepository } from '../services/storage/BudgetRepository';
 import { SavingsGoalRepository } from '../services/storage/SavingsGoalRepository';
+import { DebtRepository } from '../services/storage/DebtRepository';
+import { PlannerTaskRepository } from '../services/storage/PlannerTaskRepository';
 import { SalaryPlanRepository } from '../services/storage/SalaryPlanRepository';
+import { RecurringRepository } from '../services/storage/RecurringRepository';
+import { RecurringProcessor } from '../services/recurring/RecurringProcessor';
 import { SalaryAdvisorEngine } from '../services/analytics/SalaryAdvisorEngine';
 import { AnalyticsEngine } from '../services/analytics/AnalyticsEngine';
 import { ExcelExportService } from '../services/excel/ExcelExportService';
 import { BackupRestoreService } from '../services/backup/BackupRestoreService';
-import { ExcelExportPayload, ExcelExportItem } from '../types/excel';
-import { RecurringTransaction, CreateRecurringTransactionDTO, UpdateRecurringTransactionDTO } from '../types/recurringTransaction';
-import { RecurringRepository } from '../services/storage/RecurringRepository';
-import { RecurringProcessor } from '../services/recurring/RecurringProcessor';
-import { SensorySettings } from '../types/sensory';
 import { SoundSynthesizer } from '../services/sound/SoundSynthesizer';
+import {
+  CloudSyncService,
+  CloudSyncStatus,
+  LoginResult,
+  WorkspaceSnapshot,
+} from '../services/sync/CloudSyncService';
+import {
+  addDays,
+  getCurrentMonthString,
+  getTodayDateString,
+  round2,
+  stepMonth,
+} from '../utils/dateUtils';
+
+export interface AuthStatus {
+  cloudEnabled: boolean;
+  authRequired: boolean;
+  authenticated: boolean;
+  loading: boolean;
+  authMisconfigured?: boolean;
+}
+
+export interface QuickAddPreset {
+  type?: TransactionType;
+  amount?: number;
+  categoryId?: string;
+  date?: string;
+  description?: string;
+  linkedTaskId?: string;
+}
 
 export interface FinanceContextType {
-  // State
+  // Core Data State
   transactions: Transaction[];
   categories: Category[];
   budgets: MonthlyBudget[];
   savingsGoals: SavingsGoal[];
+  debts: DebtItem[];
+  plannerTasks: PlannerTask[];
   salaryPlan: SalaryPlanSettings;
   recurringTransactions: RecurringTransaction[];
   sensorySettings: SensorySettings;
+
+  // UI & Filter State
   selectedBudgetMonth: string;
   filter: TransactionFilter;
   activeTab: TabType;
@@ -41,13 +120,29 @@ export interface FinanceContextType {
   isExporting: boolean;
   isMounted: boolean;
 
-  // Computed values
+  // Quick-Add Modal State
+  isQuickAddOpen: boolean;
+  quickAddPreset: QuickAddPreset | null;
+  openQuickAdd: (preset?: QuickAddPreset) => void;
+  closeQuickAdd: () => void;
+
+  // Dual-Mode Cloud Sync & Passcode Auth State
+  authStatus: AuthStatus;
+  syncStatus: CloudSyncStatus;
+  lastSyncedAt: string | null;
+  showLocalUploadPrompt: boolean;
+
+  // Computed Analytics & Budget Summaries
   filteredTransactions: Transaction[];
   summary: FinancialSummary;
+  expenseBreakdown: CategoryBreakdownItem[];
+  incomeBreakdown: CategoryBreakdownItem[];
+  /** Backward-compatible alias for expenseBreakdown */
   categoryBreakdown: CategoryBreakdownItem[];
   budgetSummary: MonthlyBudgetSummary;
+  currentMonthBudgetSummary: MonthlyBudgetSummary;
 
-  // Navigation & Theming
+  // Navigation & Theming Actions
   setActiveTab: (tab: TabType) => void;
   setFilter: React.Dispatch<React.SetStateAction<TransactionFilter>>;
   setSelectedBudgetMonth: (month: string) => void;
@@ -68,6 +163,7 @@ export interface FinanceContextType {
   // Budget Actions
   setMonthlyBudget: (dto: SetMonthlyBudgetDTO) => Promise<boolean>;
   deleteMonthlyBudget: (month: string) => Promise<boolean>;
+  copyBudgetFromPreviousMonth: (targetMonth: string) => Promise<boolean>;
 
   // Savings Goal Actions
   addSavingsGoal: (dto: CreateSavingsGoalDTO) => Promise<boolean>;
@@ -76,14 +172,39 @@ export interface FinanceContextType {
   depositSavingsGoal: (id: string, amount: number) => Promise<boolean>;
   withdrawSavingsGoal: (id: string, amount: number) => Promise<boolean>;
 
+  // Debt Actions
+  addDebt: (dto: CreateDebtDTO) => Promise<boolean>;
+  updateDebt: (id: string, dto: UpdateDebtDTO) => Promise<boolean>;
+  deleteDebt: (id: string) => Promise<boolean>;
+  recordDebtPayment: (
+    id: string,
+    amount: number,
+    alsoLogExpense?: boolean
+  ) => Promise<boolean>;
+
+  // Planner Task Actions
+  addPlannerTask: (dto: CreatePlannerTaskDTO) => Promise<boolean>;
+  updatePlannerTask: (id: string, dto: UpdatePlannerTaskDTO) => Promise<boolean>;
+  deletePlannerTask: (id: string) => Promise<boolean>;
+  togglePlannerTask: (id: string) => Promise<boolean>;
+  movePlannerTaskToTomorrow: (id: string) => Promise<boolean>;
+  logPlannerTaskExpense: (taskId: string, categoryId?: string) => Promise<boolean>;
+
   // Salary Plan Actions
-  saveSalaryPlan: (settings: SalaryPlanSettings) => Promise<boolean>;
-  applySalaryAdviceToBudget: (month: string, advice: SalaryAdviceSummary) => Promise<boolean>;
+  saveSalaryPlan: (settings: SalaryPlanSettingsInput) => Promise<boolean>;
+  applySalaryAdviceToBudget: (
+    month: string,
+    advice: SalaryAdviceResult,
+    overrides?: { totalBudget?: number; categoryLimits?: CategoryBudgetLimit[] }
+  ) => Promise<boolean>;
   calculateAverageMonthlyIncome: () => number;
 
   // Recurring Transaction Actions
   addRecurringTransaction: (dto: CreateRecurringTransactionDTO) => Promise<boolean>;
-  updateRecurringTransaction: (id: string, dto: UpdateRecurringTransactionDTO) => Promise<boolean>;
+  updateRecurringTransaction: (
+    id: string,
+    dto: UpdateRecurringTransactionDTO
+  ) => Promise<boolean>;
   deleteRecurringTransaction: (id: string) => Promise<boolean>;
   toggleRecurringActive: (id: string) => Promise<boolean>;
   processRecurringTransactions: () => Promise<number>;
@@ -91,115 +212,500 @@ export interface FinanceContextType {
   // Sensory Settings Actions
   updateSensorySettings: (settings: Partial<SensorySettings>) => void;
 
-  // Excel & Backup Actions
+  // Excel, Backup & Reset Actions
   exportExcel: () => Promise<void>;
   exportBackupJson: () => void;
+  importBackupJson: (jsonString: string) => Promise<boolean>;
+  /** Backward-compatible alias for importBackupJson */
   restoreBackupJson: (jsonString: string) => Promise<boolean>;
   resetToDefaults: () => void;
+
+  // Cloud Sync & Passcode Auth Actions
+  unlockWithPasscode: (passcode: string) => Promise<LoginResult>;
+  lockApp: () => Promise<void>;
+  syncNow: () => Promise<boolean>;
+  uploadLocalToCloud: () => Promise<boolean>;
+  dismissLocalUploadPrompt: () => void;
 }
 
 const FinanceContext = createContext<FinanceContextType | undefined>(undefined);
 
+const emptySubscribe = () => () => {};
+const CLOUD_SYNC_DEBOUNCE_MS = 700;
+
+function normalizeActiveTab(tab: TabType): TabType {
+  if (tab === 'budget') return 'planner';
+  if (tab === 'categories' || tab === 'export') return 'settings';
+  return tab;
+}
+
+function createEmptyBudgetSummary(month: string): MonthlyBudgetSummary {
+  return {
+    month,
+    totalBudget: 0,
+    totalSpent: 0,
+    totalRemaining: 0,
+    overallPercentage: 0,
+    overallStatus: 'safe',
+    unbudgetedSpent: 0,
+    elapsedMonthPct: 0,
+    pacingStatus: 'on_track',
+    categories: [],
+  };
+}
+
+function applyDocumentTheme(nextTheme: ThemeMode): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.setAttribute('data-theme', nextTheme);
+  if (nextTheme === 'dark') {
+    document.documentElement.classList.add('dark');
+  } else {
+    document.documentElement.classList.remove('dark');
+  }
+}
+
+function detectInitialTheme(): ThemeMode {
+  const rawTheme = StorageService.getRawItem(STORAGE_KEYS.THEME);
+  if (rawTheme) {
+    return StorageService.getTheme();
+  }
+  if (
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+  ) {
+    return 'dark';
+  }
+  return 'light';
+}
+
+function buildWorkspaceSnapshot(): WorkspaceSnapshot {
+  return {
+    categories: CategoryRepository.getAll(),
+    transactions: TransactionRepository.getAll(),
+    budgets: BudgetRepository.getAll(),
+    savingsGoals: SavingsGoalRepository.getAll(),
+    debts: DebtRepository.getAll(),
+    plannerTasks: PlannerTaskRepository.getAll(),
+    recurringTransactions: RecurringRepository.getAll(),
+    salaryPlan: SalaryPlanRepository.getSettings(),
+    sensorySettings: SoundSynthesizer.getSettings(),
+    theme: StorageService.getTheme(),
+  };
+}
+
+function hasLocalUserData(): boolean {
+  if (TransactionRepository.getAll().length > 0) return true;
+  if (BudgetRepository.getAll().length > 0) return true;
+  if (SavingsGoalRepository.getAll().length > 0) return true;
+  if (DebtRepository.getAll().length > 0) return true;
+  if (PlannerTaskRepository.getAll().length > 0) return true;
+  if (RecurringRepository.getAll().length > 0) return true;
+  if (CategoryRepository.getAll().some((cat) => !cat.isSystem)) return true;
+  return false;
+}
+
+function hydrateLocalRepositoriesFromSnapshot(snapshot: WorkspaceSnapshot): void {
+  if (snapshot.categories.length > 0) {
+    CategoryRepository.bulkSet(snapshot.categories);
+  } else {
+    CategoryRepository.resetToDefaults();
+  }
+  TransactionRepository.bulkSet(snapshot.transactions);
+  BudgetRepository.saveAll(snapshot.budgets);
+  SavingsGoalRepository.saveAll(snapshot.savingsGoals);
+  DebtRepository.bulkSet(snapshot.debts);
+  PlannerTaskRepository.bulkSet(snapshot.plannerTasks);
+  RecurringRepository.bulkSet(snapshot.recurringTransactions);
+  SalaryPlanRepository.saveSettings(snapshot.salaryPlan);
+  SoundSynthesizer.updateSettings(snapshot.sensorySettings);
+  StorageService.setTheme(snapshot.theme);
+}
+
+/**
+ * Safely processes due recurring rules using local calendar date.
+ * Checks TransactionRepository.create() for EVERY generated occurrence before advancing
+ * that rule's lastProcessedDate (never advances past a failed creation).
+ */
+function runSafeRecurringProcessing(): { createdCount: number; errorMessage?: string } {
+  const currentList = RecurringRepository.getAll();
+  const todayStr = getTodayDateString();
+  let createdCount = 0;
+  let firstError: string | undefined;
+
+  for (const rec of currentList) {
+    const dueDates = RecurringProcessor.getDueDates(rec, todayStr);
+    if (dueDates.length === 0) continue;
+
+    let lastSucceededDate: string | null = null;
+    for (const txDate of dueDates) {
+      const createRes = TransactionRepository.create({
+        type: rec.type,
+        amount: round2(rec.amount),
+        categoryId: rec.categoryId,
+        date: txDate,
+        description: `${rec.name} [รายการประจำ]`,
+      });
+
+      if (createRes.success) {
+        lastSucceededDate = txDate;
+        createdCount += 1;
+      } else {
+        if (!firstError) {
+          firstError = createRes.error.message;
+        }
+        break;
+      }
+    }
+
+    if (lastSucceededDate) {
+      RecurringRepository.update(rec.id, {
+        lastProcessedDate: lastSucceededDate,
+      });
+    }
+  }
+
+  return { createdCount, errorMessage: firstError };
+}
+
 export function FinanceProvider({ children }: { children: React.ReactNode }) {
-  const [isMounted, setIsMounted] = useState(false);
+  const isMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  // Core Data State
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [budgets, setBudgets] = useState<MonthlyBudget[]>([]);
   const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
-  const [salaryPlan, setSalaryPlan] = useState<SalaryPlanSettings>(SalaryPlanRepository.DEFAULT_SETTINGS);
+  const [debts, setDebts] = useState<DebtItem[]>([]);
+  const [plannerTasks, setPlannerTasks] = useState<PlannerTask[]>([]);
+  const [salaryPlan, setSalaryPlan] = useState<SalaryPlanSettings>(() =>
+    SalaryPlanRepository.getDefaultSettings()
+  );
   const [recurringTransactions, setRecurringTransactions] = useState<RecurringTransaction[]>([]);
-  const [sensorySettings, setSensorySettings] = useState<SensorySettings>(SoundSynthesizer.getSettings());
+  const [sensorySettings, setSensorySettings] = useState<SensorySettings>(() => ({
+    ...DEFAULT_SENSORY_SETTINGS,
+  }));
+
+  // UI & Filter State
   const [selectedBudgetMonth, setSelectedBudgetMonth] = useState<string>('');
   const [filter, setFilter] = useState<TransactionFilter>({ period: 'this_month' });
-  const [activeTab, setActiveTab] = useState<TabType>('dashboard');
+  const [activeTab, setActiveTabState] = useState<TabType>('dashboard');
   const [theme, setTheme] = useState<ThemeMode>('light');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [isExporting, setIsExporting] = useState(false);
 
+  // Quick-Add Modal State
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [quickAddPreset, setQuickAddPreset] = useState<QuickAddPreset | null>(null);
+
+  // Cloud Sync & Auth State
+  const [authStatus, setAuthStatus] = useState<AuthStatus>({
+    cloudEnabled: false,
+    authRequired: false,
+    authenticated: true,
+    loading: true,
+  });
+  const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('local');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [showLocalUploadPrompt, setShowLocalUploadPrompt] = useState(false);
+
+  // Mutable refs for timers & latest async state
+  const authStatusRef = useRef<AuthStatus>(authStatus);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasPendingPushRef = useRef(false);
+  const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  useEffect(() => {
+    authStatusRef.current = authStatus;
+  }, [authStatus]);
+
   // 1. Toast Notification Dispatcher
   const removeToast = useCallback((id: string) => {
+    const existingTimer = toastTimersRef.current.get(id);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      toastTimersRef.current.delete(id);
+    }
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const addToast = useCallback((message: string, type: ToastType = 'info', duration = 3500) => {
-    const id = 'toast-' + Math.random().toString(36).substring(2, 9);
-    const newToast: ToastMessage = { id, message, type, createdAt: Date.now(), duration };
-    setToasts((prev) => [...prev.slice(-3), newToast]); // เก็บมากสุด 4 ข้อความพร้อมกัน
+  const addToast = useCallback(
+    (message: string, type: ToastType = 'info', duration = 3500) => {
+      const id = `toast-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      const newToast: ToastMessage = {
+        id,
+        message,
+        type,
+        createdAt: Date.now(),
+        duration,
+      };
+      setToasts((prev) => [...prev.slice(-3), newToast]);
 
-    if (duration > 0) {
-      setTimeout(() => {
-        removeToast(id);
-      }, duration);
-    }
-  }, [removeToast]);
+      if (duration > 0) {
+        const timer = setTimeout(() => {
+          toastTimersRef.current.delete(id);
+          setToasts((prev) => prev.filter((t) => t.id !== id));
+        }, duration);
+        toastTimersRef.current.set(id, timer);
+      }
+    },
+    []
+  );
 
-  // 2. Client Hydration & Storage Initialization
+  // Cleanup timers on unmount
   useEffect(() => {
-    setIsMounted(true);
+    const toastTimers = toastTimersRef.current;
+    return () => {
+      if (syncTimerRef.current) {
+        clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+      toastTimers.forEach((timer) => clearTimeout(timer));
+      toastTimers.clear();
+    };
+  }, []);
 
-    // Default current month for budget (client-side only to prevent SSR mismatch)
-    const currentMonthStr = new Date().toISOString().slice(0, 7);
-    setSelectedBudgetMonth(currentMonthStr);
-
-    // โหลดธีมที่บันทึกไว้
-    const savedTheme = (localStorage.getItem('cpk_theme') as ThemeMode) || 'light';
-    setTheme(savedTheme);
-    if (savedTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-      document.documentElement.setAttribute('data-theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.setAttribute('data-theme', 'light');
-    }
-
-    // เริ่มต้นหมวดหมู่และโหลดข้อมูลรายการ, งบประมาณ, เป้าหมายการออม, แผนเงินเดือน, รายการประจำ
-    CategoryRepository.initializeDefaults();
+  // 2. Reload all React states from local repositories
+  const reloadAllFromLocal = useCallback((applyThemeFromStorage = false) => {
     setCategories(CategoryRepository.getAll());
     setTransactions(TransactionRepository.getAll());
     setBudgets(BudgetRepository.getAll());
     setSavingsGoals(SavingsGoalRepository.getAll());
+    setDebts(DebtRepository.getAll());
+    setPlannerTasks(PlannerTaskRepository.getAll());
+    setRecurringTransactions(RecurringRepository.getAll());
     setSalaryPlan(SalaryPlanRepository.getSettings());
+    setSensorySettings(SoundSynthesizer.getSettings());
 
-    const initialRecurring = RecurringRepository.getAll();
-    setRecurringTransactions(initialRecurring);
-
-    // ประมวลผลรายการประจำอัตโนมัติเมื่อเปิดแอป (Idempotent)
-    const currentDayStr = new Date().toISOString().slice(0, 10);
-    const processResult = RecurringProcessor.processDueRecurring(initialRecurring, currentDayStr);
-    if (processResult.generatedTransactions.length > 0) {
-      for (const genTx of processResult.generatedTransactions) {
-        TransactionRepository.create(genTx);
-      }
-      for (const updatedRec of processResult.updatedRecurringList) {
-        RecurringRepository.update(updatedRec.id, updatedRec);
-      }
-      setTransactions(TransactionRepository.getAll());
-      setRecurringTransactions(RecurringRepository.getAll());
-      addToast(`สร้างรายการประจำ ${processResult.generatedTransactions.length} รายการให้อัตโนมัติแล้ว`, 'success', 5000);
+    if (applyThemeFromStorage) {
+      const storedTheme = StorageService.getTheme();
+      setTheme(storedTheme);
+      applyDocumentTheme(storedTheme);
     }
-  }, [addToast]);
+  }, []);
 
-  // 3. Theme Toggle Action
+  // 3. Cloud Push Helper (Immediate & Debounced)
+  const pushLocalSnapshotToCloud = useCallback(async (): Promise<boolean> => {
+    const currentAuth = authStatusRef.current;
+    if (!currentAuth.cloudEnabled || (currentAuth.authRequired && !currentAuth.authenticated)) {
+      return false;
+    }
+
+    hasPendingPushRef.current = false;
+    setSyncStatus('syncing');
+
+    const res = await CloudSyncService.pushWorkspace(buildWorkspaceSnapshot());
+    if (res.ok) {
+      setSyncStatus('synced');
+      setLastSyncedAt(res.updatedAt || new Date().toISOString());
+      setShowLocalUploadPrompt(false);
+      return true;
+    }
+
+    if (res.status === 401) {
+      setAuthStatus((prev) => ({
+        ...prev,
+        authRequired: true,
+        authenticated: false,
+        loading: false,
+      }));
+      setSyncStatus('idle');
+      return false;
+    }
+
+    setSyncStatus('error');
+    return false;
+  }, []);
+
+  const scheduleCloudPush = useCallback(() => {
+    const currentAuth = authStatusRef.current;
+    if (!currentAuth.cloudEnabled || (currentAuth.authRequired && !currentAuth.authenticated)) {
+      return;
+    }
+
+    hasPendingPushRef.current = true;
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+    }
+
+    syncTimerRef.current = setTimeout(() => {
+      syncTimerRef.current = null;
+      void pushLocalSnapshotToCloud();
+    }, CLOUD_SYNC_DEBOUNCE_MS);
+  }, [pushLocalSnapshotToCloud]);
+
+  // 4. Cloud Pull & Reconcile Helper
+  const pullAndReconcileCloudWorkspace = useCallback(
+    async (showSuccessToast = false): Promise<boolean> => {
+      setSyncStatus('syncing');
+      const pullRes = await CloudSyncService.pullWorkspace();
+
+      if (!pullRes.ok) {
+        if (pullRes.status === 401) {
+          setAuthStatus((prev) => ({
+            ...prev,
+            authRequired: true,
+            authenticated: false,
+            loading: false,
+          }));
+          setSyncStatus('idle');
+          return false;
+        }
+        setSyncStatus('error');
+        if (showSuccessToast) {
+          addToast(pullRes.error || 'ไม่สามารถซิงก์ข้อมูลจาก Cloud ได้', 'error', 5000);
+        }
+        return false;
+      }
+
+      if (pullRes.revision === 0) {
+        if (hasLocalUserData()) {
+          setShowLocalUploadPrompt(true);
+          setSyncStatus('idle');
+        } else {
+          setShowLocalUploadPrompt(false);
+          setSyncStatus('synced');
+        }
+        setLastSyncedAt(pullRes.updatedAt);
+        if (showSuccessToast) {
+          addToast('เชื่อมต่อ Cloud แล้ว (ยังไม่มีข้อมูลบนคลาวด์)', 'info');
+        }
+        return true;
+      }
+
+      if (pullRes.data) {
+        hydrateLocalRepositoriesFromSnapshot(pullRes.data);
+        const recurringRes = runSafeRecurringProcessing();
+        reloadAllFromLocal(true);
+        setShowLocalUploadPrompt(false);
+        setLastSyncedAt(pullRes.updatedAt || new Date().toISOString());
+        setSyncStatus('synced');
+
+        if (recurringRes.createdCount > 0) {
+          addToast(
+            `สร้างรายการประจำ ${recurringRes.createdCount} รายการให้อัตโนมัติแล้ว`,
+            'success',
+            5000
+          );
+          scheduleCloudPush();
+        } else if (showSuccessToast) {
+          addToast('ซิงก์ข้อมูลล่าสุดจาก Cloud เรียบร้อยแล้ว', 'success');
+        }
+        return true;
+      }
+
+      setSyncStatus('synced');
+      setLastSyncedAt(pullRes.updatedAt);
+      return true;
+    },
+    [addToast, reloadAllFromLocal, scheduleCloudPush]
+  );
+
+  // 5. Async Client Bootstrap (Schema Migration, Local Load, Recurring, Auth & Cloud Pull)
+  useEffect(() => {
+    let cancelled = false;
+
+    const bootstrap = async () => {
+      // Yield one microtask so state hydration executes cleanly in async lifecycle
+      await Promise.resolve();
+      if (cancelled) return;
+
+      // 1) Schema migration (v1 -> v2) and default categories
+      StorageService.migrateIfNeeded();
+      CategoryRepository.initializeDefaults();
+
+      // 2) Local theme & current local budget month
+      const initialTheme = detectInitialTheme();
+      setTheme(initialTheme);
+      applyDocumentTheme(initialTheme);
+      setSelectedBudgetMonth(getCurrentMonthString());
+
+      // 3) Process due recurring rules safely (local date, verify every create)
+      const recurringRes = runSafeRecurringProcessing();
+      if (recurringRes.createdCount > 0) {
+        addToast(
+          `สร้างรายการประจำ ${recurringRes.createdCount} รายการให้อัตโนมัติแล้ว`,
+          'success',
+          5000
+        );
+      }
+      if (recurringRes.errorMessage) {
+        addToast(recurringRes.errorMessage, 'warning', 5000);
+      }
+
+      // 4) Hydrate React state from local storage immediately
+      reloadAllFromLocal(false);
+
+      // 5) Probe dual-mode Cloud & Passcode Auth status
+      const remoteAuth = await CloudSyncService.getAuthStatus();
+      if (cancelled) return;
+
+      const resolvedAuth: AuthStatus = {
+        cloudEnabled: remoteAuth.cloudEnabled,
+        authRequired: remoteAuth.authRequired,
+        authenticated: remoteAuth.authenticated,
+        loading: false,
+        ...(remoteAuth.authMisconfigured ? { authMisconfigured: true } : {}),
+      };
+      authStatusRef.current = resolvedAuth;
+      setAuthStatus(resolvedAuth);
+
+      if (!resolvedAuth.cloudEnabled) {
+        setSyncStatus('local');
+        return;
+      }
+
+      if (resolvedAuth.authRequired && !resolvedAuth.authenticated) {
+        setSyncStatus('idle');
+        return;
+      }
+
+      await pullAndReconcileCloudWorkspace(false);
+    };
+
+    void bootstrap();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [addToast, reloadAllFromLocal, pullAndReconcileCloudWorkspace]);
+
+  // 6. Navigation, Quick-Add & Theme Actions
+  const setActiveTab = useCallback((tab: TabType) => {
+    setActiveTabState(normalizeActiveTab(tab));
+  }, []);
+
+  const openQuickAdd = useCallback((preset?: QuickAddPreset) => {
+    setQuickAddPreset(preset ?? null);
+    setIsQuickAddOpen(true);
+  }, []);
+
+  const closeQuickAdd = useCallback(() => {
+    setIsQuickAddOpen(false);
+    setQuickAddPreset(null);
+  }, []);
+
   const toggleTheme = useCallback(() => {
-    const nextTheme: ThemeMode = theme === 'light' ? 'dark' : 'light';
-    setTheme(nextTheme);
-    localStorage.setItem('cpk_theme', nextTheme);
-    if (nextTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-      document.documentElement.setAttribute('data-theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.setAttribute('data-theme', 'light');
-    }
-  }, [theme]);
+    setTheme((prevTheme) => {
+      const nextTheme: ThemeMode = prevTheme === 'light' ? 'dark' : 'light';
+      StorageService.setTheme(nextTheme);
+      applyDocumentTheme(nextTheme);
+      return nextTheme;
+    });
+    scheduleCloudPush();
+  }, [scheduleCloudPush]);
 
-  // 4. Computed State (Pure & Memoized, deferred until client hydration)
+  // 7. Computed State (Memoized & Deferred until Client Mount)
   const filteredTransactions = useMemo(() => {
     if (!isMounted) return [];
     return AnalyticsEngine.filterTransactions(transactions, filter, categories);
   }, [transactions, filter, categories, isMounted]);
 
-  const summary = useMemo(() => {
+  const summary = useMemo<FinancialSummary>(() => {
     if (!isMounted) {
       return {
         totalIncome: 0,
@@ -213,320 +719,683 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     return AnalyticsEngine.calculateSummary(filteredTransactions);
   }, [filteredTransactions, isMounted]);
 
-  const categoryBreakdown = useMemo(() => {
+  const expenseBreakdown = useMemo<CategoryBreakdownItem[]>(() => {
     if (!isMounted) return [];
     return AnalyticsEngine.calculateCategoryBreakdown(filteredTransactions, categories, 'expense');
   }, [filteredTransactions, categories, isMounted]);
 
+  const incomeBreakdown = useMemo<CategoryBreakdownItem[]>(() => {
+    if (!isMounted) return [];
+    return AnalyticsEngine.calculateCategoryBreakdown(filteredTransactions, categories, 'income');
+  }, [filteredTransactions, categories, isMounted]);
+
   const budgetSummary = useMemo<MonthlyBudgetSummary>(() => {
     if (!isMounted || !selectedBudgetMonth) {
-      return {
-        month: selectedBudgetMonth || '',
-        totalBudget: 0,
-        totalSpent: 0,
-        totalRemaining: 0,
-        overallPercentage: 0,
-        overallStatus: 'safe',
-        categories: [],
-      };
+      return createEmptyBudgetSummary(selectedBudgetMonth || '');
     }
-    const currentBudget = budgets.find((b) => b.month === selectedBudgetMonth);
-    return BudgetRepository.calculateSummary(currentBudget, transactions, categories, selectedBudgetMonth);
+    const targetBudget = budgets.find((b) => b.month === selectedBudgetMonth);
+    return BudgetRepository.calculateSummary(
+      targetBudget,
+      transactions,
+      categories,
+      selectedBudgetMonth
+    );
   }, [budgets, transactions, categories, selectedBudgetMonth, isMounted]);
 
+  const currentMonthBudgetSummary = useMemo<MonthlyBudgetSummary>(() => {
+    if (!isMounted) {
+      return createEmptyBudgetSummary('');
+    }
+    const currentMonth = getCurrentMonthString();
+    const currentBudget = budgets.find((b) => b.month === currentMonth);
+    return BudgetRepository.calculateSummary(currentBudget, transactions, categories, currentMonth);
+  }, [budgets, transactions, categories, isMounted]);
 
-  // 5. Transaction Actions
-  const addTransaction = useCallback(async (dto: CreateTransactionDTO): Promise<boolean> => {
-    const result = TransactionRepository.create(dto);
-    if (result.success) {
-      setTransactions(TransactionRepository.getAll());
-      addToast('บันทึกรายการสำเร็จแล้ว', 'success');
-      return true;
-    } else {
+  // 8. Transaction Actions
+  const addTransaction = useCallback(
+    async (dto: CreateTransactionDTO): Promise<boolean> => {
+      const result = TransactionRepository.create(dto);
+      if (result.success) {
+        setTransactions(TransactionRepository.getAll());
+        addToast('บันทึกรายการสำเร็จแล้ว', 'success');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(result.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  const updateTransaction = useCallback(async (id: string, dto: UpdateTransactionDTO): Promise<boolean> => {
-    const result = TransactionRepository.update(id, dto);
-    if (result.success) {
-      setTransactions(TransactionRepository.getAll());
-      addToast('แก้ไขข้อมูลรายการสำเร็จ', 'success');
-      return true;
-    } else {
+  const updateTransaction = useCallback(
+    async (id: string, dto: UpdateTransactionDTO): Promise<boolean> => {
+      const result = TransactionRepository.update(id, dto);
+      if (result.success) {
+        setTransactions(TransactionRepository.getAll());
+        addToast('แก้ไขข้อมูลรายการสำเร็จ', 'success');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(result.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  const deleteTransaction = useCallback(async (id: string): Promise<boolean> => {
-    const result = TransactionRepository.delete(id);
-    if (result.success) {
-      setTransactions(TransactionRepository.getAll());
-      addToast('ลบรายการเรียบร้อยแล้ว', 'info');
-      return true;
-    } else {
+  const deleteTransaction = useCallback(
+    async (id: string): Promise<boolean> => {
+      const result = TransactionRepository.delete(id);
+      if (result.success) {
+        setTransactions(TransactionRepository.getAll());
+        addToast('ลบรายการเรียบร้อยแล้ว', 'info');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(result.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  // 6. Category Actions with Guard (US-09)
-  const addCategory = useCallback(async (dto: CreateCategoryDTO): Promise<boolean> => {
-    const result = CategoryRepository.create(dto);
-    if (result.success) {
-      setCategories(CategoryRepository.getAll());
-      addToast(`สร้างหมวดหมู่ "${result.data.name}" เรียบร้อยแล้ว`, 'success');
-      return true;
-    } else {
+  // 9. Category Actions
+  const addCategory = useCallback(
+    async (dto: CreateCategoryDTO): Promise<boolean> => {
+      const result = CategoryRepository.create(dto);
+      if (result.success) {
+        setCategories(CategoryRepository.getAll());
+        addToast(`สร้างหมวดหมู่ "${result.data.name}" เรียบร้อยแล้ว`, 'success');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(result.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  const updateCategory = useCallback(async (id: string, dto: UpdateCategoryDTO): Promise<boolean> => {
-    const result = CategoryRepository.update(id, dto);
-    if (result.success) {
-      setCategories(CategoryRepository.getAll());
-      addToast('แก้ไขหมวดหมู่เรียบร้อยแล้ว', 'success');
-      return true;
-    } else {
+  const updateCategory = useCallback(
+    async (id: string, dto: UpdateCategoryDTO): Promise<boolean> => {
+      const result = CategoryRepository.update(id, dto);
+      if (result.success) {
+        setCategories(CategoryRepository.getAll());
+        addToast('แก้ไขหมวดหมู่เรียบร้อยแล้ว', 'success');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(result.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  const deleteCategory = useCallback(async (id: string): Promise<{ success: boolean; linkedCount?: number }> => {
-    const result = CategoryRepository.delete(id);
-    if (result.success) {
-      setCategories(CategoryRepository.getAll());
-      addToast('ลบหมวดหมู่เรียบร้อยแล้ว', 'info');
-      return { success: true };
-    } else {
+  const deleteCategory = useCallback(
+    async (id: string): Promise<{ success: boolean; linkedCount?: number }> => {
+      const result = CategoryRepository.delete(id);
+      if (result.success) {
+        setCategories(CategoryRepository.getAll());
+        addToast('ลบหมวดหมู่เรียบร้อยแล้ว', 'info');
+        scheduleCloudPush();
+        return { success: true };
+      }
+
       if (result.error.code === 'CATEGORY_IN_USE') {
         const details = result.error.details as { linkedCount?: number } | undefined;
         return { success: false, linkedCount: details?.linkedCount || 1 };
       }
       addToast(result.error.message, 'error', 5000);
       return { success: false };
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  // 7. Budget Actions
-  const setMonthlyBudget = useCallback(async (dto: SetMonthlyBudgetDTO): Promise<boolean> => {
-    const result = BudgetRepository.setBudget(dto);
-    if (result.success) {
-      setBudgets(BudgetRepository.getAll());
-      addToast(`บันทึกงบประมาณประจำเดือน ${dto.month} สำเร็จ`, 'success');
-      return true;
-    } else {
+  // 10. Budget Actions
+  const setMonthlyBudget = useCallback(
+    async (dto: SetMonthlyBudgetDTO): Promise<boolean> => {
+      const result = BudgetRepository.setBudget(dto);
+      if (result.success) {
+        setBudgets(BudgetRepository.getAll());
+        addToast(`บันทึกงบประมาณประจำเดือน ${dto.month} สำเร็จ`, 'success');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(result.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  const deleteMonthlyBudget = useCallback(async (month: string): Promise<boolean> => {
-    const result = BudgetRepository.delete(month);
-    if (result.success) {
-      setBudgets(BudgetRepository.getAll());
-      addToast(`ลบงบประมาณเดือน ${month} เรียบร้อยแล้ว`, 'info');
-      return true;
-    } else {
+  const deleteMonthlyBudget = useCallback(
+    async (month: string): Promise<boolean> => {
+      const result = BudgetRepository.delete(month);
+      if (result.success) {
+        setBudgets(BudgetRepository.getAll());
+        addToast(`ลบงบประมาณเดือน ${month} เรียบร้อยแล้ว`, 'info');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(result.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  // 8. Savings Goals Actions
-  const addSavingsGoal = useCallback(async (dto: CreateSavingsGoalDTO): Promise<boolean> => {
-    const result = SavingsGoalRepository.create(dto);
-    if (result.success) {
-      setSavingsGoals(SavingsGoalRepository.getAll());
-      addToast(`สร้างเป้าหมายการออม "${result.data.name}" สำเร็จ`, 'success');
-      return true;
-    } else {
+  const copyBudgetFromPreviousMonth = useCallback(
+    async (targetMonth: string): Promise<boolean> => {
+      try {
+        const prevMonth = stepMonth(targetMonth, -1);
+        const result = BudgetRepository.copyFromMonth(prevMonth, targetMonth);
+        if (result.success) {
+          setBudgets(BudgetRepository.getAll());
+          addToast(`คัดลอกงบประมาณจากเดือน ${prevMonth} มาใช้กับเดือน ${targetMonth} สำเร็จ`, 'success');
+          scheduleCloudPush();
+          return true;
+        }
+        addToast(result.error.message, 'warning', 4500);
+        return false;
+      } catch {
+        addToast('รูปแบบเดือนไม่ถูกต้อง', 'error');
+        return false;
+      }
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  // 11. Savings Goal Actions
+  const addSavingsGoal = useCallback(
+    async (dto: CreateSavingsGoalDTO): Promise<boolean> => {
+      const result = SavingsGoalRepository.create(dto);
+      if (result.success) {
+        setSavingsGoals(SavingsGoalRepository.getAll());
+        addToast(`สร้างเป้าหมายการออม "${result.data.name}" สำเร็จ`, 'success');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(result.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  const updateSavingsGoal = useCallback(async (id: string, dto: UpdateSavingsGoalDTO): Promise<boolean> => {
-    const result = SavingsGoalRepository.update(id, dto);
-    if (result.success) {
-      setSavingsGoals(SavingsGoalRepository.getAll());
-      addToast('แก้ไขเป้าหมายการออมสำเร็จ', 'success');
-      return true;
-    } else {
+  const updateSavingsGoal = useCallback(
+    async (id: string, dto: UpdateSavingsGoalDTO): Promise<boolean> => {
+      const result = SavingsGoalRepository.update(id, dto);
+      if (result.success) {
+        setSavingsGoals(SavingsGoalRepository.getAll());
+        addToast('แก้ไขเป้าหมายการออมสำเร็จ', 'success');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(result.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  const deleteSavingsGoal = useCallback(async (id: string): Promise<boolean> => {
-    const result = SavingsGoalRepository.delete(id);
-    if (result.success) {
-      setSavingsGoals(SavingsGoalRepository.getAll());
-      addToast('ลบเป้าหมายการออมเรียบร้อยแล้ว', 'info');
-      return true;
-    } else {
+  const deleteSavingsGoal = useCallback(
+    async (id: string): Promise<boolean> => {
+      const result = SavingsGoalRepository.delete(id);
+      if (result.success) {
+        setSavingsGoals(SavingsGoalRepository.getAll());
+        addToast('ลบเป้าหมายการออมเรียบร้อยแล้ว', 'info');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(result.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  const depositSavingsGoal = useCallback(async (id: string, amount: number): Promise<boolean> => {
-    const result = SavingsGoalRepository.deposit(id, amount);
-    if (result.success) {
-      setSavingsGoals(SavingsGoalRepository.getAll());
-      addToast(`ฝากเงินเข้าเป้าหมายสำเร็จ +${amount.toLocaleString()} ฿`, 'success');
-      return true;
-    } else {
+  const depositSavingsGoal = useCallback(
+    async (id: string, amount: number): Promise<boolean> => {
+      const result = SavingsGoalRepository.deposit(id, amount);
+      if (result.success) {
+        setSavingsGoals(SavingsGoalRepository.getAll());
+        addToast(`ฝากเงินเข้าเป้าหมายสำเร็จ +${amount.toLocaleString()} ฿`, 'success');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(result.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  const withdrawSavingsGoal = useCallback(async (id: string, amount: number): Promise<boolean> => {
-    const result = SavingsGoalRepository.withdraw(id, amount);
-    if (result.success) {
-      setSavingsGoals(SavingsGoalRepository.getAll());
-      addToast(`ถอนเงินจากเป้าหมายสำเร็จ -${amount.toLocaleString()} ฿`, 'info');
-      return true;
-    } else {
+  const withdrawSavingsGoal = useCallback(
+    async (id: string, amount: number): Promise<boolean> => {
+      const result = SavingsGoalRepository.withdraw(id, amount);
+      if (result.success) {
+        setSavingsGoals(SavingsGoalRepository.getAll());
+        addToast(`ถอนเงินจากเป้าหมายสำเร็จ -${amount.toLocaleString()} ฿`, 'info');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(result.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  // 9. Salary Planning & Advice Actions
-  const saveSalaryPlan = useCallback(async (settings: SalaryPlanSettings): Promise<boolean> => {
-    const result = SalaryPlanRepository.saveSettings(settings);
-    if (result.success) {
-      setSalaryPlan(result.data);
-      addToast('บันทึกการตั้งค่าแผนเงินเดือนสำเร็จ', 'success');
-      return true;
-    } else {
+  // 12. Debt Actions
+  const addDebt = useCallback(
+    async (dto: CreateDebtDTO): Promise<boolean> => {
+      const result = DebtRepository.create(dto);
+      if (result.success) {
+        setDebts(DebtRepository.getAll());
+        addToast(`เพิ่มรายการหนี้สิน "${result.data.name}" สำเร็จ`, 'success');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(result.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const updateDebt = useCallback(
+    async (id: string, dto: UpdateDebtDTO): Promise<boolean> => {
+      const result = DebtRepository.update(id, dto);
+      if (result.success) {
+        setDebts(DebtRepository.getAll());
+        addToast('แก้ไขข้อมูลหนี้สินสำเร็จ', 'success');
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 5000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const deleteDebt = useCallback(
+    async (id: string): Promise<boolean> => {
+      const result = DebtRepository.delete(id);
+      if (result.success) {
+        setDebts(DebtRepository.getAll());
+        addToast('ลบรายการหนี้สินเรียบร้อยแล้ว', 'info');
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 5000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const recordDebtPayment = useCallback(
+    async (id: string, amount: number, alsoLogExpense = true): Promise<boolean> => {
+      const existingDebt = DebtRepository.getById(id);
+      const result = DebtRepository.recordPayment(id, amount);
+      if (!result.success) {
+        addToast(result.error.message, 'error', 5000);
+        return false;
+      }
+
+      setDebts(DebtRepository.getAll());
+
+      if (alsoLogExpense) {
+        const allCategories = CategoryRepository.getAll();
+        const debtCategory =
+          allCategories.find((c) => c.id === 'cat-exp-debt') ||
+          allCategories.find((c) => c.type === 'expense' && c.bucket === 'debt') ||
+          allCategories.find((c) => c.id === 'cat-exp-misc') ||
+          allCategories.find((c) => c.type === 'expense');
+
+        if (debtCategory) {
+          const txRes = TransactionRepository.create({
+            type: 'expense',
+            amount: round2(amount),
+            date: getTodayDateString(),
+            categoryId: debtCategory.id,
+            description: `ชำระหนี้: ${existingDebt?.name ?? result.data.name}`,
+          });
+          if (txRes.success) {
+            setTransactions(TransactionRepository.getAll());
+          } else {
+            addToast(
+              `ตัดยอดหนี้แล้ว แต่บันทึกรายจ่ายไม่สำเร็จ: ${txRes.error.message}`,
+              'warning',
+              5000
+            );
+          }
+        }
+      }
+
+      if (result.data.remainingBalance === 0) {
+        SoundSynthesizer.playCelebrationSound();
+        addToast(`ปิดยอดหนี้ "${result.data.name}" ครบสมบูรณ์แล้ว!`, 'success', 5000);
+      } else {
+        addToast(
+          `ชำระหนี้ "${result.data.name}" จำนวน ฿${amount.toLocaleString()} สำเร็จ`,
+          'success'
+        );
+      }
+
+      scheduleCloudPush();
+      return true;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  // 13. Planner Task Actions
+  const addPlannerTask = useCallback(
+    async (dto: CreatePlannerTaskDTO): Promise<boolean> => {
+      const result = PlannerTaskRepository.create(dto);
+      if (result.success) {
+        setPlannerTasks(PlannerTaskRepository.getAll());
+        addToast(`เพิ่มแผนงาน "${result.data.title}" สำเร็จ`, 'success');
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 5000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const updatePlannerTask = useCallback(
+    async (id: string, dto: UpdatePlannerTaskDTO): Promise<boolean> => {
+      const result = PlannerTaskRepository.update(id, dto);
+      if (result.success) {
+        setPlannerTasks(PlannerTaskRepository.getAll());
+        addToast('แก้ไขแผนงานสำเร็จ', 'success');
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 5000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const deletePlannerTask = useCallback(
+    async (id: string): Promise<boolean> => {
+      const result = PlannerTaskRepository.delete(id);
+      if (result.success) {
+        setPlannerTasks(PlannerTaskRepository.getAll());
+        addToast('ลบแผนงานเรียบร้อยแล้ว', 'info');
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 5000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const togglePlannerTask = useCallback(
+    async (id: string): Promise<boolean> => {
+      const result = PlannerTaskRepository.toggleComplete(id);
+      if (result.success) {
+        setPlannerTasks(PlannerTaskRepository.getAll());
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 5000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const movePlannerTaskToTomorrow = useCallback(
+    async (id: string): Promise<boolean> => {
+      const task = PlannerTaskRepository.getById(id);
+      if (!task) {
+        addToast('ไม่พบแผนงานที่ต้องการเลื่อนวัน', 'error');
+        return false;
+      }
+
+      const todayStr = getTodayDateString();
+      const targetDate = task.date <= todayStr ? addDays(todayStr, 1) : addDays(task.date, 1);
+
+      const result = PlannerTaskRepository.moveToDate(id, targetDate);
+      if (result.success) {
+        setPlannerTasks(PlannerTaskRepository.getAll());
+        addToast(`เลื่อนแผนงาน "${task.title}" ไปยังวันที่ ${targetDate} แล้ว`, 'info');
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 5000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const logPlannerTaskExpense = useCallback(
+    async (taskId: string, categoryId?: string): Promise<boolean> => {
+      const task = PlannerTaskRepository.getById(taskId);
+      if (!task) {
+        addToast('ไม่พบแผนงานที่ต้องการบันทึกรายจ่าย', 'error');
+        return false;
+      }
+
+      if (task.linkedTransactionId) {
+        addToast('แผนงานนี้บันทึกรายจ่ายเรียบร้อยแล้ว', 'info');
+        return false;
+      }
+
+      if (!task.estimatedCost || task.estimatedCost <= 0) {
+        addToast('กรุณาระบุค่าใช้จ่ายประมาณการมากกว่า 0 บาทก่อนบันทึก', 'warning', 4500);
+        return false;
+      }
+
+      const allCategories = CategoryRepository.getAll();
+      const resolvedCategoryId =
+        categoryId ||
+        task.linkedCategoryId ||
+        allCategories.find((c) => c.id === 'cat-exp-misc')?.id ||
+        allCategories.find((c) => c.type === 'expense')?.id;
+
+      if (!resolvedCategoryId) {
+        addToast('ไม่พบหมวดหมู่รายจ่ายสำหรับบันทึกธุรกรรม', 'error');
+        return false;
+      }
+
+      const txResult = TransactionRepository.create({
+        type: 'expense',
+        amount: round2(task.estimatedCost),
+        date: task.date || getTodayDateString(),
+        categoryId: resolvedCategoryId,
+        description: task.title,
+      });
+
+      if (!txResult.success) {
+        addToast(txResult.error.message, 'error', 5000);
+        return false;
+      }
+
+      PlannerTaskRepository.linkTransaction(taskId, txResult.data.id, true);
+      setTransactions(TransactionRepository.getAll());
+      setPlannerTasks(PlannerTaskRepository.getAll());
+      addToast(
+        `บันทึกรายจ่าย "${task.title}" ฿${task.estimatedCost.toLocaleString()} และทำเครื่องหมายเสร็จแล้ว`,
+        'success'
+      );
+      scheduleCloudPush();
+      return true;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  // 14. Salary Plan & Advice Actions
+  const saveSalaryPlan = useCallback(
+    async (settings: SalaryPlanSettingsInput): Promise<boolean> => {
+      const result = SalaryPlanRepository.saveSettings(settings);
+      if (result.success) {
+        setSalaryPlan(result.data);
+        addToast('บันทึกการตั้งค่าแผนเงินเดือนสำเร็จ', 'success');
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 5000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
 
   const applySalaryAdviceToBudget = useCallback(
-    async (month: string, advice: SalaryAdviceSummary): Promise<boolean> => {
-      const categoryLimits: { categoryId: string; limit: number }[] = [];
-      advice.buckets.forEach((b) => {
-        b.suggestedCategories.forEach((sc) => {
-          if (sc.suggestedLimit > 0) {
-            categoryLimits.push({
-              categoryId: sc.categoryId,
-              limit: sc.suggestedLimit,
-            });
+    async (
+      month: string,
+      advice: SalaryAdviceResult,
+      overrides?: { totalBudget?: number; categoryLimits?: CategoryBudgetLimit[] }
+    ): Promise<boolean> => {
+      // Collect category limits across all 4-bucket expense buckets (needs, debt, wants — excluding savings)
+      let categoryLimits: CategoryBudgetLimit[];
+      if (overrides?.categoryLimits) {
+        categoryLimits = overrides.categoryLimits
+          .filter((cl) => Number.isFinite(cl.limit) && cl.limit > 0)
+          .map((cl) => ({ categoryId: cl.categoryId, limit: round2(cl.limit) }));
+      } else {
+        const limitMap = new Map<string, number>();
+        for (const bucket of advice.buckets) {
+          if (bucket.bucketKey === 'savings') continue;
+          for (const suggestion of bucket.suggestedCategories) {
+            if (suggestion.suggestedLimit > 0) {
+              limitMap.set(
+                suggestion.categoryId,
+                round2((limitMap.get(suggestion.categoryId) || 0) + suggestion.suggestedLimit)
+              );
+            }
           }
-        });
-      });
+        }
+        categoryLimits = Array.from(limitMap.entries()).map(([categoryId, limit]) => ({
+          categoryId,
+          limit,
+        }));
+      }
+
+      const expenseBucketSum = round2(
+        advice.buckets
+          .filter((b) => b.bucketKey !== 'savings')
+          .reduce((sum, b) => sum + b.amount, 0)
+      );
+
+      const resolvedTotalBudget =
+        overrides?.totalBudget !== undefined
+          ? round2(Math.max(0, overrides.totalBudget))
+          : advice.totalExpenseBudget > 0
+            ? round2(advice.totalExpenseBudget)
+            : expenseBucketSum;
 
       const result = BudgetRepository.setBudget({
         month,
-        totalBudget: advice.totalExpenseBudget,
+        totalBudget: resolvedTotalBudget,
         categoryLimits,
       });
 
       if (result.success) {
         setBudgets(BudgetRepository.getAll());
         addToast(
-          `ปรับใช้งบประมาณเดือน ${month} ตามเงินเดือน ฿${advice.baseSalary.toLocaleString()} (${advice.presetLabel}) สำเร็จแล้ว!`,
+          `ปรับใช้งบประมาณเดือน ${month} วงเงิน ฿${resolvedTotalBudget.toLocaleString()} (${advice.presetLabel}) สำเร็จแล้ว`,
           'success'
         );
+        scheduleCloudPush();
         return true;
-      } else {
-        addToast(result.error.message, 'error', 5000);
-        return false;
       }
+
+      addToast(result.error.message, 'error', 5000);
+      return false;
     },
-    [addToast]
+    [addToast, scheduleCloudPush]
   );
 
   const calculateAverageMonthlyIncome = useCallback((): number => {
     return SalaryAdvisorEngine.calculateAverageMonthlyIncome(transactions);
   }, [transactions]);
 
-  // 10. Recurring Transactions Actions
-  const addRecurringTransaction = useCallback(async (dto: CreateRecurringTransactionDTO): Promise<boolean> => {
-    const res = RecurringRepository.create(dto);
-    if (res.success) {
-      setRecurringTransactions(RecurringRepository.getAll());
-      addToast('เพิ่มรายการประจำสำเร็จ', 'success');
-      return true;
-    } else {
+  // 15. Recurring Transaction Actions
+  const addRecurringTransaction = useCallback(
+    async (dto: CreateRecurringTransactionDTO): Promise<boolean> => {
+      const res = RecurringRepository.create(dto);
+      if (res.success) {
+        setRecurringTransactions(RecurringRepository.getAll());
+        addToast('เพิ่มรายการประจำสำเร็จ', 'success');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(res.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  const updateRecurringTransaction = useCallback(async (id: string, dto: UpdateRecurringTransactionDTO): Promise<boolean> => {
-    const res = RecurringRepository.update(id, dto);
-    if (res.success) {
-      setRecurringTransactions(RecurringRepository.getAll());
-      addToast('แก้ไขรายการประจำสำเร็จ', 'success');
-      return true;
-    } else {
+  const updateRecurringTransaction = useCallback(
+    async (id: string, dto: UpdateRecurringTransactionDTO): Promise<boolean> => {
+      const res = RecurringRepository.update(id, dto);
+      if (res.success) {
+        setRecurringTransactions(RecurringRepository.getAll());
+        addToast('แก้ไขรายการประจำสำเร็จ', 'success');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(res.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  const deleteRecurringTransaction = useCallback(async (id: string): Promise<boolean> => {
-    const res = RecurringRepository.delete(id);
-    if (res.success) {
-      setRecurringTransactions(RecurringRepository.getAll());
-      addToast('ลบรายการประจำเรียบร้อยแล้ว', 'info');
-      return true;
-    } else {
+  const deleteRecurringTransaction = useCallback(
+    async (id: string): Promise<boolean> => {
+      const res = RecurringRepository.delete(id);
+      if (res.success) {
+        setRecurringTransactions(RecurringRepository.getAll());
+        addToast('ลบรายการประจำเรียบร้อยแล้ว', 'info');
+        scheduleCloudPush();
+        return true;
+      }
       addToast(res.error.message, 'error', 5000);
       return false;
-    }
-  }, [addToast]);
+    },
+    [addToast, scheduleCloudPush]
+  );
 
-  const toggleRecurringActive = useCallback(async (id: string): Promise<boolean> => {
-    const res = RecurringRepository.toggleActive(id);
-    if (res.success) {
-      setRecurringTransactions(RecurringRepository.getAll());
-      addToast(res.data.isActive ? 'เปิดใช้งานรายการประจำแล้ว' : 'พักการใช้งานรายการประจำแล้ว', 'info');
-      return true;
-    }
-    return false;
-  }, [addToast]);
+  const toggleRecurringActive = useCallback(
+    async (id: string): Promise<boolean> => {
+      const res = RecurringRepository.toggleActive(id);
+      if (res.success) {
+        setRecurringTransactions(RecurringRepository.getAll());
+        addToast(
+          res.data.isActive ? 'เปิดใช้งานรายการประจำแล้ว' : 'พักการใช้งานรายการประจำแล้ว',
+          'info'
+        );
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(res.error.message, 'error', 5000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
 
   const processRecurringTransactions = useCallback(async (): Promise<number> => {
-    const currentList = RecurringRepository.getAll();
-    const currentDayStr = new Date().toISOString().slice(0, 10);
-    const result = RecurringProcessor.processDueRecurring(currentList, currentDayStr);
-
-    if (result.generatedTransactions.length > 0) {
-      for (const genTx of result.generatedTransactions) {
-        TransactionRepository.create(genTx);
-      }
-      for (const updatedRec of result.updatedRecurringList) {
-        RecurringRepository.update(updatedRec.id, updatedRec);
-      }
+    const res = runSafeRecurringProcessing();
+    if (res.createdCount > 0) {
       setTransactions(TransactionRepository.getAll());
       setRecurringTransactions(RecurringRepository.getAll());
-      addToast(`สร้างรายการประจำ ${result.generatedTransactions.length} รายการให้อัตโนมัติแล้ว`, 'success', 5000);
-      return result.generatedTransactions.length;
-    } else {
+      addToast(`สร้างรายการประจำ ${res.createdCount} รายการให้อัตโนมัติแล้ว`, 'success', 5000);
+      scheduleCloudPush();
+    } else if (!res.errorMessage) {
       addToast('ไม่มีรายการประจำที่ถึงกำหนดในวันนี้', 'info');
-      return 0;
     }
-  }, [addToast]);
 
-  // 11. Sensory Settings Actions
-  const updateSensorySettings = useCallback((newSettings: Partial<SensorySettings>) => {
-    const updated = SoundSynthesizer.updateSettings(newSettings);
-    setSensorySettings(updated);
-  }, []);
+    if (res.errorMessage) {
+      addToast(res.errorMessage, 'error', 5000);
+    }
 
-  // 12. Excel & Backup Actions
+    return res.createdCount;
+  }, [addToast, scheduleCloudPush]);
+
+  // 16. Sensory Settings Actions
+  const updateSensorySettings = useCallback(
+    (newSettings: Partial<SensorySettings>) => {
+      const updated = SoundSynthesizer.updateSettings(newSettings);
+      setSensorySettings(updated);
+      scheduleCloudPush();
+    },
+    [scheduleCloudPush]
+  );
+
+  // 17. Excel Export, Backup v2 & Reset Actions
   const exportExcel = useCallback(async () => {
     try {
       setIsExporting(true);
@@ -549,7 +1418,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         }
       });
 
-      const { start, end } = AnalyticsEngine.getDateRangeForPeriod(filter.period, filter.startDate, filter.endDate);
+      const { start, end } = AnalyticsEngine.getDateRangeForPeriod(
+        filter.period,
+        filter.startDate,
+        filter.endDate
+      );
       const periodLabelMap: Record<string, string> = {
         all: 'ทั้งหมด',
         today: 'วันนี้',
@@ -563,7 +1436,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         summary,
         incomeTransactions: incomeList,
         expenseTransactions: expenseList,
-        categoryBreakdown,
+        categoryBreakdown: expenseBreakdown,
         filterInfo: {
           periodLabel: periodLabelMap[filter.period] || filter.period,
           dateRangeLabel: start && end ? `${start} ถึง ${end}` : 'ข้อมูลทั้งหมด',
@@ -572,58 +1445,175 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       };
 
       const blob = await ExcelExportService.generateExcelBlob(payload);
-      const dateStr = new Date().toISOString().split('T')[0];
+      const dateStr = getTodayDateString();
       ExcelExportService.downloadExcelBlob(blob, `รายงานรายรับรายจ่าย_CPK_${dateStr}.xlsx`);
-      addToast('ส่งออกไฟล์ Excel 2 ชีทเรียบร้อยแล้ว', 'success');
+      addToast('ส่งออกไฟล์ Excel เรียบร้อยแล้ว', 'success');
     } catch (error) {
       console.error('[FinanceContext] Excel export failed:', error);
       addToast('เกิดข้อผิดพลาดในการสร้างไฟล์ Excel', 'error');
     } finally {
       setIsExporting(false);
     }
-  }, [filteredTransactions, categories, filter, summary, categoryBreakdown, addToast]);
+  }, [filteredTransactions, categories, filter, summary, expenseBreakdown, addToast]);
 
   const exportBackupJson = useCallback(() => {
-    const backup = BackupRestoreService.exportBackup(transactions, categories, budgets, savingsGoals);
+    const backup = BackupRestoreService.exportBackup(
+      transactions,
+      categories,
+      budgets,
+      savingsGoals,
+      {
+        debts,
+        plannerTasks,
+        recurringTransactions,
+        salaryPlan,
+        sensorySettings,
+        theme,
+      }
+    );
     BackupRestoreService.downloadBackupJson(backup);
-    addToast('ดาวน์โหลดไฟล์สำรองข้อมูล (JSON) สำเร็จ', 'success');
-  }, [transactions, categories, budgets, savingsGoals, addToast]);
+    addToast('ดาวน์โหลดไฟล์สำรองข้อมูล (JSON v2) สำเร็จ', 'success');
+  }, [
+    transactions,
+    categories,
+    budgets,
+    savingsGoals,
+    debts,
+    plannerTasks,
+    recurringTransactions,
+    salaryPlan,
+    sensorySettings,
+    theme,
+    addToast,
+  ]);
 
-  const restoreBackupJson = useCallback(async (jsonString: string): Promise<boolean> => {
-    const parseResult = BackupRestoreService.validateAndParseBackup(jsonString);
-    if (!parseResult.success) {
-      addToast(parseResult.error, 'error', 6000);
-      return false;
-    }
+  const importBackupJson = useCallback(
+    async (jsonString: string): Promise<boolean> => {
+      const parseResult = BackupRestoreService.validateAndParseBackup(jsonString);
+      if (!parseResult.success) {
+        addToast(parseResult.error, 'error', 6000);
+        return false;
+      }
 
-    const restoreResult = BackupRestoreService.restoreBackup(parseResult.data);
-    if (!restoreResult.success) {
-      addToast(restoreResult.error.message, 'error', 6000);
-      return false;
-    }
+      const restoreResult = BackupRestoreService.restoreBackup(parseResult.data);
+      if (!restoreResult.success) {
+        addToast(restoreResult.error.message, 'error', 6000);
+        return false;
+      }
 
-    setTransactions(TransactionRepository.getAll());
-    setCategories(CategoryRepository.getAll());
-    setBudgets(BudgetRepository.getAll());
-    setSavingsGoals(SavingsGoalRepository.getAll());
-    setSalaryPlan(SalaryPlanRepository.getSettings());
-    addToast('กู้คืนข้อมูลสำเร็จเรียบร้อยแล้ว', 'success');
-    return true;
-  }, [addToast]);
+      reloadAllFromLocal(restoreResult.data.hasTheme);
+      addToast('กู้คืนข้อมูลครบทุกส่วนสำเร็จเรียบร้อยแล้ว', 'success');
+      scheduleCloudPush();
+      return true;
+    },
+    [addToast, reloadAllFromLocal, scheduleCloudPush]
+  );
 
   const resetToDefaults = useCallback(() => {
-    CategoryRepository.initializeDefaults();
-    setCategories(CategoryRepository.getAll());
-    setTransactions([]);
+    CategoryRepository.resetToDefaults();
     TransactionRepository.bulkSet([]);
-    setBudgets([]);
     BudgetRepository.saveAll([]);
-    setSavingsGoals([]);
     SavingsGoalRepository.saveAll([]);
-    setSalaryPlan(SalaryPlanRepository.DEFAULT_SETTINGS);
-    SalaryPlanRepository.saveSettings(SalaryPlanRepository.DEFAULT_SETTINGS);
-    addToast('รีเซ็ตข้อมูลและหมวดหมู่กลับสู่ค่าเริ่มต้นแล้ว', 'info');
-  }, [addToast]);
+    DebtRepository.bulkSet([]);
+    PlannerTaskRepository.bulkSet([]);
+    RecurringRepository.bulkSet([]);
+    SalaryPlanRepository.resetToDefault();
+    SoundSynthesizer.resetSettings();
+
+    reloadAllFromLocal(false);
+    addToast('รีเซ็ตข้อมูลทั้งหมดและหมวดหมู่กลับสู่ค่าเริ่มต้นแล้ว', 'info');
+    scheduleCloudPush();
+  }, [addToast, reloadAllFromLocal, scheduleCloudPush]);
+
+  // 18. Cloud Sync & Passcode Auth Actions
+  const unlockWithPasscode = useCallback(
+    async (passcode: string): Promise<LoginResult> => {
+      const res = await CloudSyncService.loginWithPasscode(passcode);
+      if (res.ok) {
+        const nextAuth: AuthStatus = {
+          ...authStatusRef.current,
+          authRequired: true,
+          authenticated: true,
+          loading: false,
+        };
+        authStatusRef.current = nextAuth;
+        setAuthStatus(nextAuth);
+        addToast('ปลดล็อกเข้าสู่ระบบเรียบร้อยแล้ว', 'success');
+
+        if (nextAuth.cloudEnabled) {
+          await pullAndReconcileCloudWorkspace(false);
+        }
+      }
+      return res;
+    },
+    [addToast, pullAndReconcileCloudWorkspace]
+  );
+
+  const lockApp = useCallback(async (): Promise<void> => {
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+
+    // Flush pending edits to cloud before logging out
+    if (hasPendingPushRef.current && authStatusRef.current.cloudEnabled) {
+      await pushLocalSnapshotToCloud();
+    }
+
+    await CloudSyncService.logout();
+    const nextAuth: AuthStatus = {
+      ...authStatusRef.current,
+      authenticated: false,
+      loading: false,
+    };
+    authStatusRef.current = nextAuth;
+    setAuthStatus(nextAuth);
+    setSyncStatus('idle');
+    setIsQuickAddOpen(false);
+    addToast('ล็อกแอปพลิเคชันเรียบร้อยแล้ว', 'info');
+  }, [addToast, pushLocalSnapshotToCloud]);
+
+  const syncNow = useCallback(async (): Promise<boolean> => {
+    const currentAuth = authStatusRef.current;
+    if (!currentAuth.cloudEnabled) {
+      addToast('กำลังใช้งานในโหมดจัดเก็บในเครื่อง (ไม่ได้เชื่อมต่อ Cloud)', 'info');
+      return false;
+    }
+    if (currentAuth.authRequired && !currentAuth.authenticated) {
+      return false;
+    }
+
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+
+    if (hasPendingPushRef.current) {
+      const pushed = await pushLocalSnapshotToCloud();
+      if (pushed) {
+        addToast('ซิงก์ข้อมูลขึ้น Cloud สำเร็จแล้ว', 'success');
+      } else {
+        addToast('ไม่สามารถซิงก์ข้อมูลขึ้น Cloud ได้', 'error', 5000);
+      }
+      return pushed;
+    }
+
+    return pullAndReconcileCloudWorkspace(true);
+  }, [addToast, pushLocalSnapshotToCloud, pullAndReconcileCloudWorkspace]);
+
+  const uploadLocalToCloud = useCallback(async (): Promise<boolean> => {
+    const pushed = await pushLocalSnapshotToCloud();
+    if (pushed) {
+      addToast('อัปโหลดข้อมูลจากเครื่องขึ้น Cloud เรียบร้อยแล้ว', 'success');
+    } else {
+      addToast('ไม่สามารถอัปโหลดข้อมูลขึ้น Cloud ได้ กรุณาลองใหม่', 'error', 5000);
+    }
+    return pushed;
+  }, [addToast, pushLocalSnapshotToCloud]);
+
+  const dismissLocalUploadPrompt = useCallback(() => {
+    setShowLocalUploadPrompt(false);
+  }, []);
 
   return (
     <FinanceContext.Provider
@@ -632,6 +1622,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         categories,
         budgets,
         savingsGoals,
+        debts,
+        plannerTasks,
         salaryPlan,
         recurringTransactions,
         sensorySettings,
@@ -642,10 +1634,21 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         toasts,
         isExporting,
         isMounted,
+        isQuickAddOpen,
+        quickAddPreset,
+        openQuickAdd,
+        closeQuickAdd,
+        authStatus,
+        syncStatus,
+        lastSyncedAt,
+        showLocalUploadPrompt,
         filteredTransactions,
         summary,
-        categoryBreakdown,
+        expenseBreakdown,
+        incomeBreakdown,
+        categoryBreakdown: expenseBreakdown,
         budgetSummary,
+        currentMonthBudgetSummary,
         setActiveTab,
         setFilter,
         setSelectedBudgetMonth,
@@ -660,11 +1663,22 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         deleteCategory,
         setMonthlyBudget,
         deleteMonthlyBudget,
+        copyBudgetFromPreviousMonth,
         addSavingsGoal,
         updateSavingsGoal,
         deleteSavingsGoal,
         depositSavingsGoal,
         withdrawSavingsGoal,
+        addDebt,
+        updateDebt,
+        deleteDebt,
+        recordDebtPayment,
+        addPlannerTask,
+        updatePlannerTask,
+        deletePlannerTask,
+        togglePlannerTask,
+        movePlannerTaskToTomorrow,
+        logPlannerTaskExpense,
         saveSalaryPlan,
         applySalaryAdviceToBudget,
         calculateAverageMonthlyIncome,
@@ -676,8 +1690,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         updateSensorySettings,
         exportExcel,
         exportBackupJson,
-        restoreBackupJson,
+        importBackupJson,
+        restoreBackupJson: importBackupJson,
         resetToDefaults,
+        unlockWithPasscode,
+        lockApp,
+        syncNow,
+        uploadLocalToCloud,
+        dismissLocalUploadPrompt,
       }}
     >
       {children}
