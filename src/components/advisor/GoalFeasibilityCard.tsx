@@ -1,0 +1,455 @@
+'use client';
+
+import React from 'react';
+import {
+  Target,
+  CheckCircle2,
+  AlertTriangle,
+  AlertOctagon,
+  Clock,
+  Sparkles,
+  ArrowRight,
+} from 'lucide-react';
+import { Card } from '../ui/Card';
+import { Button } from '../ui/Button';
+import { GoalFeasibilityReport, GoalFeasibilityStatus } from '../../types/advisor';
+import { formatThaiDateAD, formatThaiMonthAD, round2 } from '../../utils/dateUtils';
+import { useFinance } from '../../context/FinanceContext';
+
+export interface GoalFeasibilityCardProps {
+  report: GoalFeasibilityReport;
+  capacityBasisLabel?: string;
+}
+
+function getGoalStatusMeta(status: GoalFeasibilityStatus) {
+  switch (status) {
+    case 'completed':
+      return {
+        label: 'บรรลุแล้ว',
+        color: 'var(--color-income)',
+        bg: 'var(--color-income-bg)',
+        icon: <Sparkles size={12} />,
+      };
+    case 'on_track':
+      return {
+        label: 'ตามแผน',
+        color: 'var(--color-income)',
+        bg: 'var(--color-income-bg)',
+        icon: <CheckCircle2 size={12} />,
+      };
+    case 'stretch':
+      return {
+        label: 'ตึงตัว',
+        color: 'var(--color-warning)',
+        bg: 'var(--color-warning-bg)',
+        icon: <AlertTriangle size={12} />,
+      };
+    case 'at_risk':
+      return {
+        label: 'เสี่ยงไม่ทัน',
+        color: 'var(--color-expense)',
+        bg: 'var(--color-expense-bg)',
+        icon: <AlertOctagon size={12} />,
+      };
+    case 'overdue':
+      return {
+        label: 'เลยกำหนด',
+        color: 'var(--color-expense)',
+        bg: 'var(--color-expense-bg)',
+        icon: <AlertOctagon size={12} />,
+      };
+    default:
+      return {
+        label: 'ไม่มีกำหนดวัน',
+        color: 'var(--text-muted)',
+        bg: 'var(--bg-card)',
+        icon: <Clock size={12} />,
+      };
+  }
+}
+
+export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
+  report,
+  capacityBasisLabel,
+}) => {
+  const { setActiveTab } = useFinance();
+
+  const capacityUsagePct =
+    report.availableMonthlySavingsBudget > 0
+      ? Math.min(
+          100,
+          Math.round(
+            (report.totalRequiredMonthlySaving / report.availableMonthlySavingsBudget) * 100
+          )
+        )
+      : report.totalRequiredMonthlySaving > 0
+        ? 100
+        : 0;
+
+  const isShortfall = report.monthlySurplusOrGap < 0;
+
+  return (
+    <Card padding="lg">
+      {/* Header */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          paddingBottom: '1rem',
+          borderBottom: '1px solid var(--border-subtle)',
+          marginBottom: '1.15rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--color-income-bg)',
+              color: 'var(--color-income)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Target size={20} />
+          </div>
+          <div>
+            <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+              วิเคราะห์ความเป็นไปได้ของเป้าหมายการออม
+            </h2>
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
+              เทียบยอดออมที่ต้องใช้ทุกเป้าหมายรวมกันกับกำลังการออมต่อเดือนของคุณ
+            </p>
+          </div>
+        </div>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<ArrowRight size={14} />}
+          onClick={() => setActiveTab('planner')}
+        >
+          จัดการเป้าหมายออม
+        </Button>
+      </div>
+
+      {/* Cross-Goal Capacity Bar */}
+      <div
+        style={{
+          padding: '1rem 1.15rem',
+          borderRadius: 'var(--radius-lg)',
+          backgroundColor: isShortfall ? 'var(--color-expense-bg)' : 'var(--bg-surface-2)',
+          border: `1px solid ${isShortfall ? 'var(--color-expense-border)' : 'var(--border-color)'}`,
+          marginBottom: '1.15rem',
+        }}
+      >
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+            gap: '0.75rem',
+            marginBottom: '0.85rem',
+          }}
+        >
+          <div>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              ยอดออมที่ต้องใช้รวมต่อเดือน
+            </span>
+            <div
+              className="stat-number"
+              style={{
+                fontSize: '1.25rem',
+                fontWeight: 800,
+                color: isShortfall ? 'var(--color-expense)' : 'var(--text-primary)',
+              }}
+            >
+              ฿{report.totalRequiredMonthlySaving.toLocaleString('th-TH')}/เดือน
+            </div>
+          </div>
+
+          <div>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              กำลังออมต่อเดือนปัจจุบัน{capacityBasisLabel ? ` (${capacityBasisLabel})` : ''}
+            </span>
+            <div
+              className="stat-number"
+              style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--color-income)' }}
+            >
+              ฿{report.availableMonthlySavingsBudget.toLocaleString('th-TH')}/เดือน
+            </div>
+          </div>
+
+          <div>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              {isShortfall ? 'ยังขาดกำลังออมต่อเดือน' : 'กำลังออมเหลือเผื่อต่อเดือน'}
+            </span>
+            <div
+              className="stat-number"
+              style={{
+                fontSize: '1.25rem',
+                fontWeight: 800,
+                color: isShortfall ? 'var(--color-expense)' : 'var(--color-income)',
+              }}
+            >
+              {isShortfall ? '-' : '+'}฿
+              {Math.abs(report.monthlySurplusOrGap).toLocaleString('th-TH')}/เดือน
+            </div>
+          </div>
+        </div>
+
+        {/* Capacity Progress Bar */}
+        <div
+          style={{
+            width: '100%',
+            height: '9px',
+            borderRadius: 'var(--radius-pill)',
+            backgroundColor: 'var(--bg-card)',
+            overflow: 'hidden',
+            marginBottom: '0.6rem',
+          }}
+        >
+          <div
+            style={{
+              width: `${capacityUsagePct}%`,
+              height: '100%',
+              borderRadius: 'var(--radius-pill)',
+              backgroundColor: isShortfall
+                ? 'var(--color-expense)'
+                : capacityUsagePct > 85
+                  ? 'var(--color-warning)'
+                  : 'var(--color-income)',
+              transition: 'width 0.4s ease',
+            }}
+          />
+        </div>
+
+        <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
+          {report.summaryAdvice}
+        </p>
+      </div>
+
+      {/* Per-Goal Breakdown Cards */}
+      {report.goals.length === 0 ? (
+        <div
+          style={{
+            padding: '2rem 1rem',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--bg-surface-2)',
+            border: '1px dashed var(--border-color)',
+            textAlign: 'center',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '0.65rem',
+          }}
+        >
+          <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', margin: 0 }}>
+            ยังไม่มีเป้าหมายการออมในระบบ ตั้งเป้าหมายแรกเพื่อให้ระบบคำนวณแผนออมรายเดือนและรายวัน
+          </p>
+          <Button variant="success" size="sm" onClick={() => setActiveTab('planner')}>
+            ตั้งเป้าหมายการออมในหน้าวางแผน
+          </Button>
+        </div>
+      ) : (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))',
+            gap: '0.85rem',
+          }}
+        >
+          {report.goals.map((item) => {
+            const meta = getGoalStatusMeta(item.status);
+            const dailySaving = round2(item.requiredMonthlySaving / 30);
+
+            return (
+              <div
+                key={item.goalId}
+                style={{
+                  padding: '0.95rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  backgroundColor: 'var(--bg-surface-2)',
+                  border: '1px solid var(--border-color)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '0.65rem',
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.45rem',
+                      marginBottom: '0.45rem',
+                    }}
+                  >
+                    <h3
+                      style={{
+                        fontSize: '0.9375rem',
+                        fontWeight: 700,
+                        color: 'var(--text-primary)',
+                        margin: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                      title={item.goalName}
+                    >
+                      {item.goalName}
+                    </h3>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.25rem',
+                        padding: '0.14rem 0.52rem',
+                        borderRadius: 'var(--radius-pill)',
+                        backgroundColor: meta.bg,
+                        color: meta.color,
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {meta.icon}
+                      {meta.label}
+                    </span>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div
+                    className="stat-number"
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontSize: '0.78rem',
+                      color: 'var(--text-secondary)',
+                      marginBottom: '0.3rem',
+                    }}
+                  >
+                    <span>
+                      ขาดอีก{' '}
+                      <strong style={{ color: 'var(--text-primary)' }}>
+                        ฿{item.remainingAmount.toLocaleString('th-TH')}
+                      </strong>
+                    </span>
+                    <span style={{ fontWeight: 700 }}>{item.progressPct}%</span>
+                  </div>
+
+                  <div
+                    style={{
+                      width: '100%',
+                      height: '6px',
+                      borderRadius: 'var(--radius-pill)',
+                      backgroundColor: 'var(--bg-card)',
+                      overflow: 'hidden',
+                      marginBottom: '0.6rem',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${Math.min(100, item.progressPct)}%`,
+                        height: '100%',
+                        borderRadius: 'var(--radius-pill)',
+                        backgroundColor: meta.color,
+                      }}
+                    />
+                  </div>
+
+                  {/* Required Monthly & Daily Savings + Projected Completion */}
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      gap: '0.45rem',
+                      marginBottom: '0.55rem',
+                    }}
+                  >
+                    <div
+                      style={{
+                        padding: '0.45rem 0.6rem',
+                        borderRadius: 'var(--radius-sm)',
+                        backgroundColor: 'var(--bg-card)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                        ต้องออมต่อเดือน / วัน
+                      </div>
+                      <div
+                        className="stat-number"
+                        style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}
+                      >
+                        {item.requiredMonthlySaving > 0
+                          ? `฿${item.requiredMonthlySaving.toLocaleString('th-TH')}/ด.`
+                          : item.status === 'completed'
+                            ? 'ครบแล้ว'
+                            : 'ยืดหยุ่น'}
+                      </div>
+                      {item.requiredMonthlySaving > 0 && (
+                        <div className="stat-number" style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                          ≈ ฿{dailySaving.toLocaleString('th-TH')}/วัน
+                        </div>
+                      )}
+                    </div>
+
+                    <div
+                      style={{
+                        padding: '0.45rem 0.6rem',
+                        borderRadius: 'var(--radius-sm)',
+                        backgroundColor: 'var(--bg-card)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                        คาดว่าจะสำเร็จ
+                      </div>
+                      <div
+                        style={{
+                          fontSize: '0.82rem',
+                          fontWeight: 700,
+                          color: item.projectedCompletionMonth ? 'var(--color-primary)' : 'var(--text-muted)',
+                        }}
+                      >
+                        {item.projectedCompletionMonth
+                          ? formatThaiMonthAD(item.projectedCompletionMonth)
+                          : 'รอเพิ่มกำลังออม'}
+                      </div>
+                      {item.deadline && (
+                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                          เป้า: {formatThaiDateAD(item.deadline)}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <p
+                  style={{
+                    fontSize: '0.75rem',
+                    color: 'var(--text-secondary)',
+                    lineHeight: 1.45,
+                    margin: 0,
+                  }}
+                >
+                  {item.advice}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+};
+
+export default GoalFeasibilityCard;

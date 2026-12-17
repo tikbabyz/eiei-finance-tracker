@@ -1,12 +1,15 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { useFinance } from '../../context/FinanceContext';
 import { RecurringTransaction, RecurringFrequency } from '../../types/recurringTransaction';
-import { Save, Repeat } from 'lucide-react';
+import { Category } from '../../types/category';
+import { Save, Repeat, X } from 'lucide-react';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+import { getCategoryEmoji } from '../ui/CategoryIcon';
+import { getTodayDateString } from '../../utils/dateUtils';
 
 export interface RecurringFormModalProps {
   isOpen: boolean;
@@ -14,103 +17,155 @@ export interface RecurringFormModalProps {
   recurring?: RecurringTransaction | null;
 }
 
-export const RecurringFormModal: React.FC<RecurringFormModalProps> = ({
-  isOpen,
-  onClose,
-  recurring,
-}) => {
-  const { categories, addRecurringTransaction, updateRecurringTransaction } = useFinance();
-  const isEditing = Boolean(recurring);
+const THAI_WEEKDAYS = [
+  { value: 0, label: 'วันอาทิตย์' },
+  { value: 1, label: 'วันจันทร์' },
+  { value: 2, label: 'วันอังคาร' },
+  { value: 3, label: 'วันพุธ' },
+  { value: 4, label: 'วันพฤหัสบดี' },
+  { value: 5, label: 'วันศุกร์' },
+  { value: 6, label: 'วันเสาร์' },
+] as const;
 
-  const [name, setName] = useState('');
-  const [type, setType] = useState<'income' | 'expense'>('expense');
-  const [amount, setAmount] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [frequency, setFrequency] = useState<RecurringFrequency>('monthly');
-  const [dayOfMonth, setDayOfMonth] = useState<number>(1);
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
-  const [endDate, setEndDate] = useState('');
+const THAI_MONTHS = [
+  { value: 1, label: 'มกราคม' },
+  { value: 2, label: 'กุมภาพันธ์' },
+  { value: 3, label: 'มีนาคม' },
+  { value: 4, label: 'เมษายน' },
+  { value: 5, label: 'พฤษภาคม' },
+  { value: 6, label: 'มิถุนายน' },
+  { value: 7, label: 'กรกฎาคม' },
+  { value: 8, label: 'สิงหาคม' },
+  { value: 9, label: 'กันยายน' },
+  { value: 10, label: 'ตุลาคม' },
+  { value: 11, label: 'พฤศจิกายน' },
+  { value: 12, label: 'ธันวาคม' },
+] as const;
+
+interface RecurringFormBodyProps {
+  recurring?: RecurringTransaction | null;
+  categories: Category[];
+  onClose: () => void;
+  onCreate: ReturnType<typeof useFinance>['addRecurringTransaction'];
+  onUpdate: ReturnType<typeof useFinance>['updateRecurringTransaction'];
+}
+
+const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
+  recurring,
+  categories,
+  onClose,
+  onCreate,
+  onUpdate,
+}) => {
+  const isEditing = Boolean(recurring);
+  const todayStr = getTodayDateString();
+  const initialType: 'income' | 'expense' = recurring?.type ?? 'expense';
+  const initialCategories = categories.filter((c) => c.type === initialType);
+
+  const [name, setName] = useState(recurring?.name ?? '');
+  const [type, setType] = useState<'income' | 'expense'>(initialType);
+  const [amount, setAmount] = useState(recurring ? String(recurring.amount) : '');
+  const [categoryId, setCategoryId] = useState(
+    recurring?.categoryId ?? initialCategories[0]?.id ?? ''
+  );
+  const [frequency, setFrequency] = useState<RecurringFrequency>(recurring?.frequency ?? 'monthly');
+  const [dayOfMonth, setDayOfMonth] = useState<number>(recurring?.dayOfMonth ?? 1);
+  const [dayOfWeek, setDayOfWeek] = useState<number>(recurring?.dayOfWeek ?? 1);
+  const [monthOfYear, setMonthOfYear] = useState<number>(recurring?.monthOfYear ?? 1);
+  const [startDate, setStartDate] = useState(recurring?.startDate ?? todayStr);
+  const [endDate, setEndDate] = useState(recurring?.endDate ?? '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const filteredCategories = categories.filter((c) => c.type === type);
+  const filteredCategories = useMemo(
+    () => categories.filter((c) => c.type === type),
+    [categories, type]
+  );
 
-  useEffect(() => {
-    if (recurring) {
-      setName(recurring.name);
-      setType(recurring.type);
-      setAmount(String(recurring.amount));
-      setCategoryId(recurring.categoryId);
-      setFrequency(recurring.frequency);
-      setDayOfMonth(recurring.dayOfMonth || 1);
-      setStartDate(recurring.startDate);
-      setEndDate(recurring.endDate || '');
-    } else {
-      setName('');
-      setType('expense');
-      setAmount('');
-      setFrequency('monthly');
-      setDayOfMonth(1);
-      setStartDate(new Date().toISOString().slice(0, 10));
-      setEndDate('');
+  const resolvedCategoryId = useMemo(() => {
+    if (categoryId && filteredCategories.some((c) => c.id === categoryId)) {
+      return categoryId;
+    }
+    return filteredCategories[0]?.id ?? '';
+  }, [categoryId, filteredCategories]);
+
+  const handleTypeChange = (nextType: 'income' | 'expense') => {
+    setType(nextType);
+    const matchingCats = categories.filter((c) => c.type === nextType);
+    if (!matchingCats.some((c) => c.id === categoryId)) {
+      setCategoryId(matchingCats[0]?.id ?? '');
     }
     setErrorMsg(null);
-  }, [recurring, isOpen]);
-
-  useEffect(() => {
-    if (!categoryId || !filteredCategories.some((c) => c.id === categoryId)) {
-      if (filteredCategories.length > 0) {
-        setCategoryId(filteredCategories[0].id);
-      }
-    }
-  }, [type, filteredCategories, categoryId]);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
-    const parsedAmount = parseFloat(amount);
-    if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      setErrorMsg('กรุณากรอกจำนวนเงินที่มากกว่า 0');
-      return;
-    }
-
-    if (!name.trim()) {
+    const trimmedName = name.trim();
+    if (!trimmedName) {
       setErrorMsg('กรุณากรอกชื่อรายการประจำ');
       return;
     }
 
-    if (!categoryId) {
+    const parsedAmount = Number.parseFloat(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setErrorMsg('กรุณากรอกจำนวนเงินที่มากกว่า 0');
+      return;
+    }
+
+    if (!resolvedCategoryId) {
       setErrorMsg('กรุณาเลือกหมวดหมู่');
       return;
     }
+
+    if (!startDate) {
+      setErrorMsg('กรุณาระบุวันที่เริ่มมีผล');
+      return;
+    }
+
+    if (endDate && endDate < startDate) {
+      setErrorMsg('วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มมีผล');
+      return;
+    }
+
+    const clampedDayOfMonth = Math.min(31, Math.max(1, Math.trunc(dayOfMonth) || 1));
+    const clampedDayOfWeek = Math.min(6, Math.max(0, Math.trunc(dayOfWeek) || 0));
+    const clampedMonthOfYear = Math.min(12, Math.max(1, Math.trunc(monthOfYear) || 1));
 
     setIsSubmitting(true);
     SoundSynthesizer.playClickSound();
 
     try {
       if (isEditing && recurring) {
-        const ok = await updateRecurringTransaction(recurring.id, {
-          name,
+        const ok = await onUpdate(recurring.id, {
+          name: trimmedName,
           type,
           amount: parsedAmount,
-          categoryId,
+          categoryId: resolvedCategoryId,
           frequency,
-          dayOfMonth: frequency === 'monthly' || frequency === 'yearly' ? dayOfMonth : undefined,
+          dayOfMonth:
+            frequency === 'monthly' || frequency === 'yearly' ? clampedDayOfMonth : undefined,
+          dayOfWeek: frequency === 'weekly' ? clampedDayOfWeek : undefined,
+          monthOfYear: frequency === 'yearly' ? clampedMonthOfYear : undefined,
           startDate,
-          endDate: endDate ? endDate : undefined,
+          endDate: endDate ? endDate : null,
+          isActive: recurring.isActive,
         });
         if (ok) onClose();
       } else {
-        const ok = await addRecurringTransaction({
-          name,
+        const ok = await onCreate({
+          name: trimmedName,
           type,
           amount: parsedAmount,
-          categoryId,
+          categoryId: resolvedCategoryId,
           frequency,
-          dayOfMonth: frequency === 'monthly' || frequency === 'yearly' ? dayOfMonth : undefined,
+          dayOfMonth:
+            frequency === 'monthly' || frequency === 'yearly' ? clampedDayOfMonth : undefined,
+          dayOfWeek: frequency === 'weekly' ? clampedDayOfWeek : undefined,
+          monthOfYear: frequency === 'yearly' ? clampedMonthOfYear : undefined,
           startDate,
-          endDate: endDate ? endDate : undefined,
+          endDate: endDate || undefined,
           isActive: true,
         });
         if (ok) onClose();
@@ -121,269 +176,398 @@ export const RecurringFormModal: React.FC<RecurringFormModalProps> = ({
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Repeat size={18} color="var(--color-primary)" />
-          <span>{isEditing ? 'แก้ไขรายการประจำ' : 'สร้างรายการประจำใหม่'}</span>
-        </div>
-      }
+    <form
+      onSubmit={handleSubmit}
+      style={{ display: 'flex', flexDirection: 'column', gap: '1.125rem' }}
     >
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-        {errorMsg && (
-          <div
+      {errorMsg && (
+        <div
+          role="alert"
+          style={{
+            padding: '0.75rem 1rem',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--color-expense-bg)',
+            border: '1px solid var(--color-expense-border)',
+            color: 'var(--color-expense)',
+            fontSize: '0.875rem',
+          }}
+        >
+          {errorMsg}
+        </div>
+      )}
+
+      {/* Type Toggle: Expense / Income */}
+      <div>
+        <label className="form-label" style={{ display: 'block', marginBottom: '0.4rem' }}>
+          ประเภทรายการ
+        </label>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+          <button
+            type="button"
+            onClick={() => handleTypeChange('expense')}
             style={{
-              padding: '0.75rem 1rem',
+              padding: '0.625rem',
+              minHeight: '42px',
               borderRadius: 'var(--radius-md)',
-              backgroundColor: 'rgba(239, 68, 68, 0.1)',
-              border: '1px solid var(--color-danger)',
-              color: 'var(--color-danger)',
+              fontWeight: 600,
               fontSize: '0.875rem',
+              border:
+                type === 'expense'
+                  ? '1.5px solid var(--color-expense)'
+                  : '1px solid var(--border-color)',
+              backgroundColor:
+                type === 'expense' ? 'var(--color-expense-bg)' : 'var(--bg-surface-2)',
+              color: type === 'expense' ? 'var(--color-expense)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
             }}
           >
-            {errorMsg}
-          </div>
-        )}
-
-        {/* Type Toggle: Expense / Income */}
-        <div>
-          <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-            ประเภทรายการ
-          </label>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-            <button
-              type="button"
-              onClick={() => setType('expense')}
-              style={{
-                padding: '0.625rem',
-                borderRadius: 'var(--radius-md)',
-                fontWeight: 600,
-                fontSize: '0.875rem',
-                border: type === 'expense' ? '2px solid var(--color-danger)' : '1px solid var(--border-card)',
-                backgroundColor: type === 'expense' ? 'rgba(239, 68, 68, 0.1)' : 'transparent',
-                color: type === 'expense' ? 'var(--color-danger)' : 'var(--text-muted)',
-                cursor: 'pointer',
-              }}
-            >
-              รายจ่าย
-            </button>
-            <button
-              type="button"
-              onClick={() => setType('income')}
-              style={{
-                padding: '0.625rem',
-                borderRadius: 'var(--radius-md)',
-                fontWeight: 600,
-                fontSize: '0.875rem',
-                border: type === 'income' ? '2px solid var(--color-success)' : '1px solid var(--border-card)',
-                backgroundColor: type === 'income' ? 'rgba(16, 185, 129, 0.1)' : 'transparent',
-                color: type === 'income' ? 'var(--color-success)' : 'var(--text-muted)',
-                cursor: 'pointer',
-              }}
-            >
-              รายรับ
-            </button>
-          </div>
-        </div>
-
-        {/* Name */}
-        <div>
-          <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-            ชื่อรายการประจำ *
-          </label>
-          <input
-            type="text"
-            required
-            placeholder="เช่น ค่าเช่าห้อง, เงินเดือน, Netflix, ค่าผ่อนรถ"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="input-field"
+            รายจ่ายประจำ
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTypeChange('income')}
             style={{
-              width: '100%',
-              padding: '0.625rem 0.875rem',
+              padding: '0.625rem',
+              minHeight: '42px',
               borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-card)',
-              backgroundColor: 'var(--bg-input, transparent)',
-              color: 'var(--text-main)',
-              fontSize: '0.9375rem',
+              fontWeight: 600,
+              fontSize: '0.875rem',
+              border:
+                type === 'income'
+                  ? '1.5px solid var(--color-income)'
+                  : '1px solid var(--border-color)',
+              backgroundColor:
+                type === 'income' ? 'var(--color-income-bg)' : 'var(--bg-surface-2)',
+              color: type === 'income' ? 'var(--color-income)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
             }}
-          />
+          >
+            รายรับประจำ
+          </button>
         </div>
+      </div>
 
-        {/* Amount */}
+      {/* Name */}
+      <div>
+        <label
+          htmlFor="recurring-name"
+          className="form-label"
+          style={{ display: 'block', marginBottom: '0.4rem' }}
+        >
+          ชื่อรายการประจำ <span style={{ color: 'var(--color-expense)' }}>*</span>
+        </label>
+        <input
+          id="recurring-name"
+          type="text"
+          required
+          maxLength={100}
+          placeholder="เช่น ค่าเช่าห้อง, เงินเดือน, Netflix, ค่าอินเทอร์เน็ต"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="input-field"
+        />
+      </div>
+
+      {/* Amount & Category */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+          gap: '0.75rem',
+        }}
+      >
         <div>
-          <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-            จำนวนเงิน (บาท) *
+          <label
+            htmlFor="recurring-amount"
+            className="form-label"
+            style={{ display: 'block', marginBottom: '0.4rem' }}
+          >
+            จำนวนเงิน (บาท) <span style={{ color: 'var(--color-expense)' }}>*</span>
           </label>
           <input
+            id="recurring-amount"
             type="number"
-            min="0"
+            min="0.01"
             step="any"
             required
             placeholder="0.00"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className="input-field"
-            style={{
-              width: '100%',
-              padding: '0.625rem 0.875rem',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-card)',
-              backgroundColor: 'var(--bg-input, transparent)',
-              color: 'var(--text-main)',
-              fontSize: '1.125rem',
-              fontWeight: 700,
-            }}
+            className="input-field stat-number"
+            style={{ fontWeight: 700, fontSize: '1.05rem' }}
           />
         </div>
 
-        {/* Category */}
         <div>
-          <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-            หมวดหมู่ *
+          <label
+            htmlFor="recurring-category"
+            className="form-label"
+            style={{ display: 'block', marginBottom: '0.4rem' }}
+          >
+            หมวดหมู่ <span style={{ color: 'var(--color-expense)' }}>*</span>
           </label>
           <select
-            value={categoryId}
+            id="recurring-category"
+            value={resolvedCategoryId}
             onChange={(e) => setCategoryId(e.target.value)}
             className="input-field"
-            style={{
-              width: '100%',
-              padding: '0.625rem 0.875rem',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-card)',
-              backgroundColor: 'var(--bg-input, transparent)',
-              color: 'var(--text-main)',
-              fontSize: '0.875rem',
-            }}
           >
             {filteredCategories.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {getCategoryEmoji(c.icon)} {c.name}
               </option>
             ))}
           </select>
         </div>
+      </div>
 
-        {/* Frequency & Target Day */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+      {/* Frequency & Conditional Schedule Fields */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns:
+            frequency === 'yearly'
+              ? 'repeat(auto-fit, minmax(140px, 1fr))'
+              : frequency === 'daily'
+                ? '1fr'
+                : 'repeat(auto-fit, minmax(180px, 1fr))',
+          gap: '0.75rem',
+        }}
+      >
+        <div>
+          <label
+            htmlFor="recurring-frequency"
+            className="form-label"
+            style={{ display: 'block', marginBottom: '0.4rem' }}
+          >
+            ความถี่
+          </label>
+          <select
+            id="recurring-frequency"
+            value={frequency}
+            onChange={(e) => setFrequency(e.target.value as RecurringFrequency)}
+            className="input-field"
+          >
+            <option value="monthly">รายเดือน</option>
+            <option value="weekly">รายสัปดาห์</option>
+            <option value="daily">รายวัน</option>
+            <option value="yearly">รายปี</option>
+          </select>
+        </div>
+
+        {frequency === 'weekly' && (
           <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-              ความถี่
+            <label
+              htmlFor="recurring-day-of-week"
+              className="form-label"
+              style={{ display: 'block', marginBottom: '0.4rem' }}
+            >
+              วันในสัปดาห์
             </label>
             <select
-              value={frequency}
-              onChange={(e) => setFrequency(e.target.value as RecurringFrequency)}
+              id="recurring-day-of-week"
+              value={dayOfWeek}
+              onChange={(e) => setDayOfWeek(Number(e.target.value))}
               className="input-field"
-              style={{
-                width: '100%',
-                padding: '0.625rem 0.875rem',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-card)',
-                backgroundColor: 'var(--bg-input, transparent)',
-                color: 'var(--text-main)',
-                fontSize: '0.875rem',
-              }}
             >
-              <option value="monthly">รายเดือน</option>
-              <option value="weekly">รายสัปดาห์</option>
-              <option value="daily">รายวัน</option>
-              <option value="yearly">รายปี</option>
+              {THAI_WEEKDAYS.map((wd) => (
+                <option key={wd.value} value={wd.value}>
+                  {wd.label}
+                </option>
+              ))}
             </select>
           </div>
+        )}
 
-          {(frequency === 'monthly' || frequency === 'yearly') && (
-            <div>
-              <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-                วันที่ในเดือน (1 - 31)
-              </label>
-              <input
-                type="number"
-                min="1"
-                max="31"
-                value={dayOfMonth}
-                onChange={(e) => setDayOfMonth(Math.min(31, Math.max(1, parseInt(e.target.value, 10) || 1)))}
-                className="input-field"
-                style={{
-                  width: '100%',
-                  padding: '0.625rem 0.875rem',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-card)',
-                  backgroundColor: 'var(--bg-input, transparent)',
-                  color: 'var(--text-main)',
-                  fontSize: '0.875rem',
-                }}
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Start Date & End Date */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+        {frequency === 'yearly' && (
           <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-              วันที่เริ่มมีผล *
+            <label
+              htmlFor="recurring-month-of-year"
+              className="form-label"
+              style={{ display: 'block', marginBottom: '0.4rem' }}
+            >
+              เดือนของปี
+            </label>
+            <select
+              id="recurring-month-of-year"
+              value={monthOfYear}
+              onChange={(e) => setMonthOfYear(Number(e.target.value))}
+              className="input-field"
+            >
+              {THAI_MONTHS.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {(frequency === 'monthly' || frequency === 'yearly') && (
+          <div>
+            <label
+              htmlFor="recurring-day-of-month"
+              className="form-label"
+              style={{ display: 'block', marginBottom: '0.4rem' }}
+            >
+              วันที่ในเดือน (1–31)
             </label>
             <input
-              type="date"
-              required
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="input-field"
-              style={{
-                width: '100%',
-                padding: '0.625rem 0.875rem',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-card)',
-                backgroundColor: 'var(--bg-input, transparent)',
-                color: 'var(--text-main)',
-                fontSize: '0.875rem',
+              id="recurring-day-of-month"
+              type="number"
+              min="1"
+              max="31"
+              value={dayOfMonth}
+              onChange={(e) => {
+                const raw = Number.parseInt(e.target.value, 10);
+                setDayOfMonth(Number.isNaN(raw) ? 1 : Math.min(31, Math.max(1, raw)));
               }}
+              className="input-field stat-number"
             />
           </div>
+        )}
+      </div>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.375rem' }}>
+      {/* Start Date & End Date */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+          gap: '0.75rem',
+        }}
+      >
+        <div>
+          <label
+            htmlFor="recurring-start-date"
+            className="form-label"
+            style={{ display: 'block', marginBottom: '0.4rem' }}
+          >
+            วันที่เริ่มมีผล <span style={{ color: 'var(--color-expense)' }}>*</span>
+          </label>
+          <input
+            id="recurring-start-date"
+            type="date"
+            required
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="input-field"
+          />
+        </div>
+
+        <div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: '0.4rem',
+            }}
+          >
+            <label htmlFor="recurring-end-date" className="form-label">
               วันที่สิ้นสุด (ถ้ามี)
             </label>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="input-field"
-              style={{
-                width: '100%',
-                padding: '0.625rem 0.875rem',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-card)',
-                backgroundColor: 'var(--bg-input, transparent)',
-                color: 'var(--text-main)',
-                fontSize: '0.875rem',
-              }}
-            />
+            {endDate && (
+              <button
+                type="button"
+                onClick={() => setEndDate('')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.2rem',
+                  fontSize: '0.75rem',
+                  color: 'var(--text-muted)',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={12} /> ล้างวันที่
+              </button>
+            )}
           </div>
+          <input
+            id="recurring-end-date"
+            type="date"
+            min={startDate || undefined}
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="input-field"
+          />
         </div>
+      </div>
 
-        {/* Actions */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            gap: '0.75rem',
-            marginTop: '0.5rem',
-            borderTop: '1px solid var(--border-subtle)',
-            paddingTop: '0.875rem',
-          }}
+      {/* Actions */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          gap: '0.625rem',
+          marginTop: '0.35rem',
+          borderTop: '1px solid var(--border-subtle)',
+          paddingTop: '0.9rem',
+        }}
+      >
+        <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
+          ยกเลิก
+        </Button>
+        <Button
+          type="submit"
+          variant="primary"
+          icon={<Save size={16} />}
+          isLoading={isSubmitting}
         >
-          <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            ยกเลิก
-          </Button>
-          <Button type="submit" variant="primary" icon={<Save size={16} />} disabled={isSubmitting}>
-            {isSubmitting ? 'กำลังบันทึก...' : isEditing ? 'บันทึกการแก้ไข' : 'สร้างรายการประจำ'}
-          </Button>
+          {isEditing ? 'บันทึกการแก้ไข' : 'สร้างรายการประจำ'}
+        </Button>
+      </div>
+    </form>
+  );
+};
+
+export const RecurringFormModal: React.FC<RecurringFormModalProps> = ({
+  isOpen,
+  onClose,
+  recurring,
+}) => {
+  const { categories, addRecurringTransaction, updateRecurringTransaction } = useFinance();
+  const isEditing = Boolean(recurring);
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidth="540px"
+      title={
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+          <span
+            style={{
+              width: '30px',
+              height: '30px',
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'var(--color-primary-bg)',
+              color: 'var(--color-primary)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Repeat size={16} />
+          </span>
+          <span>{isEditing ? 'แก้ไขรายการประจำ' : 'สร้างรายการประจำใหม่'}</span>
         </div>
-      </form>
+      }
+    >
+      {isOpen && (
+        <RecurringFormBody
+          key={recurring ? `${recurring.id}-${recurring.updatedAt}` : 'new-recurring'}
+          recurring={recurring}
+          categories={categories}
+          onClose={onClose}
+          onCreate={addRecurringTransaction}
+          onUpdate={updateRecurringTransaction}
+        />
+      )}
     </Modal>
   );
 };
+
+export default RecurringFormModal;

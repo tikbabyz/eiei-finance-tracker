@@ -2,84 +2,154 @@
 
 import React, { useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
-import { Target, Settings, AlertTriangle, CheckCircle, AlertOctagon, TrendingDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  Target,
+  Settings,
+  AlertTriangle,
+  CheckCircle,
+  AlertOctagon,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Gauge,
+} from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { BudgetSettingModal } from './BudgetSettingModal';
+import { BudgetPacingStatus, BudgetStatusLevel } from '../../types/budget';
+import {
+  formatThaiMonthAD,
+  getCurrentMonthString,
+  isValidMonthString,
+  stepMonth,
+} from '../../utils/dateUtils';
+
+function getPacingMeta(pacingStatus: BudgetPacingStatus) {
+  switch (pacingStatus) {
+    case 'over':
+      return {
+        label: 'เกินงบ',
+        color: 'var(--color-expense)',
+        bg: 'var(--color-expense-bg)',
+        border: 'var(--color-expense-border)',
+      };
+    case 'fast':
+      return {
+        label: 'ใช้เร็วกว่ากำหนด',
+        color: 'var(--color-warning)',
+        bg: 'var(--color-warning-bg)',
+        border: 'var(--color-warning-border)',
+      };
+    default:
+      return {
+        label: 'ตามแผน',
+        color: 'var(--color-income)',
+        bg: 'var(--color-income-bg)',
+        border: 'var(--color-income-border)',
+      };
+  }
+}
 
 export const BudgetOverviewCard: React.FC = () => {
-  const { budgetSummary, selectedBudgetMonth, setSelectedBudgetMonth } = useFinance();
+  const {
+    budgets,
+    budgetSummary,
+    selectedBudgetMonth,
+    setSelectedBudgetMonth,
+    copyBudgetFromPreviousMonth,
+  } = useFinance();
+
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isCopying, setIsCopying] = useState(false);
 
-  const { totalBudget, totalSpent, totalRemaining, overallPercentage, overallStatus, categories } =
-    budgetSummary;
+  const currentMonth = getCurrentMonthString();
+  const effectiveMonth =
+    selectedBudgetMonth && isValidMonthString(selectedBudgetMonth)
+      ? selectedBudgetMonth
+      : currentMonth;
 
-  // Change month handlers
+  const prevMonth = stepMonth(effectiveMonth, -1);
+  const hasPrevMonthBudget = budgets.some((b) => b.month === prevMonth);
+
+  const {
+    totalBudget,
+    totalSpent,
+    totalRemaining,
+    overallPercentage,
+    overallStatus,
+    unbudgetedSpent,
+    elapsedMonthPct,
+    pacingStatus,
+    categories,
+  } = budgetSummary;
+
   const handlePrevMonth = () => {
-    if (!selectedBudgetMonth) return;
-    const [year, month] = selectedBudgetMonth.split('-').map(Number);
-    const date = new Date(year, month - 2, 1);
-    setSelectedBudgetMonth(date.toISOString().slice(0, 7));
+    setSelectedBudgetMonth(stepMonth(effectiveMonth, -1));
   };
 
   const handleNextMonth = () => {
-    if (!selectedBudgetMonth) return;
-    const [year, month] = selectedBudgetMonth.split('-').map(Number);
-    const date = new Date(year, month, 1);
-    setSelectedBudgetMonth(date.toISOString().slice(0, 7));
+    setSelectedBudgetMonth(stepMonth(effectiveMonth, 1));
   };
 
-  const getStatusColor = (status: 'safe' | 'warning' | 'danger') => {
-    switch (status) {
-      case 'danger':
-        return 'var(--color-danger, #ef4444)';
-      case 'warning':
-        return 'var(--color-warning, #f59e0b)';
-      default:
-        return 'var(--color-success, #10b981)';
+  const handleJumpCurrentMonth = () => {
+    setSelectedBudgetMonth(currentMonth);
+  };
+
+  const handleCopyPreviousMonth = async () => {
+    setIsCopying(true);
+    try {
+      await copyBudgetFromPreviousMonth(effectiveMonth);
+    } finally {
+      setIsCopying(false);
     }
   };
 
-  const getStatusBadge = (status: 'safe' | 'warning' | 'danger', pct: number) => {
+  const getStatusColor = (status: BudgetStatusLevel) => {
+    switch (status) {
+      case 'danger':
+        return 'var(--color-expense)';
+      case 'warning':
+        return 'var(--color-warning)';
+      default:
+        return 'var(--color-income)';
+    }
+  };
+
+  const getStatusBadge = (status: BudgetStatusLevel, pct: number) => {
     switch (status) {
       case 'danger':
         return {
-          icon: <AlertOctagon size={14} />,
+          icon: <AlertOctagon size={13} />,
           text: `เกินงบ (${pct}%)`,
-          bg: 'rgba(239, 68, 68, 0.12)',
-          color: '#ef4444',
+          bg: 'var(--color-expense-bg)',
+          color: 'var(--color-expense)',
         };
       case 'warning':
         return {
-          icon: <AlertTriangle size={14} />,
+          icon: <AlertTriangle size={13} />,
           text: `ใกล้แตะงบ (${pct}%)`,
-          bg: 'rgba(245, 158, 11, 0.12)',
-          color: '#f59e0b',
+          bg: 'var(--color-warning-bg)',
+          color: 'var(--color-warning)',
         };
       default:
         return {
-          icon: <CheckCircle size={14} />,
+          icon: <CheckCircle size={13} />,
           text: `ปกติ (${pct}%)`,
-          bg: 'rgba(16, 185, 129, 0.12)',
-          color: '#10b981',
+          bg: 'var(--color-income-bg)',
+          color: 'var(--color-income)',
         };
     }
   };
 
   const overallBadge = getStatusBadge(overallStatus, overallPercentage);
   const overallColor = getStatusColor(overallStatus);
+  const pacingMeta = getPacingMeta(pacingStatus);
 
   return (
     <>
-      <Card
-        style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border-card)',
-          marginBottom: '2rem',
-        }}
-      >
-        {/* Header Bar: Month Selector & Setting Button */}
+      <Card style={{ marginBottom: '1.5rem' }}>
+        {/* Header Bar: Title, Local ICT Month Navigator & Action Buttons */}
         <div
           style={{
             display: 'flex',
@@ -87,7 +157,7 @@ export const BudgetOverviewCard: React.FC = () => {
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '1rem',
-            paddingBottom: '1.25rem',
+            paddingBottom: '1.15rem',
             borderBottom: '1px solid var(--border-subtle)',
           }}
         >
@@ -97,92 +167,103 @@ export const BudgetOverviewCard: React.FC = () => {
                 width: '40px',
                 height: '40px',
                 borderRadius: 'var(--radius-md)',
-                background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-                color: '#ffffff',
+                backgroundColor: 'var(--color-primary-bg)',
+                color: 'var(--color-primary)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                flexShrink: 0,
               }}
             >
-              <Target size={22} />
+              <Target size={21} />
             </div>
             <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: 'var(--text-main)' }}>
+              <h2
+                style={{
+                  fontSize: '1.15rem',
+                  fontWeight: 700,
+                  margin: 0,
+                  color: 'var(--text-primary)',
+                }}
+              >
                 แผนงบประมาณรายจ่าย
               </h2>
               <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-                ควบคุมและติดตามการใช้จ่ายไม่ให้เกินเป้าหมายในแต่ละเดือน
+                ติดตามสัดส่วนการใช้จ่ายเทียบเวลาที่ผ่านไปของเดือน {formatThaiMonthAD(effectiveMonth)}
               </p>
             </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            {/* Month Navigator */}
+            {/* Local ICT Month Navigator */}
             <div
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
+                gap: '0.25rem',
                 borderRadius: 'var(--radius-pill)',
-                border: '1px solid var(--border-card)',
-                backgroundColor: 'var(--bg-surface-elevated, rgba(0,0,0,0.02))',
+                border: '1px solid var(--border-color)',
+                backgroundColor: 'var(--bg-surface-2)',
                 padding: '0.2rem 0.35rem',
               }}
             >
               <button
                 type="button"
                 onClick={handlePrevMonth}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: '0.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  color: 'var(--text-muted)',
-                }}
+                aria-label="เดือนก่อนหน้า"
                 title="เดือนก่อนหน้า"
+                className="icon-btn-ghost"
               >
                 <ChevronLeft size={16} />
               </button>
 
-              <input
-                type="month"
-                value={selectedBudgetMonth}
-                onChange={(e) => setSelectedBudgetMonth(e.target.value)}
+              <span
                 style={{
-                  border: 'none',
-                  background: 'transparent',
                   fontSize: '0.875rem',
                   fontWeight: 600,
-                  color: 'var(--text-main)',
-                  padding: '0.1rem 0.5rem',
-                  cursor: 'pointer',
-                  outline: 'none',
+                  color: 'var(--text-primary)',
+                  padding: '0 0.5rem',
+                  minWidth: '124px',
+                  textAlign: 'center',
                 }}
-              />
+              >
+                {formatThaiMonthAD(effectiveMonth)}
+              </span>
 
               <button
                 type="button"
                 onClick={handleNextMonth}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: '0.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  color: 'var(--text-muted)',
-                }}
+                aria-label="เดือนถัดไป"
                 title="เดือนถัดไป"
+                className="icon-btn-ghost"
               >
                 <ChevronRight size={16} />
               </button>
             </div>
 
+            {effectiveMonth !== currentMonth && (
+              <Button variant="ghost" size="sm" onClick={handleJumpCurrentMonth}>
+                เดือนนี้
+              </Button>
+            )}
+
+            {hasPrevMonthBudget && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Copy size={14} />}
+                onClick={handleCopyPreviousMonth}
+                isLoading={isCopying}
+                title={`คัดลอกงบประมาณจาก ${formatThaiMonthAD(prevMonth)}`}
+              >
+                คัดลอกงบจากเดือนก่อน
+              </Button>
+            )}
+
             <Button
-              variant="secondary"
+              variant="primary"
               size="sm"
-              icon={<Settings size={16} />}
+              icon={<Settings size={15} />}
               onClick={() => setIsModalOpen(true)}
             >
               ตั้งค่างบประมาณ
@@ -197,9 +278,9 @@ export const BudgetOverviewCard: React.FC = () => {
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                gap: '1rem',
-                marginBottom: '1.5rem',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))',
+                gap: '0.875rem',
+                marginBottom: '1.25rem',
               }}
             >
               {/* Total Budget Card */}
@@ -207,13 +288,23 @@ export const BudgetOverviewCard: React.FC = () => {
                 style={{
                   padding: '1rem',
                   borderRadius: 'var(--radius-md)',
-                  backgroundColor: 'var(--bg-surface-elevated, rgba(99, 102, 241, 0.04))',
-                  border: '1px solid var(--border-card)',
+                  backgroundColor: 'var(--bg-surface-2)',
+                  border: '1px solid var(--border-color)',
                 }}
               >
-                <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>งบประมาณรวมที่ตั้งไว้</span>
-                <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.25rem' }}>
-                  ฿{totalBudget.toLocaleString()}
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  งบประมาณรวมที่ตั้งไว้
+                </span>
+                <div
+                  className="stat-number"
+                  style={{
+                    fontSize: '1.45rem',
+                    fontWeight: 700,
+                    color: 'var(--text-primary)',
+                    marginTop: '0.25rem',
+                  }}
+                >
+                  ฿{totalBudget.toLocaleString('th-TH')}
                 </div>
               </div>
 
@@ -222,12 +313,21 @@ export const BudgetOverviewCard: React.FC = () => {
                 style={{
                   padding: '1rem',
                   borderRadius: 'var(--radius-md)',
-                  backgroundColor: 'var(--bg-surface-elevated, rgba(0,0,0,0.02))',
-                  border: '1px solid var(--border-card)',
+                  backgroundColor: 'var(--bg-surface-2)',
+                  border: '1px solid var(--border-color)',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>ใช้จ่ายไปแล้วในเดือนนี้</span>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                  }}
+                >
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    ใช้จ่ายไปแล้ว
+                  </span>
                   <span
                     style={{
                       display: 'inline-flex',
@@ -237,7 +337,7 @@ export const BudgetOverviewCard: React.FC = () => {
                       borderRadius: 'var(--radius-pill)',
                       backgroundColor: overallBadge.bg,
                       color: overallBadge.color,
-                      fontSize: '0.75rem',
+                      fontSize: '0.72rem',
                       fontWeight: 600,
                     }}
                   >
@@ -245,8 +345,16 @@ export const BudgetOverviewCard: React.FC = () => {
                     {overallBadge.text}
                   </span>
                 </div>
-                <div style={{ fontSize: '1.5rem', fontWeight: 700, color: overallColor, marginTop: '0.25rem' }}>
-                  ฿{totalSpent.toLocaleString()}
+                <div
+                  className="stat-number"
+                  style={{
+                    fontSize: '1.45rem',
+                    fontWeight: 700,
+                    color: overallColor,
+                    marginTop: '0.25rem',
+                  }}
+                >
+                  ฿{totalSpent.toLocaleString('th-TH')}
                 </div>
               </div>
 
@@ -255,52 +363,81 @@ export const BudgetOverviewCard: React.FC = () => {
                 style={{
                   padding: '1rem',
                   borderRadius: 'var(--radius-md)',
-                  backgroundColor: 'var(--bg-surface-elevated, rgba(0,0,0,0.02))',
-                  border: '1px solid var(--border-card)',
+                  backgroundColor: 'var(--bg-surface-2)',
+                  border: '1px solid var(--border-color)',
                 }}
               >
-                <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                   {totalRemaining >= 0 ? 'งบประมาณคงเหลือ' : 'ยอดที่ใช้เกินงบ'}
                 </span>
                 <div
+                  className="stat-number"
                   style={{
-                    fontSize: '1.5rem',
+                    fontSize: '1.45rem',
                     fontWeight: 700,
-                    color: totalRemaining >= 0 ? 'var(--color-success)' : 'var(--color-danger)',
+                    color: totalRemaining >= 0 ? 'var(--color-income)' : 'var(--color-expense)',
                     marginTop: '0.25rem',
                   }}
                 >
-                  {totalRemaining < 0 && '-'}฿{Math.abs(totalRemaining).toLocaleString()}
+                  {totalRemaining < 0 ? '-' : ''}฿{Math.abs(totalRemaining).toLocaleString('th-TH')}
                 </div>
               </div>
             </div>
 
-            {/* Overall Progress Gauge */}
-            <div style={{ marginBottom: '2rem' }}>
+            {/* Overall Progress Gauge + Elapsed-Month Pacing Indicator */}
+            <div style={{ marginBottom: '1.5rem' }}>
               <div
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
-                  alignItems: 'baseline',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.5rem',
                   marginBottom: '0.5rem',
                 }}
               >
-                <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-main)' }}>
-                  ความคืบหน้างบประมาณรวม
-                </span>
-                <span style={{ fontSize: '0.9375rem', fontWeight: 700, color: overallColor }}>
-                  {overallPercentage}%
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    ความคืบหน้างบประมาณรวม
+                  </span>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.3rem',
+                      padding: '0.18rem 0.58rem',
+                      borderRadius: 'var(--radius-pill)',
+                      backgroundColor: pacingMeta.bg,
+                      border: `1px solid ${pacingMeta.border}`,
+                      color: pacingMeta.color,
+                      fontSize: '0.72rem',
+                      fontWeight: 600,
+                    }}
+                  >
+                    <Gauge size={12} />
+                    จังหวะการใช้เงิน: {pacingMeta.label}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.8rem' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>
+                    ผ่านไปแล้ว <strong className="stat-number">{elapsedMonthPct}%</strong> ของเดือน
+                  </span>
+                  <span className="stat-number" style={{ fontSize: '0.9375rem', fontWeight: 700, color: overallColor }}>
+                    ใช้ไป {overallPercentage}%
+                  </span>
+                </div>
               </div>
 
               <div
                 style={{
                   width: '100%',
-                  height: '14px',
-                  backgroundColor: 'var(--bg-input, rgba(0,0,0,0.06))',
+                  height: '12px',
+                  backgroundColor: 'var(--bg-surface-2)',
                   borderRadius: 'var(--radius-pill)',
-                  overflow: 'hidden',
                   position: 'relative',
+                  overflow: 'hidden',
+                  border: '1px solid var(--border-subtle)',
                 }}
               >
                 <div
@@ -309,11 +446,68 @@ export const BudgetOverviewCard: React.FC = () => {
                     height: '100%',
                     backgroundColor: overallColor,
                     borderRadius: 'var(--radius-pill)',
-                    transition: 'width 0.5s cubic-bezier(0.4, 0, 0.2, 1)',
+                    transition: 'width 0.45s cubic-bezier(0.4, 0, 0.2, 1)',
                   }}
                 />
+                {elapsedMonthPct > 0 && elapsedMonthPct < 100 && (
+                  <div
+                    title={`เวลาของเดือนผ่านไปแล้ว ${elapsedMonthPct}%`}
+                    style={{
+                      position: 'absolute',
+                      left: `${elapsedMonthPct}%`,
+                      top: 0,
+                      bottom: 0,
+                      width: '2px',
+                      backgroundColor: 'var(--text-primary)',
+                      opacity: 0.65,
+                    }}
+                  />
+                )}
               </div>
             </div>
+
+            {/* Unbudgeted Spending Warning Row */}
+            {unbudgetedSpent > 0 && (
+              <div
+                role="status"
+                style={{
+                  padding: '0.75rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  backgroundColor: 'var(--color-warning-bg)',
+                  border: '1px solid var(--color-warning-border)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '0.6rem',
+                  marginBottom: '1.35rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                  <AlertTriangle size={17} color="var(--color-warning)" style={{ flexShrink: 0 }} />
+                  <div>
+                    <div
+                      style={{
+                        fontSize: '0.85rem',
+                        fontWeight: 600,
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      รายจ่ายนอกหมวดที่ตั้งเพดานงบ
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                      มียอดใช้จ่ายจากหมวดหมู่ที่ยังไม่ได้กำหนดวงเงินย่อย (รวมอยู่ในยอดใช้จ่ายรวมแล้ว)
+                    </div>
+                  </div>
+                </div>
+                <strong
+                  className="stat-number"
+                  style={{ fontSize: '0.95rem', color: 'var(--color-warning)' }}
+                >
+                  ฿{unbudgetedSpent.toLocaleString('th-TH')}
+                </strong>
+              </div>
+            )}
 
             {/* Category Limits Breakdown */}
             <div>
@@ -322,10 +516,12 @@ export const BudgetOverviewCard: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  marginBottom: '1rem',
+                  flexWrap: 'wrap',
+                  gap: '0.4rem',
+                  marginBottom: '0.875rem',
                 }}
               >
-                <h3 style={{ fontSize: '1rem', fontWeight: 600, margin: 0, color: 'var(--text-main)' }}>
+                <h3 style={{ fontSize: '0.975rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
                   เพดานงบรายหมวดหมู่ ({categories.length} หมวด)
                 </h3>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -336,19 +532,19 @@ export const BudgetOverviewCard: React.FC = () => {
               {categories.length === 0 ? (
                 <div
                   style={{
-                    padding: '1.25rem',
+                    padding: '1.15rem',
                     borderRadius: 'var(--radius-md)',
-                    backgroundColor: 'var(--bg-surface-elevated, rgba(0,0,0,0.02))',
-                    border: '1px dashed var(--border-card)',
+                    backgroundColor: 'var(--bg-surface-2)',
+                    border: '1px dashed var(--border-color)',
                     textAlign: 'center',
                     color: 'var(--text-muted)',
-                    fontSize: '0.875rem',
+                    fontSize: '0.85rem',
                   }}
                 >
-                  ยังไม่ได้กำหนดเพดานงบแยกรายหมวดหมู่ (คลิกปุ่ม &quot;ตั้งค่างบประมาณ&quot; ด้านบนเพื่อกำหนดเฉพาะหมวด)
+                  ยังไม่ได้กำหนดเพดานงบแยกรายหมวดหมู่ — กดปุ่ม &ldquo;ตั้งค่างบประมาณ&rdquo; เพื่อคุมวงเงินเฉพาะหมวด
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                   {categories.map((cat) => {
                     const catBadge = getStatusBadge(cat.status, cat.percentage);
                     const catColor = getStatusColor(cat.status);
@@ -359,8 +555,8 @@ export const BudgetOverviewCard: React.FC = () => {
                         style={{
                           padding: '0.875rem 1rem',
                           borderRadius: 'var(--radius-md)',
-                          backgroundColor: 'var(--bg-surface-elevated, rgba(0,0,0,0.02))',
-                          border: '1px solid var(--border-card)',
+                          backgroundColor: 'var(--bg-surface-2)',
+                          border: '1px solid var(--border-color)',
                         }}
                       >
                         <div
@@ -374,29 +570,61 @@ export const BudgetOverviewCard: React.FC = () => {
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-                            <CategoryIcon icon={cat.icon} name={cat.categoryName} color={cat.color} size={32} />
+                            <div
+                              style={{
+                                width: '34px',
+                                height: '34px',
+                                borderRadius: 'var(--radius-sm)',
+                                backgroundColor: `color-mix(in srgb, ${cat.color} 15%, transparent)`,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                              }}
+                            >
+                              <CategoryIcon
+                                icon={cat.icon}
+                                name={cat.categoryName}
+                                color={cat.color}
+                                size={18}
+                              />
+                            </div>
                             <div>
-                              <span style={{ fontSize: '0.9375rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                              <span
+                                style={{
+                                  fontSize: '0.9rem',
+                                  fontWeight: 600,
+                                  color: 'var(--text-primary)',
+                                }}
+                              >
                                 {cat.categoryName}
                               </span>
-                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                                ใช้ไป ฿{cat.spent.toLocaleString()} / เพดาน ฿{cat.limit.toLocaleString()}
+                              <div
+                                className="stat-number"
+                                style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}
+                              >
+                                ใช้ไป ฿{cat.spent.toLocaleString('th-TH')} / เพดาน ฿
+                                {cat.limit.toLocaleString('th-TH')}
                               </div>
                             </div>
                           </div>
 
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                             <div style={{ textAlign: 'right' }}>
                               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                                 {cat.remaining >= 0 ? 'คงเหลือ: ' : 'เกินงบ: '}
                               </span>
                               <strong
+                                className="stat-number"
                                 style={{
                                   fontSize: '0.875rem',
-                                  color: cat.remaining >= 0 ? 'var(--color-success)' : 'var(--color-danger)',
+                                  color:
+                                    cat.remaining >= 0
+                                      ? 'var(--color-income)'
+                                      : 'var(--color-expense)',
                                 }}
                               >
-                                ฿{Math.abs(cat.remaining).toLocaleString()}
+                                ฿{Math.abs(cat.remaining).toLocaleString('th-TH')}
                               </strong>
                             </div>
 
@@ -409,7 +637,7 @@ export const BudgetOverviewCard: React.FC = () => {
                                 borderRadius: 'var(--radius-pill)',
                                 backgroundColor: catBadge.bg,
                                 color: catBadge.color,
-                                fontSize: '0.75rem',
+                                fontSize: '0.72rem',
                                 fontWeight: 600,
                               }}
                             >
@@ -423,8 +651,8 @@ export const BudgetOverviewCard: React.FC = () => {
                         <div
                           style={{
                             width: '100%',
-                            height: '8px',
-                            backgroundColor: 'var(--bg-input, rgba(0,0,0,0.06))',
+                            height: '7px',
+                            backgroundColor: 'var(--bg-card)',
                             borderRadius: 'var(--radius-pill)',
                             overflow: 'hidden',
                           }}
@@ -447,48 +675,77 @@ export const BudgetOverviewCard: React.FC = () => {
             </div>
           </div>
         ) : (
-          /* Empty Budget State */
+          /* Empty / Zero Budget State */
           <div
             style={{
-              padding: '2.5rem 1rem',
+              padding: '2.25rem 1rem',
               textAlign: 'center',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '1rem',
+              gap: '0.9rem',
             }}
           >
             <div
               style={{
-                width: '64px',
-                height: '64px',
-                borderRadius: '50%',
-                backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                width: '56px',
+                height: '56px',
+                borderRadius: 'var(--radius-pill)',
+                backgroundColor: 'var(--color-primary-bg)',
                 color: 'var(--color-primary)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Target size={32} />
+              <Target size={28} />
             </div>
             <div>
-              <h3 style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--text-main)', margin: '0 0 0.25rem 0' }}>
-                ยังไม่ได้กำหนดงบประมาณประจำเดือน {selectedBudgetMonth}
+              <h3
+                style={{
+                  fontSize: '1.05rem',
+                  fontWeight: 600,
+                  color: 'var(--text-primary)',
+                  margin: '0 0 0.25rem 0',
+                }}
+              >
+                ยังไม่ได้กำหนดงบประมาณประจำเดือน {formatThaiMonthAD(effectiveMonth)}
               </h3>
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', margin: 0, maxWidth: '420px' }}>
-                การกำหนดงบประมาณจะช่วยให้คุณวางแผน ควบคุมรายจ่าย และไม่ใช้เงินเกินตัวในแต่ละเดือน
+              <p
+                style={{
+                  fontSize: '0.85rem',
+                  color: 'var(--text-muted)',
+                  margin: 0,
+                  maxWidth: '430px',
+                }}
+              >
+                {totalSpent > 0
+                  ? `เดือนนี้มีรายจ่ายที่บันทึกแล้ว ฿${totalSpent.toLocaleString('th-TH')} — ตั้งงบประมาณเพื่อให้ระบบช่วยติดตามจังหวะการใช้เงิน`
+                  : 'การกำหนดงบประมาณช่วยให้คุณวางแผน ควบคุมรายจ่าย และติดตามจังหวะการใช้เงินในแต่ละเดือน'}
               </p>
             </div>
-            <Button
-              variant="primary"
-              size="md"
-              icon={<Settings size={18} />}
-              onClick={() => setIsModalOpen(true)}
-            >
-              กำหนดงบประมาณเดือนนี้ทันที
-            </Button>
+            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+              {hasPrevMonthBudget && (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  icon={<Copy size={16} />}
+                  onClick={handleCopyPreviousMonth}
+                  isLoading={isCopying}
+                >
+                  คัดลอกงบจากเดือนก่อน ({formatThaiMonthAD(prevMonth)})
+                </Button>
+              )}
+              <Button
+                variant="primary"
+                size="md"
+                icon={<Settings size={16} />}
+                onClick={() => setIsModalOpen(true)}
+              >
+                กำหนดงบประมาณเดือนนี้
+              </Button>
+            </div>
           </div>
         )}
       </Card>
@@ -497,8 +754,10 @@ export const BudgetOverviewCard: React.FC = () => {
       <BudgetSettingModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        targetMonth={selectedBudgetMonth}
+        targetMonth={effectiveMonth}
       />
     </>
   );
 };
+
+export default BudgetOverviewCard;

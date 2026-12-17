@@ -1,12 +1,19 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Target, Plus, Trash2, Save, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Target, Plus, Trash2, Save, AlertTriangle } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { useFinance } from '../../context/FinanceContext';
 import { CategoryIcon, getCategoryEmoji } from '../ui/CategoryIcon';
-import { CategoryBudgetLimit } from '../../types/budget';
+import { CategoryBudgetLimit, MonthlyBudget } from '../../types/budget';
+import { Category } from '../../types/category';
+import {
+  formatThaiMonthAD,
+  getCurrentMonthString,
+  isValidMonthString,
+  round2,
+} from '../../utils/dateUtils';
 
 export interface BudgetSettingModalProps {
   isOpen: boolean;
@@ -14,57 +21,90 @@ export interface BudgetSettingModalProps {
   targetMonth?: string;
 }
 
-export const BudgetSettingModal: React.FC<BudgetSettingModalProps> = ({
-  isOpen,
-  onClose,
-  targetMonth,
-}) => {
-  const { budgets, categories, setMonthlyBudget, selectedBudgetMonth, setSelectedBudgetMonth } = useFinance();
+interface LimitDraft {
+  categoryId: string;
+  limit: string;
+}
 
-  const [month, setMonth] = useState<string>(targetMonth || selectedBudgetMonth || '');
-  const [totalBudget, setTotalBudget] = useState<string>('');
-  const [categoryLimits, setCategoryLimits] = useState<{ categoryId: string; limit: string }[]>([]);
+interface BudgetSettingFormProps {
+  initialMonth: string;
+  budgets: MonthlyBudget[];
+  categories: Category[];
+  onSave: ReturnType<typeof useFinance>['setMonthlyBudget'];
+  onSelectMonth: (month: string) => void;
+  onClose: () => void;
+}
+
+function buildInitialDrafts(budgets: MonthlyBudget[], month: string): {
+  totalBudget: string;
+  categoryLimits: LimitDraft[];
+} {
+  const existing = budgets.find((b) => b.month === month);
+  if (!existing) {
+    return { totalBudget: '', categoryLimits: [] };
+  }
+  return {
+    totalBudget: existing.totalBudget > 0 ? String(existing.totalBudget) : '',
+    categoryLimits: existing.categoryLimits.map((cl) => ({
+      categoryId: cl.categoryId,
+      limit: String(cl.limit),
+    })),
+  };
+}
+
+const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
+  initialMonth,
+  budgets,
+  categories,
+  onSave,
+  onSelectMonth,
+  onClose,
+}) => {
+  const initialDrafts = buildInitialDrafts(budgets, initialMonth);
+
+  const [month, setMonth] = useState<string>(initialMonth);
+  const [totalBudget, setTotalBudget] = useState<string>(initialDrafts.totalBudget);
+  const [categoryLimits, setCategoryLimits] = useState<LimitDraft[]>(
+    initialDrafts.categoryLimits
+  );
   const [selectedCatToAdd, setSelectedCatToAdd] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Expense categories only for budget limits
-  const expenseCategories = categories.filter((c) => c.type === 'expense');
-
-  // Categories that are not yet added to category limits
-  const availableCategories = expenseCategories.filter(
-    (c) => !categoryLimits.some((cl) => cl.categoryId === c.id)
+  const expenseCategories = useMemo(
+    () => categories.filter((c) => c.type === 'expense'),
+    [categories]
   );
 
-  // Load existing budget data when modal opens or month changes
-  useEffect(() => {
-    if (!isOpen) return;
+  const availableCategories = useMemo(
+    () =>
+      expenseCategories.filter((c) => !categoryLimits.some((cl) => cl.categoryId === c.id)),
+    [expenseCategories, categoryLimits]
+  );
 
-    const initialMonth = targetMonth || selectedBudgetMonth || new Date().toISOString().slice(0, 7);
-    setMonth(initialMonth);
-    loadBudgetForMonth(initialMonth);
-  }, [isOpen, targetMonth, selectedBudgetMonth, budgets]);
+  const parsedTotal = Number.parseFloat(totalBudget);
+  const safeTotalBudget = Number.isFinite(parsedTotal) && parsedTotal >= 0 ? round2(parsedTotal) : 0;
 
-  const loadBudgetForMonth = (m: string) => {
-    const existing = budgets.find((b) => b.month === m);
-    if (existing) {
-      setTotalBudget(existing.totalBudget > 0 ? String(existing.totalBudget) : '');
-      setCategoryLimits(
-        existing.categoryLimits.map((cl) => ({
-          categoryId: cl.categoryId,
-          limit: String(cl.limit),
-        }))
-      );
-    } else {
-      setTotalBudget('');
-      setCategoryLimits([]);
+  const categoryLimitsSum = useMemo(() => {
+    let sum = 0;
+    for (const cl of categoryLimits) {
+      const val = Number.parseFloat(cl.limit);
+      if (Number.isFinite(val) && val > 0) {
+        sum += val;
+      }
     }
-    setErrorMsg(null);
-  };
+    return round2(sum);
+  }, [categoryLimits]);
+
+  const exceedsTotalBudget = safeTotalBudget > 0 && categoryLimitsSum > safeTotalBudget;
+  const excessAmount = round2(Math.max(0, categoryLimitsSum - safeTotalBudget));
 
   const handleMonthChange = (newMonth: string) => {
     setMonth(newMonth);
-    loadBudgetForMonth(newMonth);
+    const nextDraft = buildInitialDrafts(budgets, newMonth);
+    setTotalBudget(nextDraft.totalBudget);
+    setCategoryLimits(nextDraft.categoryLimits);
+    setErrorMsg(null);
   };
 
   const handleAddCategoryLimit = () => {
@@ -83,40 +123,55 @@ export const BudgetSettingModal: React.FC<BudgetSettingModalProps> = ({
     );
   };
 
+  const handleMatchTotalToCategories = () => {
+    if (categoryLimitsSum > 0) {
+      setTotalBudget(String(categoryLimitsSum));
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
-    const parsedTotal = parseFloat(totalBudget);
-    if (isNaN(parsedTotal) || parsedTotal < 0) {
-      setErrorMsg('กรุณาระบุงบประมาณรวมประจำเดือนเป็นตัวเลขมากกว่าหรือเท่ากับ 0');
+    if (!isValidMonthString(month)) {
+      setErrorMsg('กรุณาเลือกเดือนที่ถูกต้อง');
       return;
     }
 
+    const totalNum = totalBudget.trim() === '' ? 0 : Number.parseFloat(totalBudget);
+    if (!Number.isFinite(totalNum) || totalNum < 0) {
+      setErrorMsg('กรุณาระบุงบประมาณรวมประจำเดือนเป็นตัวเลขที่มากกว่าหรือเท่ากับ 0');
+      return;
+    }
+
+    // Only include category limits > 0 (omitting 0 or empty instead of failing Zod .positive())
     const formattedLimits: CategoryBudgetLimit[] = [];
     for (const cl of categoryLimits) {
-      const parsedLimit = parseFloat(cl.limit);
-      if (isNaN(parsedLimit) || parsedLimit < 0) {
+      if (cl.limit.trim() === '') continue;
+      const parsedLimit = Number.parseFloat(cl.limit);
+      if (!Number.isFinite(parsedLimit) || parsedLimit < 0) {
         const catObj = categories.find((c) => c.id === cl.categoryId);
-        setErrorMsg(`กรุณาระบุงบประมาณของหมวดหมู่ "${catObj?.name || 'หมวดหมู่'}" ให้ถูกต้อง`);
+        setErrorMsg(`กรุณาระบุเพดานงบของหมวด "${catObj?.name || 'หมวดหมู่'}" เป็นตัวเลขที่ไม่ติดลบ`);
         return;
       }
-      formattedLimits.push({
-        categoryId: cl.categoryId,
-        limit: parsedLimit,
-      });
+      if (parsedLimit > 0) {
+        formattedLimits.push({
+          categoryId: cl.categoryId,
+          limit: round2(parsedLimit),
+        });
+      }
     }
 
     setIsSubmitting(true);
     try {
-      const success = await setMonthlyBudget({
+      const success = await onSave({
         month,
-        totalBudget: parsedTotal,
+        totalBudget: round2(totalNum),
         categoryLimits: formattedLimits,
       });
 
       if (success) {
-        setSelectedBudgetMonth(month);
+        onSelectMonth(month);
         onClose();
       }
     } finally {
@@ -125,9 +180,335 @@ export const BudgetSettingModal: React.FC<BudgetSettingModalProps> = ({
   };
 
   return (
+    <form
+      onSubmit={handleSubmit}
+      style={{ display: 'flex', flexDirection: 'column', gap: '1.125rem' }}
+    >
+      {errorMsg && (
+        <div
+          role="alert"
+          style={{
+            padding: '0.75rem 1rem',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--color-expense-bg)',
+            border: '1px solid var(--color-expense-border)',
+            color: 'var(--color-expense)',
+            fontSize: '0.875rem',
+          }}
+        >
+          {errorMsg}
+        </div>
+      )}
+
+      {/* Month Selector */}
+      <div>
+        <label
+          htmlFor="budget-month"
+          className="form-label"
+          style={{ display: 'block', marginBottom: '0.375rem' }}
+        >
+          ประจำเดือน <span style={{ color: 'var(--color-expense)' }}>*</span>
+        </label>
+        <input
+          id="budget-month"
+          type="month"
+          value={month}
+          onChange={(e) => handleMonthChange(e.target.value)}
+          required
+          className="input-field"
+        />
+        {isValidMonthString(month) && (
+          <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+            เดือนที่เลือก: {formatThaiMonthAD(month)}
+          </p>
+        )}
+      </div>
+
+      {/* Total Monthly Budget */}
+      <div>
+        <label
+          htmlFor="budget-total"
+          className="form-label"
+          style={{ display: 'block', marginBottom: '0.375rem' }}
+        >
+          งบประมาณรายจ่ายรวมทั้งหมด (บาท) <span style={{ color: 'var(--color-expense)' }}>*</span>
+        </label>
+        <div style={{ position: 'relative' }}>
+          <span
+            style={{
+              position: 'absolute',
+              left: '0.875rem',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--text-muted)',
+              fontWeight: 600,
+              pointerEvents: 'none',
+            }}
+          >
+            ฿
+          </span>
+          <input
+            id="budget-total"
+            type="number"
+            min="0"
+            step="any"
+            placeholder="0.00"
+            value={totalBudget}
+            onChange={(e) => setTotalBudget(e.target.value)}
+            required
+            className="input-field stat-number"
+            style={{ paddingLeft: '2.1rem', fontWeight: 700, fontSize: '1.05rem' }}
+          />
+        </div>
+        <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+          เพดานรายจ่ายรวมที่ต้องการควบคุมในเดือนนี้ (กำหนดเป็น 0 หากยังไม่จำกัดงบรวม)
+        </p>
+      </div>
+
+      {/* Warning when sum(categoryLimits) > totalBudget */}
+      {exceedsTotalBudget && (
+        <div
+          role="status"
+          style={{
+            padding: '0.75rem 0.9rem',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--color-warning-bg)',
+            border: '1px solid var(--color-warning-border)',
+            color: 'var(--color-warning)',
+            fontSize: '0.8125rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
+            <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: '0.1rem' }} />
+            <span>
+              ผลรวมเพดานรายหมวดหมู่ (
+              <strong className="stat-number">฿{categoryLimitsSum.toLocaleString('th-TH')}</strong>)
+              สูงกว่างบประมาณรวมที่ตั้งไว้ (
+              <strong className="stat-number">฿{safeTotalBudget.toLocaleString('th-TH')}</strong>)
+              อยู่ <strong className="stat-number">฿{excessAmount.toLocaleString('th-TH')}</strong>
+            </span>
+          </div>
+          <div>
+            <button
+              type="button"
+              onClick={handleMatchTotalToCategories}
+              style={{
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                padding: '0.3rem 0.65rem',
+                borderRadius: 'var(--radius-pill)',
+                backgroundColor: 'var(--bg-card)',
+                border: '1px solid var(--color-warning-border)',
+                color: 'var(--color-warning)',
+                cursor: 'pointer',
+              }}
+            >
+              ปรับงบประมาณรวมเป็น ฿{categoryLimitsSum.toLocaleString('th-TH')} ให้สอดคล้องกัน
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Category Budget Limits Section */}
+      <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '1rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.4rem',
+            marginBottom: '0.75rem',
+          }}
+        >
+          <div>
+            <h4 style={{ fontSize: '0.9375rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+              กำหนดเพดานงบรายหมวดหมู่ (ไม่บังคับ)
+            </h4>
+            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>
+              ปล่อยว่างหรือใส่ 0 หากไม่ต้องการกำหนดเพดานเฉพาะหมวดนั้น
+            </p>
+          </div>
+          {categoryLimitsSum > 0 && (
+            <span
+              className="stat-number"
+              style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}
+            >
+              รวมรายหมวด: ฿{categoryLimitsSum.toLocaleString('th-TH')}
+            </span>
+          )}
+        </div>
+
+        {/* List of Defined Limits */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '0.875rem' }}>
+          {categoryLimits.length === 0 ? (
+            <p
+              style={{
+                fontSize: '0.8125rem',
+                color: 'var(--text-muted)',
+                padding: '0.5rem 0',
+              }}
+            >
+              ยังไม่มีการจำกัดงบรายหมวดหมู่ (ระบบจะติดตามจากงบรวมทั้งหมด)
+            </p>
+          ) : (
+            categoryLimits.map((cl) => {
+              const cat = categories.find((c) => c.id === cl.categoryId);
+              return (
+                <div
+                  key={cl.categoryId}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    padding: '0.5rem 0.75rem',
+                    borderRadius: 'var(--radius-md)',
+                    backgroundColor: 'var(--bg-surface-2)',
+                    border: '1px solid var(--border-color)',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      flex: 1,
+                      minWidth: 0,
+                    }}
+                  >
+                    <CategoryIcon
+                      icon={cat?.icon || 'Tag'}
+                      name={cat?.name || ''}
+                      color={cat?.color || 'var(--text-muted)'}
+                      size={20}
+                    />
+                    <span
+                      style={{
+                        fontSize: '0.875rem',
+                        fontWeight: 500,
+                        color: 'var(--text-primary)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {cat?.name || 'หมวดหมู่'}
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>฿</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="ไม่จำกัด"
+                      value={cl.limit}
+                      onChange={(e) => handleLimitAmountChange(cl.categoryId, e.target.value)}
+                      className="input-field stat-number"
+                      style={{
+                        width: '115px',
+                        padding: '0.4rem 0.55rem',
+                        fontSize: '0.875rem',
+                        textAlign: 'right',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCategoryLimit(cl.categoryId)}
+                      aria-label={`ลบเพดานหมวด ${cat?.name || ''}`}
+                      title="ลบเพดานหมวดหมู่นี้"
+                      className="icon-btn-ghost"
+                      style={{ color: 'var(--color-expense)' }}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Add Category Limit Row */}
+        {availableCategories.length > 0 && (
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <select
+              value={selectedCatToAdd}
+              onChange={(e) => setSelectedCatToAdd(e.target.value)}
+              className="input-field"
+              style={{ flex: 1, fontSize: '0.875rem' }}
+            >
+              <option value="">-- เลือกหมวดหมู่รายจ่ายที่ต้องการคุมงบ --</option>
+              {availableCategories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {getCategoryEmoji(c.icon)} {c.name}
+                </option>
+              ))}
+            </select>
+
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon={<Plus size={16} />}
+              disabled={!selectedCatToAdd}
+              onClick={handleAddCategoryLimit}
+            >
+              เพิ่ม
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Action Buttons */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          gap: '0.625rem',
+          marginTop: '0.35rem',
+          borderTop: '1px solid var(--border-subtle)',
+          paddingTop: '0.9rem',
+        }}
+      >
+        <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
+          ยกเลิก
+        </Button>
+        <Button
+          type="submit"
+          variant="primary"
+          icon={<Save size={16} />}
+          isLoading={isSubmitting}
+        >
+          บันทึกงบประมาณ
+        </Button>
+      </div>
+    </form>
+  );
+};
+
+export const BudgetSettingModal: React.FC<BudgetSettingModalProps> = ({
+  isOpen,
+  onClose,
+  targetMonth,
+}) => {
+  const { budgets, categories, setMonthlyBudget, selectedBudgetMonth, setSelectedBudgetMonth } =
+    useFinance();
+
+  const initialMonth =
+    (targetMonth && isValidMonthString(targetMonth) ? targetMonth : null) ||
+    (selectedBudgetMonth && isValidMonthString(selectedBudgetMonth) ? selectedBudgetMonth : null) ||
+    getCurrentMonthString();
+
+  return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      maxWidth="540px"
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
           <div
@@ -135,8 +516,8 @@ export const BudgetSettingModal: React.FC<BudgetSettingModalProps> = ({
               width: '32px',
               height: '32px',
               borderRadius: 'var(--radius-sm)',
-              background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-              color: '#ffffff',
+              backgroundColor: 'var(--color-primary-bg)',
+              color: 'var(--color-primary)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -144,293 +525,23 @@ export const BudgetSettingModal: React.FC<BudgetSettingModalProps> = ({
           >
             <Target size={18} />
           </div>
-          <span style={{ fontSize: '1.125rem', fontWeight: 600 }}>ตั้งค่างบประมาณรายเดือน</span>
+          <span>ตั้งค่างบประมาณรายเดือน</span>
         </div>
       }
-      maxWidth="540px"
     >
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-        {errorMsg && (
-          <div
-            style={{
-              padding: '0.75rem 1rem',
-              borderRadius: 'var(--radius-sm)',
-              backgroundColor: 'rgba(239, 68, 68, 0.1)',
-              border: '1px solid rgba(239, 68, 68, 0.25)',
-              color: 'var(--color-danger)',
-              fontSize: '0.875rem',
-            }}
-          >
-            {errorMsg}
-          </div>
-        )}
-
-        {/* Month Selector */}
-        <div>
-          <label
-            style={{
-              display: 'block',
-              fontSize: '0.875rem',
-              fontWeight: 500,
-              color: 'var(--text-main)',
-              marginBottom: '0.375rem',
-            }}
-          >
-            ประจำเดือน <span style={{ color: 'var(--color-danger)' }}>*</span>
-          </label>
-          <input
-            type="month"
-            value={month}
-            onChange={(e) => handleMonthChange(e.target.value)}
-            required
-            className="input-field"
-            style={{
-              width: '100%',
-              padding: '0.625rem 0.875rem',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-card)',
-              backgroundColor: 'var(--bg-input, transparent)',
-              color: 'var(--text-main)',
-              fontSize: '1rem',
-            }}
-          />
-        </div>
-
-        {/* Total Monthly Budget */}
-        <div>
-          <label
-            style={{
-              display: 'block',
-              fontSize: '0.875rem',
-              fontWeight: 500,
-              color: 'var(--text-main)',
-              marginBottom: '0.375rem',
-            }}
-          >
-            งบประมาณรายจ่ายรวมทั้งหมด (บาท) <span style={{ color: 'var(--color-danger)' }}>*</span>
-          </label>
-          <div style={{ position: 'relative' }}>
-            <span
-              style={{
-                position: 'absolute',
-                left: '0.875rem',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--text-muted)',
-                fontWeight: 600,
-              }}
-            >
-              ฿
-            </span>
-            <input
-              type="number"
-              min="0"
-              step="any"
-              placeholder="0.00"
-              value={totalBudget}
-              onChange={(e) => setTotalBudget(e.target.value)}
-              required
-              className="input-field"
-              style={{
-                width: '100%',
-                padding: '0.625rem 0.875rem 0.625rem 2.25rem',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-card)',
-                backgroundColor: 'var(--bg-input, transparent)',
-                color: 'var(--text-main)',
-                fontSize: '1rem',
-                fontWeight: 600,
-              }}
-            />
-          </div>
-          <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0.25rem 0 0 0' }}>
-            เพดานเงินรวมที่จะใช้จ่ายไม่เกินในเดือนนี้
-          </p>
-        </div>
-
-        {/* Category Budget Limits Section */}
-        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '1rem' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: '0.75rem',
-            }}
-          >
-            <div>
-              <h4 style={{ fontSize: '0.9375rem', fontWeight: 600, margin: 0, color: 'var(--text-main)' }}>
-                กำหนดเพดานงบรายหมวดหมู่ (ไม่บังคับ)
-              </h4>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>
-                ควบคุมรายจ่ายเฉพาะแต่ละหมวดหมู่ เช่น ค่าอาหาร, ค่าเดินทาง
-              </p>
-            </div>
-          </div>
-
-          {/* List of Defined Limits */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem', marginBottom: '0.875rem' }}>
-            {categoryLimits.length === 0 ? (
-              <p
-                style={{
-                  fontSize: '0.8125rem',
-                  color: 'var(--text-muted)',
-                  fontStyle: 'italic',
-                  padding: '0.5rem 0',
-                }}
-              >
-                ยังไม่มีการจำกัดงบรายหมวดหมู่ (ระบบจะคำนวณจากงบรวมทั้งหมด)
-              </p>
-            ) : (
-              categoryLimits.map((cl) => {
-                const cat = categories.find((c) => c.id === cl.categoryId);
-                return (
-                  <div
-                    key={cl.categoryId}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      padding: '0.5rem 0.75rem',
-                      borderRadius: 'var(--radius-md)',
-                      backgroundColor: 'var(--bg-surface-elevated, rgba(0,0,0,0.02))',
-                      border: '1px solid var(--border-card)',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.5rem',
-                        flex: 1,
-                        minWidth: 0,
-                      }}
-                    >
-                      <CategoryIcon
-                        icon={cat?.icon || '📁'}
-                        name={cat?.name || ''}
-                        color={cat?.color || '#94a3b8'}
-                        size={28}
-                      />
-                      <span
-                        style={{
-                          fontSize: '0.875rem',
-                          fontWeight: 500,
-                          color: 'var(--text-main)',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {cat?.name || 'หมวดหมู่'}
-                      </span>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
-                      <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>฿</span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        placeholder="งบจำกัด"
-                        value={cl.limit}
-                        onChange={(e) => handleLimitAmountChange(cl.categoryId, e.target.value)}
-                        required
-                        className="input-field"
-                        style={{
-                          width: '110px',
-                          padding: '0.375rem 0.5rem',
-                          borderRadius: 'var(--radius-sm)',
-                          border: '1px solid var(--border-card)',
-                          fontSize: '0.875rem',
-                          textAlign: 'right',
-                          backgroundColor: 'var(--bg-card, #ffffff)',
-                          color: 'var(--text-main)',
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveCategoryLimit(cl.categoryId)}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          color: 'var(--text-muted)',
-                          cursor: 'pointer',
-                          padding: '0.25rem',
-                          borderRadius: 'var(--radius-sm)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                        title="ลบเพดานหมวดหมู่นี้"
-                      >
-                        <Trash2 size={16} color="var(--color-danger)" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          {/* Add Category Limit Row */}
-          {availableCategories.length > 0 && (
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-              <select
-                value={selectedCatToAdd}
-                onChange={(e) => setSelectedCatToAdd(e.target.value)}
-                className="input-field"
-                style={{
-                  flex: 1,
-                  padding: '0.5rem 0.75rem',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-card)',
-                  backgroundColor: 'var(--bg-input, transparent)',
-                  color: 'var(--text-main)',
-                  fontSize: '0.875rem',
-                }}
-              >
-                <option value="">-- เลือกหมวดหมู่รายจ่ายที่ต้องการคุมงบ --</option>
-                {availableCategories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {getCategoryEmoji(c.icon)} {c.name}
-                  </option>
-                ))}
-              </select>
-
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                icon={<Plus size={16} />}
-                disabled={!selectedCatToAdd}
-                onClick={handleAddCategoryLimit}
-              >
-                เพิ่ม
-              </Button>
-            </div>
-          )}
-        </div>
-
-        {/* Action Buttons */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            gap: '0.75rem',
-            marginTop: '0.5rem',
-            borderTop: '1px solid var(--border-subtle)',
-            paddingTop: '1rem',
-          }}
-        >
-          <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            ยกเลิก
-          </Button>
-          <Button type="submit" variant="primary" icon={<Save size={16} />} disabled={isSubmitting}>
-            {isSubmitting ? 'กำลังบันทึก...' : 'บันทึกงบประมาณ'}
-          </Button>
-        </div>
-      </form>
+      {isOpen && (
+        <BudgetSettingForm
+          key={`${initialMonth}-${budgets.find((b) => b.month === initialMonth)?.updatedAt ?? 'none'}`}
+          initialMonth={initialMonth}
+          budgets={budgets}
+          categories={categories}
+          onSave={setMonthlyBudget}
+          onSelectMonth={setSelectedBudgetMonth}
+          onClose={onClose}
+        />
+      )}
     </Modal>
   );
 };
+
+export default BudgetSettingModal;

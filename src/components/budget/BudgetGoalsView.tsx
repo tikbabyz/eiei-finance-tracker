@@ -1,21 +1,25 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useFinance } from '../../context/FinanceContext';
-import { Target, PlusCircle, Sparkles, PiggyBank } from 'lucide-react';
+import { PlusCircle, Sparkles, PiggyBank, Trash2 } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
 import { BudgetOverviewCard } from './BudgetOverviewCard';
 import { SalaryPlannerCard } from './SalaryPlannerCard';
 import { SavingsGoalCard } from './SavingsGoalCard';
 import { SavingsGoalModal } from './SavingsGoalModal';
 import { SavingsDepositModal } from './SavingsDepositModal';
 import { SavingsGoal } from '../../types/savingsGoal';
+import { round2 } from '../../utils/dateUtils';
 
-export const BudgetGoalsView: React.FC = () => {
+export const SavingsGoalsSection: React.FC = () => {
   const { savingsGoals, deleteSavingsGoal } = useFinance();
 
   const [isGoalModalOpen, setIsGoalModalOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<SavingsGoal | null>(null);
+  const [deletingGoal, setDeletingGoal] = useState<SavingsGoal | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const [depositModalState, setDepositModalState] = useState<{
     isOpen: boolean;
@@ -27,10 +31,26 @@ export const BudgetGoalsView: React.FC = () => {
     mode: 'deposit',
   });
 
-  const totalSaved = savingsGoals.reduce((sum, g) => sum + g.currentAmount, 0);
-  const totalTarget = savingsGoals.reduce((sum, g) => sum + g.targetAmount, 0);
-  const overallSavingsPct = totalTarget > 0 ? Math.min(100, Math.round((totalSaved / totalTarget) * 100)) : 0;
-  const completedGoalsCount = savingsGoals.filter((g) => g.currentAmount >= g.targetAmount).length;
+  // Cap per-goal progress so overfunded goals never mask underfunded goals
+  const { totalSaved, totalTarget, overallSavingsPct, completedGoalsCount } = useMemo(() => {
+    const saved = round2(savingsGoals.reduce((sum, g) => sum + Math.max(0, g.currentAmount), 0));
+    const target = round2(savingsGoals.reduce((sum, g) => sum + Math.max(0, g.targetAmount), 0));
+    const cappedSaved = round2(
+      savingsGoals.reduce(
+        (sum, g) => sum + Math.min(Math.max(0, g.currentAmount), Math.max(0, g.targetAmount)),
+        0
+      )
+    );
+    const pct = target > 0 ? Math.min(100, Math.round((cappedSaved / target) * 100)) : 0;
+    const completed = savingsGoals.filter((g) => g.currentAmount >= g.targetAmount).length;
+
+    return {
+      totalSaved: saved,
+      totalTarget: target,
+      overallSavingsPct: pct,
+      completedGoalsCount: completed,
+    };
+  }, [savingsGoals]);
 
   const handleCreateNewGoal = () => {
     setEditingGoal(null);
@@ -42,10 +62,14 @@ export const BudgetGoalsView: React.FC = () => {
     setIsGoalModalOpen(true);
   };
 
-  const handleDeleteGoal = async (goal: SavingsGoal) => {
-    const confirmed = window.confirm(`คุณแน่ใจหรือไม่ว่าต้องการลบเป้าหมายการออม "${goal.name}"?`);
-    if (confirmed) {
-      await deleteSavingsGoal(goal.id);
+  const handleConfirmDeleteGoal = async () => {
+    if (!deletingGoal) return;
+    setIsDeleting(true);
+    try {
+      await deleteSavingsGoal(deletingGoal.id);
+      setDeletingGoal(null);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -66,204 +90,218 @@ export const BudgetGoalsView: React.FC = () => {
   };
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column' }}>
-      {/* 1. Smart Salary Allocation Planner */}
-      <SalaryPlannerCard />
+    <section>
+      {/* Section Header */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '1rem',
+          marginBottom: '1rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--color-income-bg)',
+              color: 'var(--color-income)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <PiggyBank size={22} />
+          </div>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <h2
+                style={{
+                  fontSize: '1.15rem',
+                  fontWeight: 700,
+                  margin: 0,
+                  color: 'var(--text-primary)',
+                }}
+              >
+                เป้าหมายการออมเงิน
+              </h2>
+              {completedGoalsCount > 0 && (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.25rem',
+                    padding: '0.15rem 0.55rem',
+                    borderRadius: 'var(--radius-pill)',
+                    backgroundColor: 'var(--color-income-bg)',
+                    color: 'var(--color-income)',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  <Sparkles size={12} /> สำเร็จแล้ว {completedGoalsCount} เป้าหมาย
+                </span>
+              )}
+            </div>
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
+              สะสมเงินออมเพื่อเป้าหมายสำคัญ พร้อมติดตามความคืบหน้าและฝาก-ถอนได้ตลอดเวลา
+            </p>
+          </div>
+        </div>
 
-      {/* 2. Monthly Budget Plan Section */}
-      <BudgetOverviewCard />
+        <Button
+          variant="success"
+          size="md"
+          icon={<PlusCircle size={17} />}
+          onClick={handleCreateNewGoal}
+        >
+          เพิ่มเป้าหมายใหม่
+        </Button>
+      </div>
 
-      {/* 2. Financial Savings Goals Section */}
-      <section style={{ marginTop: '0.5rem' }}>
-        {/* Section Header */}
+      {/* Savings Summary Banner */}
+      {savingsGoals.length > 0 && (
         <div
+          className="fintech-card"
           style={{
+            padding: '1rem 1.25rem',
+            marginBottom: '1.25rem',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '1rem',
-            marginBottom: '1.25rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              ยอดเงินออมสะสมรวมทุกเป้าหมาย
+            </span>
             <div
+              className="stat-number"
               style={{
-                width: '40px',
-                height: '40px',
-                borderRadius: 'var(--radius-md)',
-                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
+                fontSize: '1.35rem',
+                fontWeight: 700,
+                color: 'var(--color-income)',
+                marginTop: '0.15rem',
               }}
             >
-              <PiggyBank size={22} />
-            </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: 'var(--text-main)' }}>
-                  เป้าหมายการออมเงิน
-                </h2>
-                {completedGoalsCount > 0 && (
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.25rem',
-                      padding: '0.15rem 0.5rem',
-                      borderRadius: 'var(--radius-pill)',
-                      backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                      color: 'var(--color-success)',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                    }}
-                  >
-                    <Sparkles size={12} /> สำเร็จแล้ว {completedGoalsCount} เป้าหมาย
-                  </span>
-                )}
-              </div>
-              <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-                สะสมเงินออมเพื่อเป้าหมายในฝัน พร้อมระบบฝาก-ถอนที่สะดวกและยืดหยุ่น
-              </p>
+              ฿{totalSaved.toLocaleString('th-TH')}{' '}
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                / ฿{totalTarget.toLocaleString('th-TH')} (คืบหน้าเฉลี่ย {overallSavingsPct}%)
+              </span>
             </div>
           </div>
 
-          <Button
-            variant="primary"
-            size="md"
-            icon={<PlusCircle size={18} />}
-            onClick={handleCreateNewGoal}
-            style={{
-              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-            }}
-          >
-            เพิ่มเป้าหมายใหม่
-          </Button>
-        </div>
-
-        {/* Savings Summary Banner (when goals exist) */}
-        {savingsGoals.length > 0 && (
-          <div
-            style={{
-              padding: '1rem 1.25rem',
-              borderRadius: 'var(--radius-lg)',
-              backgroundColor: 'var(--bg-surface-elevated, rgba(16, 185, 129, 0.05))',
-              border: '1px solid var(--border-card)',
-              marginBottom: '1.5rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '1rem',
-            }}
-          >
-            <div>
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>ยอดเงินออมสะสมรวมทุกเป้าหมาย</span>
-              <div style={{ fontSize: '1.375rem', fontWeight: 700, color: 'var(--color-success)', marginTop: '0.125rem' }}>
-                ฿{totalSaved.toLocaleString()}{' '}
-                <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                  / ฿{totalTarget.toLocaleString()} ({overallSavingsPct}%)
-                </span>
-              </div>
-            </div>
-
-            <div style={{ minWidth: '180px', flex: 1, maxWidth: '280px' }}>
+          <div style={{ minWidth: '180px', flex: 1, maxWidth: '280px' }}>
+            <div
+              style={{
+                width: '100%',
+                height: '8px',
+                backgroundColor: 'var(--bg-surface-2)',
+                borderRadius: 'var(--radius-pill)',
+                overflow: 'hidden',
+              }}
+            >
               <div
                 style={{
-                  width: '100%',
-                  height: '8px',
-                  backgroundColor: 'var(--bg-input, rgba(0,0,0,0.06))',
+                  width: `${overallSavingsPct}%`,
+                  height: '100%',
+                  backgroundColor: 'var(--color-income)',
                   borderRadius: 'var(--radius-pill)',
-                  overflow: 'hidden',
+                  transition: 'width 0.4s ease',
                 }}
-              >
-                <div
-                  style={{
-                    width: `${overallSavingsPct}%`,
-                    height: '100%',
-                    backgroundColor: 'var(--color-success)',
-                    borderRadius: 'var(--radius-pill)',
-                    transition: 'width 0.4s ease',
-                  }}
-                />
-              </div>
+              />
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Goals Grid */}
-        {savingsGoals.length === 0 ? (
+      {/* Goals Grid */}
+      {savingsGoals.length === 0 ? (
+        <div
+          className="fintech-card"
+          style={{
+            padding: '2.75rem 1.25rem',
+            borderStyle: 'dashed',
+            textAlign: 'center',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.875rem',
+          }}
+        >
           <div
             style={{
-              padding: '3.5rem 1.5rem',
-              borderRadius: 'var(--radius-lg)',
-              backgroundColor: 'var(--bg-card)',
-              border: '1px dashed var(--border-card)',
-              textAlign: 'center',
+              width: '56px',
+              height: '56px',
+              borderRadius: 'var(--radius-pill)',
+              backgroundColor: 'var(--color-income-bg)',
+              color: 'var(--color-income)',
               display: 'flex',
-              flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '1rem',
             }}
           >
-            <div
-              style={{
-                width: '64px',
-                height: '64px',
-                borderRadius: '50%',
-                backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                color: 'var(--color-success)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <PiggyBank size={32} />
-            </div>
-            <div>
-              <h3 style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--text-main)', margin: '0 0 0.25rem 0' }}>
-                ยังไม่มีเป้าหมายการออมเงิน
-              </h3>
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', margin: 0, maxWidth: '420px' }}>
-                กำหนดเป้าหมายการออม เช่น ซื้อคอนโด, เที่ยวต่างประเทศ, หรือกองทุนฉุกเฉิน เพื่อสร้างแรงบันดาลใจในการเก็บเงิน
-              </p>
-            </div>
-            <Button
-              variant="primary"
-              size="md"
-              icon={<PlusCircle size={18} />}
-              onClick={handleCreateNewGoal}
-              style={{
-                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-              }}
-            >
-              เริ่มต้นตั้งเป้าหมายแรก
-            </Button>
+            <PiggyBank size={28} />
           </div>
-        ) : (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
-              gap: '1.25rem',
-            }}
+          <div>
+            <h3
+              style={{
+                fontSize: '1.05rem',
+                fontWeight: 600,
+                color: 'var(--text-primary)',
+                margin: '0 0 0.25rem 0',
+              }}
+            >
+              ยังไม่มีเป้าหมายการออมเงิน
+            </h3>
+            <p
+              style={{
+                fontSize: '0.85rem',
+                color: 'var(--text-muted)',
+                margin: 0,
+                maxWidth: '420px',
+              }}
+            >
+              กำหนดเป้าหมายการออม เช่น กองทุนสำรองฉุกเฉิน 6 เดือน, ดาวน์คอนโด หรือทริปท่องเที่ยว เพื่อสร้างวินัยในการเก็บเงิน
+            </p>
+          </div>
+          <Button
+            variant="success"
+            size="md"
+            icon={<PlusCircle size={17} />}
+            onClick={handleCreateNewGoal}
           >
-            {savingsGoals.map((goal) => (
-              <SavingsGoalCard
-                key={goal.id}
-                goal={goal}
-                onDeposit={handleOpenDeposit}
-                onWithdraw={handleOpenWithdraw}
-                onEdit={handleEditGoal}
-                onDelete={handleDeleteGoal}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+            เริ่มต้นตั้งเป้าหมายแรก
+          </Button>
+        </div>
+      ) : (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(285px, 1fr))',
+            gap: '1.15rem',
+          }}
+        >
+          {savingsGoals.map((goal) => (
+            <SavingsGoalCard
+              key={goal.id}
+              goal={goal}
+              onDeposit={handleOpenDeposit}
+              onWithdraw={handleOpenWithdraw}
+              onEdit={handleEditGoal}
+              onDelete={(g) => setDeletingGoal(g)}
+            />
+          ))}
+        </div>
+      )}
 
       {/* Goal Create/Edit Modal */}
       <SavingsGoalModal
@@ -279,6 +317,53 @@ export const BudgetGoalsView: React.FC = () => {
         goal={depositModalState.goal}
         mode={depositModalState.mode}
       />
+
+      {/* Accessible Delete Confirmation Modal */}
+      <Modal
+        isOpen={Boolean(deletingGoal)}
+        onClose={() => setDeletingGoal(null)}
+        maxWidth="420px"
+        title="ยืนยันการลบเป้าหมายการออม"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => setDeletingGoal(null)}
+              disabled={isDeleting}
+            >
+              ยกเลิก
+            </Button>
+            <Button
+              variant="danger"
+              icon={<Trash2 size={15} />}
+              onClick={handleConfirmDeleteGoal}
+              isLoading={isDeleting}
+            >
+              ลบเป้าหมาย
+            </Button>
+          </>
+        }
+      >
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+          คุณต้องการลบเป้าหมายการออม{' '}
+          <strong style={{ color: 'var(--text-primary)' }}>
+            &ldquo;{deletingGoal?.name}&rdquo;
+          </strong>{' '}
+          ใช่หรือไม่? การดำเนินการนี้ไม่สามารถย้อนกลับได้
+        </p>
+      </Modal>
+    </section>
+  );
+};
+
+export const BudgetGoalsView: React.FC = () => {
+  return (
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column' }}>
+      <SalaryPlannerCard />
+      <BudgetOverviewCard />
+      <SavingsGoalsSection />
     </div>
   );
 };
+
+export default BudgetGoalsView;
