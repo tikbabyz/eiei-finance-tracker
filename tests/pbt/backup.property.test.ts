@@ -19,12 +19,12 @@ describe('BackupRestoreService Property-Based Testing (Round-Trip Identity)', ()
 
   const arbitraryTransactions = fc.array(arbitraryTransaction, { maxLength: 20 });
 
-  it('Round-Trip Property: Export -> JSON Serialization -> Parse & Validate MUST preserve 100% of data structure', () => {
+  it('Round-Trip Property: Export v2 -> JSON Serialization -> Parse & Validate MUST preserve 100% of data structure', () => {
     fc.assert(
       fc.property(arbitraryTransactions, (transactions: Transaction[]) => {
         const categories: Category[] = DEFAULT_CATEGORIES;
 
-        // 1. Export
+        // 1. Export v2
         const backupObject = BackupRestoreService.exportBackup(transactions, categories);
 
         // 2. Serialize to JSON string
@@ -37,7 +37,9 @@ describe('BackupRestoreService Property-Based Testing (Round-Trip Identity)', ()
         if (parseResult.success) {
           expect(parseResult.data.transactions).toEqual(transactions);
           expect(parseResult.data.categories).toEqual(categories);
-          expect(parseResult.data.version).toBe(1);
+          expect(parseResult.data.version).toBe('2.0');
+          expect(parseResult.data.appName).toBe('CPK Finance');
+          expect(parseResult.data.metadata?.schemaVersion).toBe('2.0.0');
         }
       }),
       { numRuns: 100 }
