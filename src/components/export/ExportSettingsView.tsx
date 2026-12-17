@@ -1,21 +1,111 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
+import { Database, Tag, Sliders, Settings } from 'lucide-react';
+import { CloudSyncCard } from './CloudSyncCard';
 import { ExcelExportCard } from './ExcelExportCard';
 import { BackupRestoreCard } from './BackupRestoreCard';
+import { SensorySettingsCard } from './SensorySettingsCard';
 import { StorageStatusCard } from './StorageStatusCard';
+import { CategoriesView } from '../categories/CategoriesView';
+import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+
+type SettingsSubTab = 'data' | 'categories' | 'system';
+
+const SUB_TABS: Array<{ id: SettingsSubTab; label: string; icon: React.ReactNode }> = [
+  { id: 'data', label: 'ข้อมูล & ส่งออก', icon: <Database size={15} aria-hidden="true" /> },
+  { id: 'categories', label: 'หมวดหมู่', icon: <Tag size={15} aria-hidden="true" /> },
+  { id: 'system', label: 'การแสดงผล & ระบบ', icon: <Sliders size={15} aria-hidden="true" /> },
+];
 
 export const ExportSettingsView: React.FC = () => {
+  const [subTab, setSubTab] = useState<SettingsSubTab>('data');
+
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column' }}>
-      {/* 1. Multi-Sheet Excel Export Card */}
-      <ExcelExportCard />
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+      {/* Unified Settings Hub Header + Sub-Tabs */}
+      <div
+        className="fintech-card"
+        style={{
+          padding: '1rem 1.25rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '0.85rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+          <div
+            style={{
+              width: '38px',
+              height: '38px',
+              borderRadius: '11px',
+              backgroundColor: 'var(--color-primary-bg)',
+              color: 'var(--color-primary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Settings size={19} aria-hidden="true" />
+          </div>
+          <div>
+            <h2 style={{ fontSize: '1.08rem', fontWeight: 700, margin: 0 }}>
+              ตั้งค่า &amp; จัดการข้อมูล
+            </h2>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
+              ซิงก์ Cloud ส่งออก Excel สำรองข้อมูล จัดการหมวดหมู่ และปรับแต่งแอป CPK Finance
+            </p>
+          </div>
+        </div>
 
-      {/* 2. JSON Backup & Restore Card */}
-      <BackupRestoreCard />
+        <div className="sub-tabs" role="tablist" aria-label="หมวดการตั้งค่า">
+          {SUB_TABS.map((tab) => {
+            const isActive = subTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  if (!isActive) {
+                    SoundSynthesizer.playClickSound();
+                    setSubTab(tab.id);
+                  }
+                }}
+                data-testid={`settings-subtab-${tab.id}`}
+                className={`sub-tab-btn ${isActive ? 'active' : ''}`}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-      {/* 3. Storage Health & Data Management Card */}
-      <StorageStatusCard />
+      {/* Sub-Tab 1: Data, Cloud Sync, Excel & Backup */}
+      {subTab === 'data' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+          <CloudSyncCard />
+          <ExcelExportCard />
+          <BackupRestoreCard />
+        </div>
+      )}
+
+      {/* Sub-Tab 2: Categories Management */}
+      {subTab === 'categories' && <CategoriesView />}
+
+      {/* Sub-Tab 3: Sensory, Theme & Storage Health */}
+      {subTab === 'system' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+          <SensorySettingsCard />
+          <StorageStatusCard />
+        </div>
+      )}
     </div>
   );
 };

@@ -23,16 +23,20 @@ export const TransactionSchema = z.object({
 
 export type Transaction = z.infer<typeof TransactionSchema>;
 
-export const CreateTransactionSchema = z.object({
+const TransactionFieldsBaseSchema = z.object({
   type: TransactionTypeSchema,
   amount: z.number().positive().max(999999999.99),
   date: CalendarDateSchema,
   categoryId: z.string().min(1),
+  description: z.string().max(255).optional(),
+});
+
+export const CreateTransactionSchema = TransactionFieldsBaseSchema.extend({
   description: z.string().max(255).optional().default(''),
 });
 
 export type CreateTransactionDTO = z.input<typeof CreateTransactionSchema>;
 
-export const UpdateTransactionSchema = CreateTransactionSchema.partial();
+export const UpdateTransactionSchema = TransactionFieldsBaseSchema.partial();
 
 export type UpdateTransactionDTO = z.input<typeof UpdateTransactionSchema>;

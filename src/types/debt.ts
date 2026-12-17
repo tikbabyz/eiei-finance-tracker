@@ -48,7 +48,7 @@ export const DebtItemSchema = z.object({
 
 export type DebtItem = z.infer<typeof DebtItemSchema>;
 
-export const CreateDebtDTOSchema = z.object({
+const DebtFieldsBaseSchema = z.object({
   name: z
     .string()
     .trim()
@@ -66,8 +66,7 @@ export const CreateDebtDTOSchema = z.object({
   interestRateAPR: z
     .number()
     .min(0, 'อัตราดอกเบี้ยต้องไม่ติดลบ')
-    .max(100, 'อัตราดอกเบี้ยต้องไม่เกิน 100%')
-    .default(0),
+    .max(100, 'อัตราดอกเบี้ยต้องไม่เกิน 100%'),
   monthlyPayment: z
     .number()
     .nonnegative('ยอดผ่อนต่อเดือนต้องไม่ติดลบ')
@@ -75,14 +74,24 @@ export const CreateDebtDTOSchema = z.object({
   dueDayOfMonth: z.number().int().min(1).max(31),
   remainingMonths: z.number().int().min(0).optional(),
   totalMonths: z.number().int().min(1).optional(),
+  isZeroPercent: z.boolean(),
+  isActive: z.boolean(),
+  notes: z.string().max(255).optional(),
+});
+
+export const CreateDebtDTOSchema = DebtFieldsBaseSchema.extend({
+  interestRateAPR: z
+    .number()
+    .min(0, 'อัตราดอกเบี้ยต้องไม่ติดลบ')
+    .max(100, 'อัตราดอกเบี้ยต้องไม่เกิน 100%')
+    .default(0),
   isZeroPercent: z.boolean().default(false),
   isActive: z.boolean().default(true),
-  notes: z.string().max(255).optional(),
 });
 
 export type CreateDebtDTO = z.input<typeof CreateDebtDTOSchema>;
 
-export const UpdateDebtDTOSchema = CreateDebtDTOSchema.partial().extend({
+export const UpdateDebtDTOSchema = DebtFieldsBaseSchema.partial().extend({
   remainingMonths: z.number().int().min(0).nullable().optional(),
   totalMonths: z.number().int().min(1).nullable().optional(),
   notes: z.string().max(255).nullable().optional(),

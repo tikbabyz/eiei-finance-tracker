@@ -1,68 +1,215 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { Search, Edit2, Trash2, ArrowUpDown, Filter, AlertCircle } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  Search,
+  Edit2,
+  Trash2,
+  ArrowUpDown,
+  AlertCircle,
+  PlusCircle,
+  RotateCcw,
+  ChevronDown,
+} from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { AnalyticsEngine } from '../../services/analytics/AnalyticsEngine';
+import { TimeFilterPeriod } from '../../types/analytics';
 import { Transaction } from '../../types/transaction';
 import { Category } from '../../types/category';
-import { Badge } from '../ui/Badge';
-import { getCategoryEmoji } from '../ui/CategoryIcon';
+import { CategoryIcon, getCategoryEmoji } from '../ui/CategoryIcon';
+import { Button } from '../ui/Button';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { EditTransactionModal } from './EditTransactionModal';
+import {
+  formatRelativeThaiDate,
+  formatThaiDateAD,
+  getTodayDateString,
+  round2,
+} from '../../utils/dateUtils';
+import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 
+type SortMode = 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
+
+const PAGE_SIZE = 30;
+
+const PERIOD_OPTIONS: Array<{ id: TimeFilterPeriod; label: string }> = [
+  { id: 'this_month', label: 'เดือนนี้' },
+  { id: 'this_week', label: 'สัปดาห์นี้' },
+  { id: 'today', label: 'วันนี้' },
+  { id: 'this_year', label: 'ปีนี้' },
+  { id: 'all', label: 'ทั้งหมด' },
+  { id: 'custom', label: 'กำหนดเอง' },
+];
+
+const SORT_OPTIONS: Array<{ id: SortMode; label: string }> = [
+  { id: 'date_desc', label: 'วันที่: ล่าสุดก่อน' },
+  { id: 'date_asc', label: 'วันที่: เก่าสุดก่อน' },
+  { id: 'amount_desc', label: 'ยอดเงิน: มาก → น้อย' },
+  { id: 'amount_asc', label: 'ยอดเงิน: น้อย → มาก' },
+];
+
+function formatThb(val: number): string {
+  return new Intl.NumberFormat('th-TH', {
+    style: 'currency',
+    currency: 'THB',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(val);
+}
+
+interface DateGroup {
+  date: string;
+  label: string;
+  subLabel: string | null;
+  dailyNet: number;
+  items: Transaction[];
+}
 
 export const TransactionTable: React.FC = () => {
-  const { filteredTransactions, categories, deleteTransaction } = useFinance();
+  const {
+    transactions,
+    categories,
+    filter,
+    setFilter,
+    deleteTransaction,
+    openQuickAdd,
+  } = useFinance();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
-  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
+  const [sortMode, setSortMode] = useState<SortMode>('date_desc');
+  const [visibleLimit, setVisibleLimit] = useState<number>(PAGE_SIZE);
 
   // Modal states
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
-  // Map of categories by ID for quick lookup
+  const activeType = filter.type || 'all';
+  const todayStr = getTodayDateString();
+
   const categoryMap = useMemo(() => {
     const map = new Map<string, Category>();
     categories.forEach((cat) => map.set(cat.id, cat));
     return map;
   }, [categories]);
 
-  // Filtered and searched transactions
+  // Filter category dropdown by selected type
+  const availableCategories = useMemo(() => {
+    if (activeType === 'all') return categories;
+    return categories.filter((c) => c.type === activeType);
+  }, [categories, activeType]);
+
+  const effectiveCategoryId = useMemo(() => {
+    if (selectedCategoryId === 'all') return 'all';
+    return availableCategories.some((c) => c.id === selectedCategoryId)
+      ? selectedCategoryId
+      : 'all';
+  }, [selectedCategoryId, availableCategories]);
+
+  // Combined filtering via AnalyticsEngine (comma-aware numeric & text search!)
   const displayedTransactions = useMemo(() => {
-    let result = [...filteredTransactions];
+    const filtered = AnalyticsEngine.filterTransactions(
+      transactions,
+      {
+        period: filter.period,
+        startDate: filter.startDate,
+        endDate: filter.endDate,
+        type: activeType,
+        categoryId: effectiveCategoryId,
+        searchQuery: searchTerm,
+      },
+      categories
+    );
 
-    if (selectedCategoryId !== 'all') {
-      result = result.filter((tx) => tx.categoryId === selectedCategoryId);
-    }
-
-    if (searchTerm.trim()) {
-      const q = searchTerm.toLowerCase().trim();
-      result = result.filter((tx) => {
-        const cat = categoryMap.get(tx.categoryId);
-        const catName = cat?.name.toLowerCase() || '';
-        const desc = (tx.description || '').toLowerCase();
-        return catName.includes(q) || desc.includes(q);
-      });
-    }
-
-    // Sort by date
-    result.sort((a, b) => {
-      const cmp = a.date.localeCompare(b.date);
-      return sortOrder === 'desc' ? -cmp : cmp;
+    const sorted = [...filtered];
+    sorted.sort((a, b) => {
+      if (sortMode === 'amount_desc') {
+        if (b.amount !== a.amount) return b.amount - a.amount;
+        return b.date.localeCompare(a.date);
+      }
+      if (sortMode === 'amount_asc') {
+        if (a.amount !== b.amount) return a.amount - b.amount;
+        return b.date.localeCompare(a.date);
+      }
+      const dateCmp = a.date.localeCompare(b.date);
+      if (dateCmp !== 0) {
+        return sortMode === 'date_desc' ? -dateCmp : dateCmp;
+      }
+      return sortMode === 'date_desc'
+        ? b.createdAt.localeCompare(a.createdAt)
+        : a.createdAt.localeCompare(b.createdAt);
     });
 
-    return result;
-  }, [filteredTransactions, selectedCategoryId, searchTerm, sortOrder, categoryMap]);
+    return sorted;
+  }, [transactions, filter, activeType, effectiveCategoryId, searchTerm, categories, sortMode]);
 
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('th-TH', {
-      style: 'currency',
-      currency: 'THB',
-      minimumFractionDigits: 2,
-    }).format(val);
+  // Live filtered subtotal strip
+  const filteredSummary = useMemo(
+    () => AnalyticsEngine.calculateSummary(displayedTransactions),
+    [displayedTransactions]
+  );
+
+  const visibleTransactions = useMemo(
+    () => displayedTransactions.slice(0, visibleLimit),
+    [displayedTransactions, visibleLimit]
+  );
+
+  const hasMore = displayedTransactions.length > visibleTransactions.length;
+  const remainingCount = displayedTransactions.length - visibleTransactions.length;
+
+  const isDateGrouped = sortMode === 'date_desc' || sortMode === 'date_asc';
+
+  const dateGroups = useMemo<DateGroup[]>(() => {
+    if (!isDateGrouped) return [];
+    const groupMap = new Map<string, Transaction[]>();
+    for (const tx of visibleTransactions) {
+      const bucket = groupMap.get(tx.date);
+      if (bucket) {
+        bucket.push(tx);
+      } else {
+        groupMap.set(tx.date, [tx]);
+      }
+    }
+
+    const groups: DateGroup[] = [];
+    groupMap.forEach((items, date) => {
+      const relativeLabel = formatRelativeThaiDate(date, todayStr);
+      const fullLabel = formatThaiDateAD(date);
+      const dailyNet = round2(
+        items.reduce((sum, tx) => sum + (tx.type === 'income' ? tx.amount : -tx.amount), 0)
+      );
+      groups.push({
+        date,
+        label: relativeLabel,
+        subLabel: relativeLabel !== fullLabel ? fullLabel : null,
+        dailyNet,
+        items,
+      });
+    });
+
+    return groups;
+  }, [isDateGrouped, visibleTransactions, todayStr]);
+
+  const hasActiveFilters =
+    searchTerm.trim().length > 0 ||
+    effectiveCategoryId !== 'all' ||
+    activeType !== 'all' ||
+    filter.period !== 'all';
+
+  const handleResetFilters = () => {
+    SoundSynthesizer.playClickSound();
+    setSearchTerm('');
+    setSelectedCategoryId('all');
+    setVisibleLimit(PAGE_SIZE);
+    setFilter({ period: 'all', type: 'all', startDate: undefined, endDate: undefined });
+  };
+
+  const handleCycleSort = () => {
+    SoundSynthesizer.playClickSound();
+    const idx = SORT_OPTIONS.findIndex((opt) => opt.id === sortMode);
+    const next = SORT_OPTIONS[(idx + 1) % SORT_OPTIONS.length];
+    setSortMode(next.id);
   };
 
   const handleDeleteConfirm = async () => {
@@ -76,226 +223,544 @@ export const TransactionTable: React.FC = () => {
     }
   };
 
+  const currentSortLabel =
+    SORT_OPTIONS.find((opt) => opt.id === sortMode)?.label ?? 'วันที่: ล่าสุดก่อน';
+
+  const renderTransactionRow = (tx: Transaction, showInlineDate: boolean) => {
+    const cat = categoryMap.get(tx.categoryId);
+    const isIncome = tx.type === 'income';
+    const catColor = cat?.color || '#94a3b8';
+    const displayTitle = tx.description.trim() || cat?.name || 'ไม่ระบุหมวดหมู่';
+
+    return (
+      <div
+        key={tx.id}
+        data-testid={`tx-row-${tx.id}`}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.75rem',
+          padding: '0.7rem 0.85rem',
+          borderRadius: '12px',
+          backgroundColor: 'var(--bg-card)',
+          border: '1px solid var(--border-subtle)',
+          transition: 'border-color 0.15s ease, background-color 0.15s ease',
+        }}
+      >
+        {/* Left: Category Icon Tile + Info */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
+              minWidth: '40px',
+              borderRadius: '11px',
+              backgroundColor: `color-mix(in srgb, ${catColor} 14%, transparent)`,
+              border: `1px solid color-mix(in srgb, ${catColor} 28%, transparent)`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <CategoryIcon icon={cat?.icon || ''} size={19} color={catColor} />
+          </div>
+
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div
+              style={{
+                fontSize: '0.9rem',
+                fontWeight: 600,
+                color: 'var(--text-primary)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+              title={displayTitle}
+            >
+              {displayTitle}
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                flexWrap: 'wrap',
+                marginTop: '0.15rem',
+                fontSize: '0.75rem',
+                color: 'var(--text-muted)',
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.25rem',
+                  color: catColor,
+                  fontWeight: 500,
+                }}
+              >
+                {cat?.name || 'ไม่ระบุหมวดหมู่'}
+              </span>
+              {showInlineDate && (
+                <>
+                  <span>•</span>
+                  <span>{formatRelativeThaiDate(tx.date, todayStr)}</span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Amount + Touch-Friendly 44px Actions */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+          <div
+            className="stat-number"
+            style={{
+              fontSize: '0.95rem',
+              fontWeight: 700,
+              color: isIncome ? 'var(--color-income)' : 'var(--color-expense)',
+              whiteSpace: 'nowrap',
+              textAlign: 'right',
+            }}
+          >
+            {isIncome ? '+' : '-'}
+            {formatThb(tx.amount)}
+          </div>
+
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+            <button
+              type="button"
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                setEditingTx(tx);
+              }}
+              aria-label={`แก้ไขรายการ ${displayTitle}`}
+              title="แก้ไขรายการ"
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--text-secondary)',
+                backgroundColor: 'var(--bg-surface-2)',
+                border: '1px solid transparent',
+              }}
+            >
+              <Edit2 size={15} aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                setDeletingTx(tx);
+              }}
+              aria-label={`ลบรายการ ${displayTitle}`}
+              title="ลบรายการ"
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--color-expense)',
+                backgroundColor: 'var(--color-expense-bg)',
+                border: '1px solid transparent',
+              }}
+            >
+              <Trash2 size={15} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <div className="glass-card" style={{ padding: '1.5rem' }}>
-      {/* Search and Filters Header */}
+    <div className="fintech-card" style={{ padding: '1.25rem' }}>
+      {/* Unified Filter Bar */}
       <div
         style={{
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-          marginBottom: '1.25rem',
+          gap: '0.65rem',
+          marginBottom: '0.9rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: '240px' }}>
-          <div style={{ position: 'relative', width: '100%', maxWidth: '320px' }}>
-            <Search
-              size={16}
-              style={{
-                position: 'absolute',
-                left: '0.75rem',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--text-muted)',
-              }}
-            />
-            <input
-              type="text"
-              placeholder="ค้นหารายการ, หมายเหตุ..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="form-input"
-              style={{ paddingLeft: '2.25rem', fontSize: '0.875rem' }}
-            />
-          </div>
-
-          {/* Filter by Category */}
-          <div style={{ position: 'relative', minWidth: '160px' }}>
-            <select
-              value={selectedCategoryId}
-              onChange={(e) => setSelectedCategoryId(e.target.value)}
-              className="form-select"
-              style={{ fontSize: '0.875rem' }}
-            >
-              <option value="all">หมวดหมู่ทั้งหมด</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {getCategoryEmoji(c.icon)} {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
+        {/* Search Input */}
+        <div style={{ position: 'relative', flex: '1 1 210px', minWidth: '180px' }}>
+          <Search
+            size={15}
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: '0.75rem',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--text-muted)',
+              pointerEvents: 'none',
+            }}
+          />
+          <input
+            type="text"
+            aria-label="ค้นหารายการ หมวดหมู่ หรือจำนวนเงิน"
+            placeholder="ค้นหารายการ, หมวดหมู่, ยอดเงิน..."
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setVisibleLimit(PAGE_SIZE);
+            }}
+            className="input-field"
+            style={{ paddingLeft: '2.2rem', fontSize: '0.85rem', paddingTop: '0.5rem', paddingBottom: '0.5rem' }}
+          />
         </div>
 
-        {/* Sort Order Toggle */}
+        {/* Period Dropdown */}
+        <select
+          aria-label="เลือกช่วงเวลา"
+          value={filter.period}
+          onChange={(e) => {
+            SoundSynthesizer.playClickSound();
+            setVisibleLimit(PAGE_SIZE);
+            setFilter((prev) => ({
+              ...prev,
+              period: e.target.value as TimeFilterPeriod,
+            }));
+          }}
+          className="form-select"
+          style={{ width: 'auto', fontSize: '0.83rem', padding: '0.5rem 0.75rem' }}
+        >
+          {PERIOD_OPTIONS.map((p) => (
+            <option key={p.id} value={p.id}>
+              ช่วงเวลา: {p.label}
+            </option>
+          ))}
+        </select>
+
+        {/* Type Pills */}
+        <div
+          role="group"
+          aria-label="กรองตามประเภท"
+          className="sub-tabs"
+          style={{ padding: '0.2rem' }}
+        >
+          {(
+            [
+              { id: 'all', label: 'ทั้งหมด' },
+              { id: 'income', label: 'รายรับ' },
+              { id: 'expense', label: 'รายจ่าย' },
+            ] as const
+          ).map((t) => {
+            const isActive = activeType === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => {
+                  SoundSynthesizer.playClickSound();
+                  setVisibleLimit(PAGE_SIZE);
+                  setFilter((prev) => ({ ...prev, type: t.id }));
+                }}
+                className={`sub-tab-btn ${isActive ? 'active' : ''}`}
+                style={{
+                  padding: '0.32rem 0.68rem',
+                  fontSize: '0.8rem',
+                  color:
+                    isActive && t.id === 'income'
+                      ? 'var(--color-income)'
+                      : isActive && t.id === 'expense'
+                        ? 'var(--color-expense)'
+                        : undefined,
+                }}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Category Dropdown (filtered by active type) */}
+        <select
+          aria-label="กรองตามหมวดหมู่"
+          value={effectiveCategoryId}
+          onChange={(e) => {
+            SoundSynthesizer.playClickSound();
+            setSelectedCategoryId(e.target.value);
+            setVisibleLimit(PAGE_SIZE);
+          }}
+          className="form-select"
+          style={{ width: 'auto', minWidth: '150px', fontSize: '0.83rem', padding: '0.5rem 0.75rem' }}
+        >
+          <option value="all">
+            {activeType === 'income'
+              ? 'หมวดรายรับทั้งหมด'
+              : activeType === 'expense'
+                ? 'หมวดรายจ่ายทั้งหมด'
+                : 'หมวดหมู่ทั้งหมด'}
+          </option>
+          {availableCategories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {getCategoryEmoji(c.icon)} {c.name}
+            </option>
+          ))}
+        </select>
+
+        {/* Sort Toggle */}
         <button
           type="button"
-          onClick={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+          onClick={handleCycleSort}
+          aria-label={`เปลี่ยนการเรียงลำดับ ปัจจุบัน: ${currentSortLabel}`}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '0.375rem',
-            padding: '0.4rem 0.75rem',
-            borderRadius: 'var(--radius-md)',
-            backgroundColor: 'var(--bg-card)',
-            border: '1px solid var(--border-card)',
-            fontSize: '0.8125rem',
+            gap: '0.35rem',
+            padding: '0.5rem 0.75rem',
+            borderRadius: '10px',
+            backgroundColor: 'var(--bg-surface-2)',
+            border: '1px solid var(--border-color)',
+            fontSize: '0.8rem',
+            fontWeight: 500,
             color: 'var(--text-secondary)',
+            whiteSpace: 'nowrap',
           }}
         >
-          <ArrowUpDown size={14} />
-          <span>เรียงวันที่: {sortOrder === 'desc' ? 'ล่าสุดก่อน' : 'เก่าสุดก่อน'}</span>
+          <ArrowUpDown size={14} aria-hidden="true" />
+          <span>{currentSortLabel}</span>
         </button>
       </div>
 
-      {/* Transactions List */}
+      {/* Custom Date Inputs when Period = custom */}
+      {filter.period === 'custom' && (
+        <div
+          className="animate-fade-in"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.6rem',
+            padding: '0.65rem 0.85rem',
+            borderRadius: '10px',
+            backgroundColor: 'var(--bg-surface-2)',
+            marginBottom: '0.9rem',
+          }}
+        >
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <span>ตั้งแต่</span>
+            <input
+              type="date"
+              aria-label="วันที่เริ่มต้น"
+              value={filter.startDate || ''}
+              onChange={(e) =>
+                setFilter((prev) => ({ ...prev, startDate: e.target.value || undefined }))
+              }
+              className="input-field"
+              style={{ width: 'auto', padding: '0.3rem 0.6rem', fontSize: '0.8rem' }}
+            />
+          </label>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <span>ถึง</span>
+            <input
+              type="date"
+              aria-label="วันที่สิ้นสุด"
+              value={filter.endDate || ''}
+              onChange={(e) =>
+                setFilter((prev) => ({ ...prev, endDate: e.target.value || undefined }))
+              }
+              className="input-field"
+              style={{ width: 'auto', padding: '0.3rem 0.6rem', fontSize: '0.8rem' }}
+            />
+          </label>
+        </div>
+      )}
+
+      {/* Live Filtered Subtotal Strip */}
+      <div
+        data-testid="filtered-subtotal-strip"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          padding: '0.7rem 0.95rem',
+          borderRadius: '12px',
+          backgroundColor: 'var(--bg-surface-2)',
+          border: '1px solid var(--border-subtle)',
+          marginBottom: '1.1rem',
+          fontSize: '0.82rem',
+        }}
+      >
+        <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
+          ผลลัพธ์ที่กรอง:{' '}
+          <strong className="stat-number" style={{ color: 'var(--text-primary)' }}>
+            {filteredSummary.transactionCount.toLocaleString('th-TH')} รายการ
+          </strong>
+        </span>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+          <span>
+            <span style={{ color: 'var(--text-muted)' }}>รายรับ: </span>
+            <strong className="stat-number" style={{ color: 'var(--color-income)' }}>
+              +{formatThb(filteredSummary.totalIncome)}
+            </strong>
+          </span>
+          <span>
+            <span style={{ color: 'var(--text-muted)' }}>รายจ่าย: </span>
+            <strong className="stat-number" style={{ color: 'var(--color-expense)' }}>
+              -{formatThb(filteredSummary.totalExpense)}
+            </strong>
+          </span>
+          <span>
+            <span style={{ color: 'var(--text-muted)' }}>สุทธิ: </span>
+            <strong
+              className="stat-number"
+              style={{
+                color:
+                  filteredSummary.netBalance >= 0 ? 'var(--color-primary)' : 'var(--color-expense)',
+              }}
+            >
+              {filteredSummary.netBalance >= 0 ? '+' : ''}
+              {formatThb(filteredSummary.netBalance)}
+            </strong>
+          </span>
+        </div>
+      </div>
+
+      {/* Transactions Content */}
       {displayedTransactions.length === 0 ? (
         <div
           style={{
-            minHeight: '180px',
+            minHeight: '200px',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '0.5rem',
+            gap: '0.75rem',
             color: 'var(--text-muted)',
             padding: '2rem 1rem',
+            textAlign: 'center',
           }}
         >
-          <AlertCircle size={32} strokeWidth={1.5} />
-          <p style={{ fontSize: '0.9375rem' }}>ไม่พบรายการที่ตรงกับเงื่อนไข</p>
+          <AlertCircle size={34} strokeWidth={1.5} aria-hidden="true" />
+          <p style={{ fontSize: '0.925rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+            {transactions.length === 0
+              ? 'ยังไม่มีรายการรายรับ-รายจ่ายในระบบ'
+              : 'ไม่พบรายการที่ตรงกับตัวกรองที่เลือก'}
+          </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+            {hasActiveFilters && transactions.length > 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<RotateCcw size={14} aria-hidden="true" />}
+                onClick={handleResetFilters}
+              >
+                ล้างตัวกรอง
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              icon={<PlusCircle size={15} aria-hidden="true" />}
+              onClick={() => openQuickAdd()}
+            >
+              + บันทึกรายการ
+            </Button>
+          </div>
         </div>
-      ) : (
-        <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-          <table
-            style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              fontSize: '0.875rem',
-              textAlign: 'left',
-            }}
-          >
-            <thead>
-              <tr
+      ) : isDateGrouped ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+          {dateGroups.map((group) => (
+            <section key={group.date} aria-label={`รายการวันที่ ${group.label}`}>
+              {/* Date Group Header */}
+              <div
                 style={{
-                  borderBottom: '2px solid var(--border-subtle)',
-                  color: 'var(--text-muted)',
-                  fontSize: '0.75rem',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.5rem',
+                  padding: '0.2rem 0.25rem 0.5rem 0.25rem',
                 }}
               >
-                <th style={{ padding: '0.75rem 0.5rem', fontWeight: 600 }}>วันที่</th>
-                <th style={{ padding: '0.75rem 0.5rem', fontWeight: 600 }}>หมวดหมู่</th>
-                <th style={{ padding: '0.75rem 0.5rem', fontWeight: 600 }}>รายละเอียด</th>
-                <th style={{ padding: '0.75rem 0.5rem', fontWeight: 600, textAlign: 'right' }}>
-                  จำนวนเงิน
-                </th>
-                <th style={{ padding: '0.75rem 0.5rem', fontWeight: 600, textAlign: 'center', width: '90px' }}>
-                  จัดการ
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {displayedTransactions.map((tx) => {
-                const cat = categoryMap.get(tx.categoryId);
-                const isIncome = tx.type === 'income';
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.45rem' }}>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {group.label}
+                  </span>
+                  {group.subLabel && (
+                    <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                      {group.subLabel}
+                    </span>
+                  )}
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    ({group.items.length})
+                  </span>
+                </div>
 
-                return (
-                  <tr
-                    key={tx.id}
-                    style={{
-                      borderBottom: '1px solid var(--border-subtle)',
-                      transition: 'background-color 0.15s ease',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = 'var(--color-primary-bg)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = 'transparent';
-                    }}
-                  >
-                    {/* Date */}
-                    <td style={{ padding: '0.875rem 0.5rem', whiteSpace: 'nowrap', fontWeight: 500 }}>
-                      {tx.date}
-                    </td>
+                <span
+                  className="stat-number"
+                  style={{
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    color: group.dailyNet >= 0 ? 'var(--color-income)' : 'var(--color-expense)',
+                  }}
+                >
+                  สุทธิวัน {group.dailyNet >= 0 ? '+' : ''}
+                  {formatThb(group.dailyNet)}
+                </span>
+              </div>
 
-                    {/* Category Badge */}
-                    <td style={{ padding: '0.875rem 0.5rem' }}>
-                      <Badge
-                        label={cat?.name || 'ไม่ระบุ'}
-                        icon={cat?.icon || '📁'}
-                        color={cat?.color || '#94a3b8'}
-                        size="sm"
-                      />
-                    </td>
+              {/* Group Rows */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                {group.items.map((tx) => renderTransactionRow(tx, false))}
+              </div>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+          {visibleTransactions.map((tx) => renderTransactionRow(tx, true))}
+        </div>
+      )}
 
-                    {/* Description */}
-                    <td
-                      style={{
-                        padding: '0.875rem 0.5rem',
-                        color: tx.description ? 'var(--text-primary)' : 'var(--text-muted)',
-                      }}
-                    >
-                      {tx.description || '-'}
-                    </td>
+      {/* Pagination Footer */}
+      {displayedTransactions.length > 0 && (
+        <div
+          style={{
+            marginTop: '1.25rem',
+            paddingTop: '0.9rem',
+            borderTop: '1px solid var(--border-subtle)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+          }}
+        >
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            แสดง {visibleTransactions.length.toLocaleString('th-TH')} จาก{' '}
+            {displayedTransactions.length.toLocaleString('th-TH')} รายการ
+          </span>
 
-                    {/* Amount */}
-                    <td
-                      style={{
-                        padding: '0.875rem 0.5rem',
-                        textAlign: 'right',
-                        fontWeight: 700,
-                        whiteSpace: 'nowrap',
-                        color: isIncome ? 'var(--color-income)' : 'var(--color-expense)',
-                      }}
-                    >
-                      {isIncome ? '+' : '-'}
-                      {formatCurrency(tx.amount)}
-                    </td>
-
-                    {/* Action buttons */}
-                    <td style={{ padding: '0.875rem 0.5rem', textAlign: 'center' }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                        <button
-                          type="button"
-                          onClick={() => setEditingTx(tx)}
-                          aria-label="Edit transaction"
-                          style={{
-                            padding: '0.35rem',
-                            borderRadius: 'var(--radius-sm)',
-                            color: 'var(--text-secondary)',
-                            transition: 'color 0.15s ease',
-                          }}
-                          onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--color-primary)')}
-                          onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
-                        >
-                          <Edit2 size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingTx(tx)}
-                          aria-label="Delete transaction"
-                          style={{
-                            padding: '0.35rem',
-                            borderRadius: 'var(--radius-sm)',
-                            color: 'var(--text-secondary)',
-                            transition: 'color 0.15s ease',
-                          }}
-                          onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--color-expense)')}
-                          onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          {hasMore && (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<ChevronDown size={15} aria-hidden="true" />}
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                setVisibleLimit((prev) => prev + PAGE_SIZE);
+              }}
+            >
+              โหลดเพิ่มอีก {Math.min(PAGE_SIZE, remainingCount)} รายการ
+            </Button>
+          )}
         </div>
       )}
 

@@ -3,7 +3,7 @@
 import React from 'react';
 import { Calendar, Filter } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
-import { TimeFilterPeriod } from '../../types/analytics';
+import { TimeFilterPeriod, TransactionFilter } from '../../types/analytics';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 
 const PERIODS: { id: TimeFilterPeriod; label: string }[] = [
@@ -15,80 +15,101 @@ const PERIODS: { id: TimeFilterPeriod; label: string }[] = [
   { id: 'custom', label: 'กำหนดเอง' },
 ];
 
-export const TimeFilterBar: React.FC = () => {
-  const { filter, setFilter } = useFinance();
+export interface TimeFilterBarProps {
+  value?: TransactionFilter;
+  onChange?: (next: Partial<TransactionFilter>) => void;
+  hideTypeFilter?: boolean;
+  compact?: boolean;
+}
+
+export const TimeFilterBar: React.FC<TimeFilterBarProps> = ({
+  value,
+  onChange,
+  hideTypeFilter = false,
+  compact = false,
+}) => {
+  const { filter: globalFilter, setFilter: setGlobalFilter } = useFinance();
+
+  const isControlled = value !== undefined && onChange !== undefined;
+  const activeFilter = isControlled ? value : globalFilter;
+
+  const updateFilter = (patch: Partial<TransactionFilter>) => {
+    if (isControlled) {
+      onChange(patch);
+    } else {
+      setGlobalFilter((prev) => ({
+        ...prev,
+        ...patch,
+      }));
+    }
+  };
 
   const handlePeriodChange = (period: TimeFilterPeriod) => {
     SoundSynthesizer.playClickSound();
-    setFilter((prev) => ({
-      ...prev,
-      period,
-    }));
+    updateFilter({ period });
   };
 
   return (
     <div
-      className="glass-card"
+      className="fintech-card"
+      data-testid="time-filter-bar"
       style={{
-        padding: '0.75rem 1.25rem',
-        marginBottom: '1.5rem',
+        padding: compact ? '0.65rem 0.9rem' : '0.75rem 1.125rem',
+        marginBottom: compact ? '1rem' : '1.25rem',
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: '0.85rem',
-        borderRadius: 'var(--radius-pill)',
+        gap: '0.75rem',
+        borderRadius: '14px',
       }}
     >
-      {/* Period Selection Segmented Pills */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+      {/* Period Selection Segmented Controls */}
+      <div
+        role="group"
+        aria-label="เลือกช่วงเวลา"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.35rem',
+          flexWrap: 'wrap',
+        }}
+      >
         <div
           style={{
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
-            gap: '0.375rem',
+            gap: '0.35rem',
             color: 'var(--text-secondary)',
             fontSize: '0.8125rem',
             fontWeight: 600,
-            marginRight: '0.35rem',
+            marginRight: '0.25rem',
           }}
         >
-          <Calendar size={15} color="var(--color-primary)" />
+          <Calendar size={15} color="var(--color-primary)" aria-hidden="true" />
           <span>ช่วงเวลา:</span>
         </div>
+
         {PERIODS.map((p) => {
-          const isActive = filter.period === p.id;
+          const isActive = activeFilter.period === p.id;
           return (
             <button
               key={p.id}
               type="button"
+              aria-pressed={isActive}
               onClick={() => handlePeriodChange(p.id)}
+              data-testid={`period-btn-${p.id}`}
               style={{
-                padding: '0.35rem 0.85rem',
-                borderRadius: 'var(--radius-pill)',
+                padding: '0.375rem 0.8rem',
+                borderRadius: '10px',
                 fontSize: '0.8125rem',
                 fontWeight: isActive ? 600 : 500,
-                backgroundColor: isActive ? 'var(--color-primary-gradient)' : 'rgba(148, 163, 184, 0.12)',
-                background: isActive ? 'var(--color-primary-gradient)' : 'rgba(148, 163, 184, 0.12)',
+                backgroundColor: isActive ? 'var(--color-primary)' : 'var(--bg-surface-2)',
                 color: isActive ? '#ffffff' : 'var(--text-secondary)',
-                border: isActive
-                  ? '1px solid transparent'
-                  : '1px solid var(--border-subtle)',
-                boxShadow: isActive ? '0 2px 10px rgba(99, 102, 241, 0.4)' : 'none',
-                transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
+                border: isActive ? '1px solid var(--color-primary)' : '1px solid transparent',
+                boxShadow: isActive ? 'var(--shadow-xs)' : 'none',
+                transition: 'background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease',
                 cursor: 'pointer',
-              }}
-              onMouseEnter={(e) => {
-                if (!isActive) {
-                  e.currentTarget.style.color = 'var(--text-primary)';
-                  e.currentTarget.style.backgroundColor = 'rgba(99, 102, 241, 0.15)';
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (!isActive) {
-                  e.currentTarget.style.color = 'var(--text-secondary)';
-                  e.currentTarget.style.backgroundColor = 'rgba(148, 163, 184, 0.12)';
-                }
               }}
             >
               {p.label}
@@ -98,7 +119,7 @@ export const TimeFilterBar: React.FC = () => {
       </div>
 
       {/* Custom Date Range Picker (shown when custom is selected) */}
-      {filter.period === 'custom' && (
+      {activeFilter.period === 'custom' && (
         <div
           className="animate-fade-in"
           style={{
@@ -108,62 +129,94 @@ export const TimeFilterBar: React.FC = () => {
             flexWrap: 'wrap',
           }}
         >
-          <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>ตั้งแต่:</span>
-          <input
-            type="date"
-            value={filter.startDate || ''}
-            onChange={(e) =>
-              setFilter((prev) => ({
-                ...prev,
-                startDate: e.target.value || undefined,
-              }))
-            }
-            className="form-input"
-            style={{ width: 'auto', padding: '0.3rem 0.6rem', fontSize: '0.8125rem', borderRadius: 'var(--radius-pill)' }}
-          />
-          <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>ถึง:</span>
-          <input
-            type="date"
-            value={filter.endDate || ''}
-            onChange={(e) =>
-              setFilter((prev) => ({
-                ...prev,
-                endDate: e.target.value || undefined,
-              }))
-            }
-            className="form-input"
-            style={{ width: 'auto', padding: '0.3rem 0.6rem', fontSize: '0.8125rem', borderRadius: 'var(--radius-pill)' }}
-          />
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              fontSize: '0.8125rem',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <span>ตั้งแต่</span>
+            <input
+              type="date"
+              aria-label="วันที่เริ่มต้น"
+              value={activeFilter.startDate || ''}
+              onChange={(e) =>
+                updateFilter({
+                  startDate: e.target.value || undefined,
+                })
+              }
+              className="input-field"
+              style={{
+                width: 'auto',
+                padding: '0.325rem 0.65rem',
+                fontSize: '0.8125rem',
+                borderRadius: '10px',
+              }}
+            />
+          </label>
+
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              fontSize: '0.8125rem',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <span>ถึง</span>
+            <input
+              type="date"
+              aria-label="วันที่สิ้นสุด"
+              value={activeFilter.endDate || ''}
+              onChange={(e) =>
+                updateFilter({
+                  endDate: e.target.value || undefined,
+                })
+              }
+              className="input-field"
+              style={{
+                width: 'auto',
+                padding: '0.325rem 0.65rem',
+                fontSize: '0.8125rem',
+                borderRadius: '10px',
+              }}
+            />
+          </label>
         </div>
       )}
 
-      {/* Type Filter Dropdown */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-        <Filter size={15} color="var(--text-muted)" />
-        <select
-          value={filter.type || 'all'}
-          onChange={(e) => {
-            SoundSynthesizer.playClickSound();
-            setFilter((prev) => ({
-              ...prev,
-              type: e.target.value as 'all' | 'income' | 'expense',
-            }));
-          }}
-          className="form-select"
-          style={{
-            width: 'auto',
-            padding: '0.35rem 0.85rem',
-            fontSize: '0.8125rem',
-            borderRadius: 'var(--radius-pill)',
-            border: '1px solid var(--border-card)',
-            cursor: 'pointer',
-          }}
-        >
-          <option value="all">ประเภท: ทั้งหมด</option>
-          <option value="income">เฉพาะรายรับ</option>
-          <option value="expense">เฉพาะรายจ่าย</option>
-        </select>
-      </div>
+      {/* Optional Type Filter Dropdown */}
+      {!hideTypeFilter && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <Filter size={15} color="var(--text-muted)" aria-hidden="true" />
+          <select
+            aria-label="กรองตามประเภทธุรกรรม"
+            value={activeFilter.type || 'all'}
+            onChange={(e) => {
+              SoundSynthesizer.playClickSound();
+              updateFilter({
+                type: e.target.value as 'all' | 'income' | 'expense',
+              });
+            }}
+            className="form-select"
+            style={{
+              width: 'auto',
+              padding: '0.375rem 0.8rem',
+              fontSize: '0.8125rem',
+              borderRadius: '10px',
+              cursor: 'pointer',
+            }}
+          >
+            <option value="all">ประเภท: ทั้งหมด</option>
+            <option value="income">เฉพาะรายรับ</option>
+            <option value="expense">เฉพาะรายจ่าย</option>
+          </select>
+        </div>
+      )}
     </div>
   );
 };

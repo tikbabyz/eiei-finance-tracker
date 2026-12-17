@@ -1,20 +1,84 @@
 'use client';
 
 import React from 'react';
-import { TransactionForm } from './TransactionForm';
+import { PlusCircle, Repeat, ArrowLeftRight } from 'lucide-react';
+import { useFinance } from '../../context/FinanceContext';
+import { Button } from '../ui/Button';
 import { TransactionTable } from './TransactionTable';
-import { TimeFilterBar } from '../dashboard/TimeFilterBar';
+import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 
 export const TransactionsView: React.FC = () => {
+  const { openQuickAdd, setActiveTab, recurringTransactions, transactions } = useFinance();
+  const activeRecurringCount = recurringTransactions.filter((r) => r.isActive).length;
+
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column' }}>
-      {/* 1. Transaction Input Form */}
-      <TransactionForm />
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      {/* Compact Transactions Action Header */}
+      <div
+        className="fintech-card"
+        style={{
+          padding: '1rem 1.25rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '0.85rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+          <div
+            style={{
+              width: '38px',
+              height: '38px',
+              borderRadius: '11px',
+              backgroundColor: 'var(--color-primary-bg)',
+              color: 'var(--color-primary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <ArrowLeftRight size={19} aria-hidden="true" />
+          </div>
+          <div>
+            <h2 style={{ fontSize: '1.08rem', fontWeight: 700, margin: 0 }}>
+              ประวัติรายการธุรกรรม
+            </h2>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
+              ทั้งหมด {transactions.length.toLocaleString('th-TH')} รายการในระบบ • กดปุ่ม N เพื่อบันทึกด่วนได้ทุกหน้า
+            </p>
+          </div>
+        </div>
 
-      {/* 2. Filter Bar */}
-      <TimeFilterBar />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Repeat size={15} color="var(--color-primary)" aria-hidden="true" />}
+            onClick={() => {
+              SoundSynthesizer.playClickSound();
+              setActiveTab('planner');
+            }}
+          >
+            จัดการรายการประจำ{activeRecurringCount > 0 ? ` (${activeRecurringCount})` : ''}
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            icon={<PlusCircle size={17} aria-hidden="true" />}
+            onClick={() => {
+              SoundSynthesizer.playClickSound();
+              openQuickAdd();
+            }}
+            data-testid="transactions-quick-add-btn"
+          >
+            บันทึกรายการด่วน
+          </Button>
+        </div>
+      </div>
 
-      {/* 3. Transaction Data Table */}
+      {/* Unified Filtered Transaction Table & List */}
       <TransactionTable />
     </div>
   );

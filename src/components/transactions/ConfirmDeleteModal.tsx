@@ -7,7 +7,7 @@ import { Button } from '../ui/Button';
 import { Transaction } from '../../types/transaction';
 import { Category } from '../../types/category';
 import { CategoryIcon } from '../ui/CategoryIcon';
-
+import { formatThaiDateAD } from '../../utils/dateUtils';
 
 export interface ConfirmDeleteModalProps {
   isOpen: boolean;
@@ -42,7 +42,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
       onClose={onClose}
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-expense)' }}>
-          <AlertTriangle size={20} />
+          <AlertTriangle size={20} aria-hidden="true" />
           <span>ยืนยันการลบรายการ</span>
         </div>
       }
@@ -55,7 +55,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
             variant="danger"
             isLoading={isLoading}
             onClick={onConfirm}
-            icon={<Trash2 size={16} />}
+            icon={<Trash2 size={16} aria-hidden="true" />}
           >
             ยืนยันการลบ
           </Button>
@@ -63,36 +63,39 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <p style={{ fontSize: '0.925rem', color: 'var(--text-secondary)' }}>
-          คุณแน่ใจหรือไม่ว่าต้องการลบรายการนี้? การดำเนินการนี้ไม่สามารถยกเลิกได้
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+          คุณแน่ใจหรือไม่ว่าต้องการลบรายการนี้? การดำเนินการนี้ไม่สามารถย้อนกลับได้
         </p>
 
         <div
           style={{
             padding: '1rem',
-            borderRadius: 'var(--radius-md)',
+            borderRadius: '12px',
             backgroundColor: 'var(--color-expense-bg)',
             border: '1px solid var(--color-expense-border)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.5rem',
+            gap: '0.55rem',
             fontSize: '0.875rem',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
             <span style={{ color: 'var(--text-muted)' }}>วันที่:</span>
-            <span style={{ fontWeight: 500 }}>{transaction.date}</span>
+            <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
+              {formatThaiDateAD(transaction.date)}
+            </span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
             <span style={{ color: 'var(--text-muted)' }}>หมวดหมู่:</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontWeight: 500 }}>
               <CategoryIcon icon={category?.icon || ''} size={16} color={category?.color} />
               <span>{category?.name || 'ไม่ระบุ'}</span>
             </span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
             <span style={{ color: 'var(--text-muted)' }}>จำนวนเงิน:</span>
             <span
+              className="stat-number"
               style={{
                 fontWeight: 700,
                 color: transaction.type === 'income' ? 'var(--color-income)' : 'var(--color-expense)',
@@ -103,9 +106,11 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
             </span>
           </div>
           {transaction.description && (
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
               <span style={{ color: 'var(--text-muted)' }}>รายละเอียด:</span>
-              <span style={{ color: 'var(--text-primary)' }}>{transaction.description}</span>
+              <span style={{ color: 'var(--text-primary)', textAlign: 'right' }}>
+                {transaction.description}
+              </span>
             </div>
           )}
         </div>

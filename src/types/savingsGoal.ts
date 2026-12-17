@@ -21,11 +21,18 @@ export const SavingsGoalSchema = z.object({
 
 export type SavingsGoal = z.infer<typeof SavingsGoalSchema>;
 
-export const CreateSavingsGoalSchema = z.object({
+const SavingsGoalFieldsBaseSchema = z.object({
   name: z.string().min(1, 'กรุณาระบุชื่อเป้าหมาย').max(60),
   targetAmount: z.number().positive('ยอดเป้าหมายต้องมากกว่า 0').max(999999999.99),
-  currentAmount: z.number().nonnegative().max(999999999.99).optional().default(0),
+  currentAmount: z.number().nonnegative().max(999999999.99),
   deadline: CalendarDateSchema.optional(),
+  color: z.string().min(1),
+  icon: z.string().min(1),
+  notes: z.string().max(255),
+});
+
+export const CreateSavingsGoalSchema = SavingsGoalFieldsBaseSchema.extend({
+  currentAmount: z.number().nonnegative().max(999999999.99).optional().default(0),
   color: z.string().min(1).default('#10b981'),
   icon: z.string().min(1).default('PiggyBank'),
   notes: z.string().max(255).optional().default(''),
@@ -34,7 +41,7 @@ export const CreateSavingsGoalSchema = z.object({
 export const CreateSavingsGoalDTOSchema = CreateSavingsGoalSchema;
 export type CreateSavingsGoalDTO = z.input<typeof CreateSavingsGoalSchema>;
 
-export const UpdateSavingsGoalSchema = CreateSavingsGoalSchema.partial().extend({
+export const UpdateSavingsGoalSchema = SavingsGoalFieldsBaseSchema.partial().extend({
   deadline: CalendarDateSchema.nullable().optional(),
 });
 
