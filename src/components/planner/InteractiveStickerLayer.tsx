@@ -431,6 +431,9 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
               width: `${visualSize}px`,
               height: `${visualSize}px`,
               transform: `translate(-50%, -50%) rotate(${activeRotation}deg)`,
+              userSelect: 'none',
+              WebkitUserSelect: 'none',
+              touchAction: 'none',
             }}
             onPointerDown={(e) => beginSession('move', sticker, e)}
             onPointerMove={handlePointerMove}
@@ -482,6 +485,11 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
                   className="mochi-sticker-handle mochi-sticker-handle-rotate"
                   title="ลากเพื่อหมุน"
                   aria-label="ลากเพื่อหมุนสติกเกอร์"
+                  style={{
+                    userSelect: 'none',
+                    WebkitUserSelect: 'none',
+                    touchAction: 'none',
+                  }}
                   onPointerDown={(e) => beginSession('rotate', sticker, e)}
                   onPointerMove={handlePointerMove}
                   onPointerUp={(e) => endSession(e, true)}
@@ -497,6 +505,11 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
                   className="mochi-sticker-handle mochi-sticker-handle-delete"
                   title="ลบสติกเกอร์"
                   aria-label="ลบสติกเกอร์ชิ้นนี้"
+                  style={{
+                    userSelect: 'none',
+                    WebkitUserSelect: 'none',
+                    touchAction: 'none',
+                  }}
                   onPointerDown={(e) => {
                     e.stopPropagation();
                   }}
@@ -516,6 +529,11 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
                   className="mochi-sticker-handle mochi-sticker-handle-resize"
                   title="ลากเพื่อย่อ-ขยาย (สูงสุด 5 เท่า)"
                   aria-label="ลากเพื่อย่อ-ขยายสติกเกอร์"
+                  style={{
+                    userSelect: 'none',
+                    WebkitUserSelect: 'none',
+                    touchAction: 'none',
+                  }}
                   onPointerDown={(e) => beginSession('resize', sticker, e)}
                   onPointerMove={handlePointerMove}
                   onPointerUp={(e) => endSession(e, true)}
