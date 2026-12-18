@@ -379,4 +379,71 @@ describe('CashflowPlannerEngine', () => {
     expect(upcoming[0].date).toBe('2027-01-05');
     expect(upcoming[0].amount).toBe(1850);
   });
+
+  it('does not flag uncompleted past daily tasks or recurring income as overdue, while still flagging unpaid past debt_due and recurring_expense', () => {
+    const pastUncompletedTask: PlannerTask = {
+      id: 'task-past-uncompleted',
+      title: 'จัดโต๊ะทำงาน',
+      date: '2026-10-08',
+      lifeCategory: 'personal',
+      priority: 'medium',
+      isCompleted: false,
+      estimatedCost: 500,
+      createdAt: '2026-10-01T00:00:00Z',
+      updatedAt: '2026-10-01T00:00:00Z',
+    };
+
+    const pastRecurringIncome: RecurringTransaction = {
+      id: 'rec-past-income',
+      name: 'ค่าขนมรายเดือน',
+      type: 'income',
+      amount: 3000,
+      categoryId: 'cat-inc-salary',
+      frequency: 'monthly',
+      dayOfMonth: 7,
+      startDate: '2026-01-01',
+      isActive: true,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+
+    const calendar = buildMonthlyCashflowCalendar('2026-10', {
+      transactions: [],
+      recurringTransactions: [
+        pastRecurringIncome,
+        recurringTransactions[1], // rec-rent on Oct 5 (unpaid recurring_expense)
+      ],
+      debts: [debts[1]], // debt-phone on Oct 10 (unpaid debt_due)
+      plannerTasks: [pastUncompletedTask],
+      categories: DEFAULT_CATEGORIES,
+      todayStr: '2026-10-15',
+    });
+
+    // Past uncompleted daily_task (Oct 8) must NEVER trigger hasOverdue or overdueItems
+    const taskDayCell = calendar.days[7]; // Oct 8
+    expect(taskDayCell.date).toBe('2026-10-08');
+    expect(taskDayCell.taskCount).toBe(1);
+    expect(taskDayCell.hasOverdue).toBe(false);
+
+    // Past unpaid recurring_income (Oct 7) must NEVER trigger hasOverdue or overdueItems
+    const incomeDayCell = calendar.days[6]; // Oct 7
+    expect(incomeDayCell.date).toBe('2026-10-07');
+    expect(incomeDayCell.hasOverdue).toBe(false);
+
+    // Past unpaid recurring_expense (Oct 5) and debt_due (Oct 10) MUST trigger hasOverdue and appear in overdueItems
+    const rentDayCell = calendar.days[4]; // Oct 5
+    expect(rentDayCell.date).toBe('2026-10-05');
+    expect(rentDayCell.hasOverdue).toBe(true);
+
+    const debtDayCell = calendar.days[9]; // Oct 10
+    expect(debtDayCell.date).toBe('2026-10-10');
+    expect(debtDayCell.hasOverdue).toBe(true);
+
+    expect(calendar.overdueItems.map((item) => item.sourceId)).toEqual([
+      'rec-rent',
+      'debt-phone',
+    ]);
+    expect(calendar.overdueItems.some((item) => item.kind === 'daily_task')).toBe(false);
+    expect(calendar.overdueItems.some((item) => item.kind === 'recurring_income')).toBe(false);
+  });
 });

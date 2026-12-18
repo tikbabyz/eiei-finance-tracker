@@ -63,6 +63,13 @@ function resolveScheduledStatus(date: string, asOfDate: string): PlannedItemStat
   return 'upcoming';
 }
 
+function isOverdueFinancialCommitment(item: PlannedCashflowItem): boolean {
+  return (
+    item.status === 'overdue' &&
+    (item.kind === 'recurring_expense' || item.kind === 'debt_due')
+  );
+}
+
 function sortPlannedItems(items: PlannedCashflowItem[]): PlannedCashflowItem[] {
   return [...items].sort((a, b) => {
     const dateCmp = a.date.localeCompare(b.date);
@@ -345,7 +352,7 @@ export class CashflowPlannerEngine {
       let hasDebtDue = false;
 
       for (const item of dayItems) {
-        if (item.status === 'overdue') {
+        if (isOverdueFinancialCommitment(item)) {
           hasOverdue = true;
         }
         if (item.kind === 'debt_due') {
@@ -491,7 +498,7 @@ export class CashflowPlannerEngine {
       actualIncomeToDate + totalPlannedInflow - (actualExpenseToDate + totalPlannedOutflow)
     );
 
-    const overdueItems = sortPlannedItems(allItems.filter((item) => item.status === 'overdue'));
+    const overdueItems = sortPlannedItems(allItems.filter(isOverdueFinancialCommitment));
     const upcomingNext7Days = this.getUpcomingCommitments(7, {
       ...input,
       todayStr: asOfDate,
