@@ -1,0 +1,850 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import {
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  CreditCard,
+  Plus,
+  Repeat,
+  SmilePlus,
+  X,
+} from 'lucide-react';
+import { useFinance } from '../../context/FinanceContext';
+import { CashflowPlannerEngine } from '../../services/analytics/CashflowPlannerEngine';
+import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+import { Modal } from '../ui/Modal';
+import { MochiSticker, MochiStickerPackSheet } from './MochiStickers';
+import { LIFE_CATEGORY_META, PlannerTaskModal } from './PlannerTaskModal';
+import {
+  CalendarDayCell,
+  LifeCategory,
+  MAX_STICKERS_PER_DAY,
+  MochiStickerId,
+  PlannedCashflowItem,
+} from '../../types/planner';
+import {
+  addDays,
+  formatThaiDateAD,
+  parseLocalDate,
+  round2,
+} from '../../utils/dateUtils';
+
+const THAI_WEEKDAYS_SHORT = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'] as const;
+const THAI_MONTHS_SHORT = [
+  'ม.ค.',
+  'ก.พ.',
+  'มี.ค.',
+  'เม.ย.',
+  'พ.ค.',
+  'มิ.ย.',
+  'ก.ค.',
+  'ส.ค.',
+  'ก.ย.',
+  'ต.ค.',
+  'พ.ย.',
+  'ธ.ค.',
+] as const;
+
+function getTaskPillClass(lifeCategory?: LifeCategory): string {
+  switch (lifeCategory) {
+    case 'work':
+      return 'mochi-pill-lavender';
+    case 'health':
+      return 'mochi-pill-mint';
+    case 'errand':
+      return 'mochi-pill-butter';
+    case 'finance':
+      return 'mochi-pill-sky';
+    case 'personal':
+    case 'family':
+      return 'mochi-pill-pink';
+    default:
+      return 'mochi-pill-lavender';
+  }
+}
+
+function getCommitmentPillClass(item: PlannedCashflowItem): string {
+  if (item.kind === 'recurring_income') return 'mochi-pill-mint';
+  if (item.kind === 'debt_due') return 'mochi-pill-pink';
+  return 'mochi-pill-butter';
+}
+
+function formatShortDayMonth(dateStr: string): string {
+  const monthIdx = Number.parseInt(dateStr.slice(5, 7), 10) - 1;
+  const dayNum = Number.parseInt(dateStr.slice(8, 10), 10);
+  return `${dayNum} ${THAI_MONTHS_SHORT[monthIdx] ?? ''}`;
+}
+
+export interface WeeklyMochiSpreadProps {
+  todayStr: string;
+}
+
+export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }) => {
+  const {
+    transactions,
+    recurringTransactions,
+    debts,
+    plannerTasks,
+    categories,
+    salaryPlan,
+    budgets,
+    savingsGoals,
+    plannerJournal,
+    setWeekStartsOnMonday,
+    toggleDaySticker,
+    clearDayStickers,
+    addPlannerTask,
+    togglePlannerTask,
+    addTransaction,
+    recordDebtPayment,
+  } = useFinance();
+
+  const [weekAnchorDate, setWeekAnchorDate] = useState<string>(todayStr);
+  const [selectedDate, setSelectedDate] = useState<string>(todayStr);
+  const [stickerModalDate, setStickerModalDate] = useState<string | null>(null);
+  const [taskModalDate, setTaskModalDate] = useState<string | null>(null);
+  const [quickAddDate, setQuickAddDate] = useState<string | null>(null);
+  const [quickAddTitle, setQuickAddTitle] = useState<string>('');
+  const [isSubmittingQuickAdd, setIsSubmittingQuickAdd] = useState<boolean>(false);
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
+
+  const weekStartsOnMonday = plannerJournal.weekStartsOnMonday;
+
+  const weekDates = useMemo(() => {
+    const anchor = parseLocalDate(weekAnchorDate);
+    const dow = anchor.getDay(); // 0=Sun..6=Sat
+    const offsetToStart = weekStartsOnMonday ? (dow + 6) % 7 : dow;
+    const startDate = addDays(weekAnchorDate, -offsetToStart);
+    return Array.from({ length: 7 }, (_, idx) => addDays(startDate, idx));
+  }, [weekAnchorDate, weekStartsOnMonday]);
+
+  const weekRangeLabel = useMemo(() => {
+    const first = weekDates[0];
+    const last = weekDates[6];
+    const firstYear = first.slice(0, 4);
+    const lastYear = last.slice(0, 4);
+    if (firstYear === lastYear) {
+      return `${formatShortDayMonth(first)} – ${formatShortDayMonth(last)} ${lastYear}`;
+    }
+    return `${formatThaiDateAD(first)} – ${formatThaiDateAD(last)}`;
+  }, [weekDates]);
+
+  const isCurrentWeek = weekDates.includes(todayStr);
+
+  // Build calendar cells for the 1 or 2 months covered by this 7-day window
+  const dayCellByDate = useMemo(() => {
+    const uniqueMonths = Array.from(new Set(weekDates.map((d) => d.slice(0, 7))));
+    const map = new Map<string, CalendarDayCell>();
+
+    for (const monthStr of uniqueMonths) {
+      const targetBudget = budgets.find((b) => b.month === monthStr);
+      const cal = CashflowPlannerEngine.buildMonthlyCashflowCalendar(monthStr, {
+        transactions,
+        recurringTransactions,
+        debts,
+        plannerTasks,
+        categories,
+        salaryPlan,
+        monthlyBudget: targetBudget,
+        savingsGoals,
+        todayStr,
+      });
+      for (const cell of cal.days) {
+        map.set(cell.date, cell);
+      }
+    }
+
+    return map;
+  }, [
+    weekDates,
+    budgets,
+    transactions,
+    recurringTransactions,
+    debts,
+    plannerTasks,
+    categories,
+    salaryPlan,
+    savingsGoals,
+    todayStr,
+  ]);
+
+  const weeklySummary = useMemo(() => {
+    let totalTasks = 0;
+    let completedTasks = 0;
+    let totalActualExpense = 0;
+    let unpaidCommitments = 0;
+
+    for (const date of weekDates) {
+      const cell = dayCellByDate.get(date);
+      if (!cell) continue;
+      totalTasks += cell.taskCount;
+      completedTasks += cell.completedTaskCount;
+      totalActualExpense = round2(totalActualExpense + cell.actualOutflow);
+      unpaidCommitments += cell.items.filter(
+        (it) =>
+          (it.kind === 'debt_due' || it.kind === 'recurring_expense') &&
+          it.status !== 'paid'
+      ).length;
+    }
+
+    return { totalTasks, completedTasks, totalActualExpense, unpaidCommitments };
+  }, [weekDates, dayCellByDate]);
+
+  const handleToggleWeekStart = () => {
+    SoundSynthesizer.playClickSound();
+    setWeekStartsOnMonday(!weekStartsOnMonday);
+  };
+
+  const handleQuickAddSubmit = async (e: React.FormEvent, dateStr: string) => {
+    e.preventDefault();
+    const trimmed = quickAddTitle.trim();
+    if (!trimmed) return;
+
+    setIsSubmittingQuickAdd(true);
+    SoundSynthesizer.playClickSound();
+    try {
+      const ok = await addPlannerTask({
+        title: trimmed,
+        date: dateStr,
+        lifeCategory: 'personal',
+        priority: 'medium',
+        isCompleted: false,
+      });
+      if (ok) {
+        setQuickAddTitle('');
+        setQuickAddDate(null);
+      }
+    } finally {
+      setIsSubmittingQuickAdd(false);
+    }
+  };
+
+  const handleMarkCommitmentPaid = async (item: PlannedCashflowItem) => {
+    if (item.status === 'paid') return;
+    setBusyItemId(item.id);
+    SoundSynthesizer.playCoinSound();
+    try {
+      if (item.kind === 'debt_due') {
+        await recordDebtPayment(item.sourceId, item.amount, true);
+      } else if (item.kind === 'recurring_expense' || item.kind === 'recurring_income') {
+        const txType = item.kind === 'recurring_income' ? 'income' : 'expense';
+        const fallbackCat =
+          categories.find((c) => c.id === item.categoryId)?.id ||
+          categories.find((c) => c.type === txType)?.id ||
+          '';
+        if (fallbackCat) {
+          await addTransaction({
+            type: txType,
+            amount: item.amount,
+            categoryId: fallbackCat,
+            date: item.date,
+            description: `${item.title} [รายการประจำ]`,
+          });
+        }
+      }
+    } finally {
+      setBusyItemId(null);
+    }
+  };
+
+  const handleToggleSticker = (dateStr: string, stickerId: MochiStickerId) => {
+    SoundSynthesizer.playClickSound();
+    toggleDaySticker(dateStr, stickerId);
+  };
+
+  const handleClearStickers = (dateStr: string) => {
+    SoundSynthesizer.playClickSound();
+    clearDayStickers(dateStr);
+  };
+
+  const activeStickerList = stickerModalDate
+    ? plannerJournal.dayStickers[stickerModalDate] ?? []
+    : [];
+
+  return (
+    <div className="mochi-notebook">
+      <div className="mochi-weekly-spread">
+        {/* Weekly Spread Header */}
+        <div className="mochi-page-header">
+          <div className="mochi-page-title-wrap">
+            <MochiSticker id="mochi_happy" size={32} decorative />
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <h2 className="mochi-page-title" style={{ margin: 0 }}>
+                  แผนรายสัปดาห์
+                </h2>
+                <span className="mochi-page-year-pill">{weekRangeLabel}</span>
+              </div>
+              <p
+                style={{
+                  margin: '0.18rem 0 0 0',
+                  fontSize: '0.76rem',
+                  color: 'var(--mochi-ink-soft)',
+                }}
+              >
+                เสร็จแล้ว {weeklySummary.completedTasks}/{weeklySummary.totalTasks} แผน · ใช้จ่ายจริงในสัปดาห์{' '}
+                <strong style={{ color: 'var(--mochi-expense)' }}>
+                  ฿{weeklySummary.totalActualExpense.toLocaleString('th-TH')}
+                </strong>
+                {weeklySummary.unpaidCommitments > 0 && (
+                  <>
+                    {' '}
+                    · บิลรอจ่าย{' '}
+                    <strong style={{ color: 'var(--mochi-warning)' }}>
+                      {weeklySummary.unpaidCommitments} รายการ
+                    </strong>
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="mochi-toolbar-group">
+            <button
+              type="button"
+              className="mochi-btn mochi-btn-sm"
+              onClick={handleToggleWeekStart}
+              title="สลับวันเริ่มต้นสัปดาห์ระหว่างวันจันทร์และวันอาทิตย์"
+            >
+              <CalendarDays size={13} />
+              <span>{weekStartsOnMonday ? 'เริ่ม จ.' : 'เริ่ม อา.'}</span>
+            </button>
+
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+              <button
+                type="button"
+                className="mochi-btn mochi-btn-sm"
+                onClick={() => {
+                  SoundSynthesizer.playClickSound();
+                  setWeekAnchorDate((prev) => addDays(prev, -7));
+                }}
+                aria-label="สัปดาห์ก่อนหน้า"
+              >
+                <ChevronLeft size={14} />
+                <span>สัปดาห์ก่อน</span>
+              </button>
+
+              <button
+                type="button"
+                className={`mochi-btn mochi-btn-sm ${isCurrentWeek ? 'mochi-btn-soft' : ''}`}
+                onClick={() => {
+                  SoundSynthesizer.playClickSound();
+                  setWeekAnchorDate(todayStr);
+                  setSelectedDate(todayStr);
+                }}
+              >
+                สัปดาห์นี้
+              </button>
+
+              <button
+                type="button"
+                className="mochi-btn mochi-btn-sm"
+                onClick={() => {
+                  SoundSynthesizer.playClickSound();
+                  setWeekAnchorDate((prev) => addDays(prev, 7));
+                }}
+                aria-label="สัปดาห์ถัดไป"
+              >
+                <span>สัปดาห์ถัดไป</span>
+                <ChevronRight size={14} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* 7-Day Pastel Weekly Grid */}
+        <div className="mochi-weekly-grid">
+          {weekDates.map((dateStr) => {
+            const parsed = parseLocalDate(dateStr);
+            const weekdayShort = THAI_WEEKDAYS_SHORT[parsed.getDay()];
+            const isWeekend = parsed.getDay() === 0 || parsed.getDay() === 6;
+            const isToday = dateStr === todayStr;
+            const isSelected = dateStr === selectedDate;
+
+            const cell = dayCellByDate.get(dateStr);
+            const dayStickers = plannerJournal.dayStickers[dateStr] ?? [];
+
+            const dayTasks = plannerTasks
+              .filter((t) => t.date === dateStr)
+              .sort((a, b) => {
+                if (a.isCompleted !== b.isCompleted) return a.isCompleted ? 1 : -1;
+                const tA = a.time ?? '99:99';
+                const tB = b.time ?? '99:99';
+                return tA.localeCompare(tB);
+              });
+
+            const dayCommitments = (cell?.items ?? []).filter(
+              (item) =>
+                item.kind === 'debt_due' ||
+                item.kind === 'recurring_expense' ||
+                item.kind === 'recurring_income'
+            );
+
+            const actualOutflow = cell?.actualOutflow ?? 0;
+            const actualInflow = cell?.actualInflow ?? 0;
+            const isAddingHere = quickAddDate === dateStr;
+
+            return (
+              <div
+                key={dateStr}
+                className={`mochi-weekly-col ${isToday ? 'is-today' : ''} ${
+                  isSelected && !isToday ? 'is-selected' : ''
+                }`.trim()}
+                onClick={() => setSelectedDate(dateStr)}
+              >
+                {/* Pastel Column Header */}
+                <div className="mochi-weekly-col-head">
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.32rem' }}>
+                      <span
+                        style={{
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          color: isWeekend ? 'var(--mochi-pink-deep)' : 'var(--mochi-ink-soft)',
+                        }}
+                      >
+                        {weekdayShort}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '0.84rem',
+                          fontWeight: 700,
+                          color: 'var(--mochi-ink-strong)',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {formatShortDayMonth(dateStr)}
+                      </span>
+                    </div>
+                    {isToday && (
+                      <span
+                        className="mochi-pill mochi-pill-pink"
+                        style={{ marginTop: '0.2rem', fontSize: '0.62rem' }}
+                      >
+                        วันนี้ ✿
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    className="mochi-icon-btn"
+                    style={{ width: '28px', height: '28px' }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      SoundSynthesizer.playClickSound();
+                      setStickerModalDate(dateStr);
+                    }}
+                    title={`แปะสติกเกอร์วันที่ ${formatShortDayMonth(dateStr)}`}
+                    aria-label={`แปะสติกเกอร์วันที่ ${formatThaiDateAD(dateStr)}`}
+                  >
+                    <SmilePlus size={14} />
+                  </button>
+                </div>
+
+                {/* Day Stickers Strip */}
+                {dayStickers.length > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '0.2rem',
+                      padding: '0.35rem 0.55rem 0.1rem 0.55rem',
+                    }}
+                  >
+                    {dayStickers.map((sid) => (
+                      <button
+                        key={sid}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setStickerModalDate(dateStr);
+                        }}
+                        title="แตะเพื่อปรับสติกเกอร์วันนี้"
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          padding: 0,
+                          cursor: 'pointer',
+                          lineHeight: 1,
+                        }}
+                      >
+                        <MochiSticker id={sid} size={22} decorative />
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Column Body: Tasks & Commitments */}
+                <div className="mochi-weekly-col-body">
+                  {/* Daily Tasks */}
+                  {dayTasks.map((task) => {
+                    const pillClass = getTaskPillClass(task.lifeCategory);
+                    const catMeta = LIFE_CATEGORY_META[task.lifeCategory];
+                    return (
+                      <div
+                        key={task.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '0.35rem',
+                          padding: '0.3rem 0.35rem',
+                          borderRadius: '10px',
+                          backgroundColor: 'var(--mochi-paper)',
+                          border: '1px solid var(--mochi-border)',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={task.isCompleted}
+                          aria-label={`สลับสถานะ ${task.title}`}
+                          className="mochi-priority-check"
+                          style={{
+                            width: '16px',
+                            height: '16px',
+                            borderRadius: '5px',
+                            backgroundColor: task.isCompleted
+                              ? 'var(--mochi-accent-fill)'
+                              : 'var(--mochi-paper)',
+                            borderColor: task.isCompleted
+                              ? 'var(--mochi-accent-fill)'
+                              : 'var(--mochi-pink-accent)',
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            SoundSynthesizer.playClickSound();
+                            void togglePlannerTask(task.id);
+                          }}
+                        >
+                          {task.isCompleted && <Check size={11} strokeWidth={3} />}
+                        </button>
+
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            className={`mochi-pill ${pillClass} ${
+                              task.isCompleted ? 'mochi-pill-done' : ''
+                            }`.trim()}
+                            style={{
+                              width: '100%',
+                              justifyContent: 'flex-start',
+                              whiteSpace: 'normal',
+                              wordBreak: 'break-word',
+                            }}
+                            title={`${catMeta?.label ?? ''} · ${task.title}`}
+                          >
+                            {task.time && (
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '2px',
+                                  opacity: 0.85,
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <Clock size={10} />
+                                {task.time}
+                              </span>
+                            )}
+                            <span>{task.title}</span>
+                          </div>
+                          {task.estimatedCost !== undefined && task.estimatedCost > 0 && (
+                            <div
+                              style={{
+                                fontSize: '0.64rem',
+                                color: 'var(--mochi-ink-muted)',
+                                marginTop: '0.16rem',
+                                paddingLeft: '0.2rem',
+                                fontVariantNumeric: 'tabular-nums',
+                              }}
+                            >
+                              คาดใช้ ฿{task.estimatedCost.toLocaleString('th-TH')}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {/* Scheduled Bills / Debt Installments */}
+                  {dayCommitments.map((item) => {
+                    const isPaid = item.status === 'paid';
+                    const isInflow = item.direction === 'inflow';
+                    const isBusy = busyItemId === item.id;
+                    const pillClass = getCommitmentPillClass(item);
+
+                    return (
+                      <div
+                        key={item.id}
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.22rem',
+                          padding: '0.32rem 0.4rem',
+                          borderRadius: '10px',
+                          backgroundColor:
+                            item.status === 'overdue'
+                              ? 'var(--mochi-expense-bg)'
+                              : 'var(--mochi-paper)',
+                          border:
+                            item.status === 'overdue'
+                              ? '1px solid var(--mochi-expense)'
+                              : '1px dashed var(--mochi-border-strong)',
+                        }}
+                      >
+                        <div
+                          className={`mochi-pill ${pillClass} ${
+                            isPaid ? 'mochi-pill-done' : ''
+                          }`.trim()}
+                          style={{ width: '100%', justifyContent: 'flex-start' }}
+                          title={item.title}
+                        >
+                          {item.kind === 'debt_due' ? (
+                            <CreditCard size={10} style={{ flexShrink: 0 }} />
+                          ) : (
+                            <Repeat size={10} style={{ flexShrink: 0 }} />
+                          )}
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {item.title}
+                          </span>
+                        </div>
+
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.25rem',
+                            fontSize: '0.67rem',
+                            fontWeight: 700,
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          <span
+                            style={{
+                              color: isInflow ? 'var(--mochi-income)' : 'var(--mochi-expense)',
+                            }}
+                          >
+                            {isInflow ? '+' : '-'}฿{item.amount.toLocaleString('th-TH')}
+                          </span>
+                          {isPaid ? (
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '2px',
+                                color: 'var(--mochi-income)',
+                                fontSize: '0.63rem',
+                              }}
+                            >
+                              <CheckCircle2 size={10} />
+                              {isInflow ? 'รับแล้ว' : 'จ่ายแล้ว'}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleMarkCommitmentPaid(item);
+                              }}
+                              className="mochi-btn mochi-btn-soft"
+                              style={{
+                                padding: '0.12rem 0.42rem',
+                                fontSize: '0.62rem',
+                                borderRadius: '999px',
+                              }}
+                            >
+                              {isInflow ? 'รับแล้ว' : 'จ่ายแล้ว'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {dayTasks.length === 0 && dayCommitments.length === 0 && !isAddingHere && (
+                    <div
+                      style={{
+                        flex: 1,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        textAlign: 'center',
+                        padding: '0.6rem 0.25rem',
+                        fontSize: '0.72rem',
+                        color: 'var(--mochi-ink-muted)',
+                      }}
+                    >
+                      วันสบายๆ ไม่มีรายการ
+                    </div>
+                  )}
+
+                  {/* Inline Quick Add Form or Trigger Button */}
+                  {isAddingHere ? (
+                    <form
+                      onSubmit={(e) => void handleQuickAddSubmit(e, dateStr)}
+                      onClick={(e) => e.stopPropagation()}
+                      style={{
+                        marginTop: 'auto',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.3rem',
+                      }}
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        value={quickAddTitle}
+                        onChange={(e) => setQuickAddTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') {
+                            setQuickAddDate(null);
+                            setQuickAddTitle('');
+                          }
+                        }}
+                        placeholder="ชื่อแผนใหม่..."
+                        maxLength={120}
+                        className="mochi-input"
+                        style={{ padding: '0.32rem 0.5rem', fontSize: '0.75rem' }}
+                      />
+                      <div style={{ display: 'flex', gap: '0.25rem' }}>
+                        <button
+                          type="submit"
+                          disabled={isSubmittingQuickAdd || !quickAddTitle.trim()}
+                          className="mochi-btn mochi-btn-primary mochi-btn-sm"
+                          style={{ flex: 1, padding: '0.24rem 0.45rem', fontSize: '0.7rem' }}
+                        >
+                          เพิ่ม
+                        </button>
+                        <button
+                          type="button"
+                          className="mochi-icon-btn"
+                          style={{ width: '26px', height: '26px' }}
+                          onClick={() => {
+                            setQuickAddDate(null);
+                            setQuickAddTitle('');
+                          }}
+                          aria-label="ยกเลิก"
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div
+                      style={{
+                        marginTop: 'auto',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.25rem',
+                        paddingTop: '0.2rem',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="mochi-btn mochi-btn-ghost mochi-btn-sm"
+                        style={{
+                          flex: 1,
+                          padding: '0.25rem 0.45rem',
+                          fontSize: '0.72rem',
+                          border: '1px dashed var(--mochi-border-strong)',
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setQuickAddDate(dateStr);
+                          setQuickAddTitle('');
+                        }}
+                      >
+                        <Plus size={12} />
+                        <span>เพิ่ม...</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="mochi-icon-btn"
+                        style={{ width: '26px', height: '26px' }}
+                        title="เพิ่มแบบละเอียด (พร้อมเวลา/ค่าใช้จ่าย)"
+                        aria-label={`เพิ่มแผนละเอียดวันที่ ${formatThaiDateAD(dateStr)}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setTaskModalDate(dateStr);
+                        }}
+                      >
+                        <Clock size={12} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Column Footer: Actual Spend / Inflow Summary */}
+                <div className="mochi-weekly-col-footer">
+                  <span style={{ color: 'var(--mochi-ink-muted)', fontSize: '0.67rem' }}>
+                    ใช้จริง
+                  </span>
+                  <span
+                    style={{
+                      color:
+                        actualOutflow > 0
+                          ? 'var(--mochi-expense)'
+                          : actualInflow > 0
+                            ? 'var(--mochi-income)'
+                            : 'var(--mochi-ink-muted)',
+                    }}
+                  >
+                    {actualOutflow > 0
+                      ? `-฿${actualOutflow.toLocaleString('th-TH')}`
+                      : actualInflow > 0
+                        ? `+฿${actualInflow.toLocaleString('th-TH')}`
+                        : '฿0'}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Sticker Picker Modal for Selected Day */}
+      <Modal
+        isOpen={Boolean(stickerModalDate)}
+        onClose={() => setStickerModalDate(null)}
+        maxWidth="540px"
+        title={
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <MochiSticker id="sparkle" size={24} decorative />
+            <span>
+              สติกเกอร์ประจำวัน{' '}
+              {stickerModalDate ? formatThaiDateAD(stickerModalDate) : ''}
+            </span>
+          </div>
+        }
+      >
+        {stickerModalDate && (
+          <MochiStickerPackSheet
+            selectedStickers={activeStickerList}
+            selectedDateLabel={formatThaiDateAD(stickerModalDate)}
+            maxPerDay={MAX_STICKERS_PER_DAY}
+            onToggleSticker={(sid) => handleToggleSticker(stickerModalDate, sid)}
+            onClearDay={() => handleClearStickers(stickerModalDate)}
+          />
+        )}
+      </Modal>
+
+      {/* Detailed Task Modal for Selected Column Date */}
+      <PlannerTaskModal
+        isOpen={Boolean(taskModalDate)}
+        onClose={() => setTaskModalDate(null)}
+        defaultDate={taskModalDate ?? todayStr}
+      />
+    </div>
+  );
+};
+
+export default WeeklyMochiSpread;

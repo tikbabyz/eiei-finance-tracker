@@ -1,28 +1,30 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  CalendarArrowUp,
+  CalendarCheck2,
   Check,
-  Clock,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  Edit2,
   Plus,
   Receipt,
-  CalendarArrowUp,
-  Edit2,
-  Trash2,
-  CheckCircle2,
-  CalendarCheck2,
+  SmilePlus,
   Sparkles,
+  Trash2,
   Wallet,
-  AlertTriangle,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
-import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import {
   LifeCategory,
+  MAX_STICKERS_PER_DAY,
+  MochiStickerId,
   PlannerTask,
   SafeToSpendBreakdown,
   TaskPriority,
@@ -33,10 +35,12 @@ import {
   PlannerTaskModal,
   TASK_PRIORITY_META,
 } from './PlannerTaskModal';
+import { MochiSticker, MochiStickerPackSheet } from './MochiStickers';
 import {
   addDays,
   formatRelativeThaiDate,
   formatThaiDateAD,
+  formatThaiMonthAD,
   getTodayDateString,
   round2,
 } from '../../utils/dateUtils';
@@ -49,6 +53,24 @@ const PRIORITY_RANK: Record<TaskPriority, number> = {
   medium: 1,
   low: 2,
 };
+
+function getCategoryPillClass(cat: LifeCategory): string {
+  switch (cat) {
+    case 'work':
+      return 'mochi-pill-lavender';
+    case 'health':
+      return 'mochi-pill-mint';
+    case 'errand':
+      return 'mochi-pill-butter';
+    case 'finance':
+      return 'mochi-pill-sky';
+    case 'personal':
+    case 'family':
+      return 'mochi-pill-pink';
+    default:
+      return 'mochi-pill-lavender';
+  }
+}
 
 function sortPlannerTasks(tasks: PlannerTask[]): PlannerTask[] {
   return [...tasks].sort((a, b) => {
@@ -89,6 +111,10 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
 }) => {
   const {
     plannerTasks,
+    plannerJournal,
+    updateMonthJournal,
+    toggleDaySticker,
+    clearDayStickers,
     addPlannerTask,
     togglePlannerTask,
     movePlannerTaskToTomorrow,
@@ -110,12 +136,26 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
   const [quickCost, setQuickCost] = useState('');
   const [isQuickAdding, setIsQuickAdding] = useState(false);
 
-  // Edit & Delete Modals
+  // Modals
   const [editingTask, setEditingTask] = useState<PlannerTask | null>(null);
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+  const [isStickerModalOpen, setIsStickerModalOpen] = useState(false);
   const [deletingTask, setDeletingTask] = useState<PlannerTask | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+
+  // Month-keyed drafts for Memo & Quote preview/edit on the right page
+  const [memoDraft, setMemoDraft] = useState<{ month: string; value: string } | null>(null);
+  const [quoteDraft, setQuoteDraft] = useState<{ month: string; value: string } | null>(null);
+  const memoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const quoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (memoTimerRef.current) clearTimeout(memoTimerRef.current);
+      if (quoteTimerRef.current) clearTimeout(quoteTimerRef.current);
+    };
+  }, []);
 
   const weekEndStr = addDays(todayStr, 6);
   const activeTargetDate =
@@ -124,6 +164,19 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
       : scopeMode === 'tomorrow'
         ? tomorrowStr
         : selectedDate;
+  const stickerTargetDate = scopeMode === 'week' ? todayStr : activeTargetDate;
+  const activeMonth = stickerTargetDate.slice(0, 7);
+
+  const dayStickers = plannerJournal.dayStickers[stickerTargetDate] ?? [];
+  const monthNote = plannerJournal.monthlyNotes[activeMonth];
+  const memoValue =
+    memoDraft && memoDraft.month === activeMonth
+      ? memoDraft.value
+      : (monthNote?.memo ?? '');
+  const quoteValue =
+    quoteDraft && quoteDraft.month === activeMonth
+      ? quoteDraft.value
+      : (monthNote?.quote ?? '');
 
   const scopedTasks = useMemo(() => {
     const filtered =
@@ -149,7 +202,6 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
   const completedCount = scopedTasks.filter((t) => t.isCompleted).length;
   const completionPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
-  // Planned cost for the selected scope (unlinked estimated costs for today/selected day, or total planned cost)
   const plannedEstimatedCost = useMemo(() => {
     return round2(
       scopedTasks.reduce((sum, task) => {
@@ -162,18 +214,18 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
   const dailySafeBudget = safeToSpend.safeToSpendPerDay;
   const comparisonBudget =
     scopeMode === 'week' ? round2(dailySafeBudget * 7) : dailySafeBudget;
-  const isWithinSafeBudget =
-    comparisonBudget >= 0 && plannedEstimatedCost <= comparisonBudget;
   const isOverBudget =
     comparisonBudget < 0 || plannedEstimatedCost > comparisonBudget;
 
   const handleSelectScope = (mode: DateScopeMode) => {
+    SoundSynthesizer.playClickSound();
     setScopeMode(mode);
     if (mode === 'today') setSelectedDate(todayStr);
     if (mode === 'tomorrow') setSelectedDate(tomorrowStr);
   };
 
   const handleStepDay = (delta: number) => {
+    SoundSynthesizer.playClickSound();
     const base = scopeMode === 'week' ? todayStr : activeTargetDate;
     const next = addDays(base, delta);
     setSelectedDate(next);
@@ -190,6 +242,58 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
     else setScopeMode('custom');
   };
 
+  const handleMemoChange = (nextVal: string) => {
+    setMemoDraft({ month: activeMonth, value: nextVal });
+    if (memoTimerRef.current) clearTimeout(memoTimerRef.current);
+    const targetMonth = activeMonth;
+    memoTimerRef.current = setTimeout(() => {
+      updateMonthJournal(targetMonth, { memo: nextVal });
+      memoTimerRef.current = null;
+    }, 450);
+  };
+
+  const handleMemoBlur = () => {
+    if (memoTimerRef.current) {
+      clearTimeout(memoTimerRef.current);
+      memoTimerRef.current = null;
+    }
+    if (memoDraft && memoDraft.month === activeMonth) {
+      updateMonthJournal(activeMonth, { memo: memoDraft.value });
+      setMemoDraft(null);
+    }
+  };
+
+  const handleQuoteChange = (nextVal: string) => {
+    setQuoteDraft({ month: activeMonth, value: nextVal });
+    if (quoteTimerRef.current) clearTimeout(quoteTimerRef.current);
+    const targetMonth = activeMonth;
+    quoteTimerRef.current = setTimeout(() => {
+      updateMonthJournal(targetMonth, { quote: nextVal });
+      quoteTimerRef.current = null;
+    }, 450);
+  };
+
+  const handleQuoteBlur = () => {
+    if (quoteTimerRef.current) {
+      clearTimeout(quoteTimerRef.current);
+      quoteTimerRef.current = null;
+    }
+    if (quoteDraft && quoteDraft.month === activeMonth) {
+      updateMonthJournal(activeMonth, { quote: quoteDraft.value });
+      setQuoteDraft(null);
+    }
+  };
+
+  const handleToggleSticker = (stickerId: MochiStickerId) => {
+    SoundSynthesizer.playClickSound();
+    toggleDaySticker(stickerTargetDate, stickerId);
+  };
+
+  const handleClearStickers = () => {
+    SoundSynthesizer.playClickSound();
+    clearDayStickers(stickerTargetDate);
+  };
+
   const handleQuickAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = quickTitle.trim();
@@ -204,7 +308,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
     try {
       const ok = await addPlannerTask({
         title: trimmed,
-        date: scopeMode === 'week' ? todayStr : activeTargetDate,
+        date: stickerTargetDate,
         time: quickTime || undefined,
         lifeCategory: quickCategory,
         priority: quickPriority,
@@ -260,6 +364,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
   const renderTaskRow = (task: PlannerTask) => {
     const catMeta = LIFE_CATEGORY_META[task.lifeCategory] ?? LIFE_CATEGORY_META.personal;
     const priMeta = TASK_PRIORITY_META[task.priority] ?? TASK_PRIORITY_META.medium;
+    const pillClass = getCategoryPillClass(task.lifeCategory);
     const hasCost = Boolean(task.estimatedCost && task.estimatedCost > 0);
     const isLinked = Boolean(task.linkedTransactionId);
     const isBusy = busyTaskId === task.id;
@@ -267,86 +372,55 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
     return (
       <div
         key={task.id}
-        className="fintech-card"
+        className="mochi-timeline-item"
         style={{
-          padding: '0.85rem 1rem',
-          display: 'flex',
-          alignItems: 'flex-start',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '0.75rem',
           opacity: task.isCompleted ? 0.68 : 1,
-          borderLeft: `3.5px solid ${task.isCompleted ? 'var(--color-income)' : catMeta.color}`,
         }}
       >
         {/* Left: Checkbox + Details */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', flex: '1 1 250px', minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.65rem', flex: '1 1 220px', minWidth: 0 }}>
           <button
             type="button"
             role="checkbox"
             aria-checked={task.isCompleted}
-            aria-label={task.isCompleted ? `ยกเลิกเสร็จสิ้น ${task.title}` : `ทำเครื่องหมายเสร็จสิ้น ${task.title}`}
-            onClick={() => handleToggle(task)}
+            aria-label={
+              task.isCompleted
+                ? `ยกเลิกเสร็จสิ้น ${task.title}`
+                : `ทำเครื่องหมายเสร็จสิ้น ${task.title}`
+            }
+            onClick={() => void handleToggle(task)}
+            className="mochi-priority-check"
             style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: 'var(--radius-md)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              cursor: 'pointer',
-              backgroundColor: 'transparent',
+              width: '24px',
+              height: '24px',
+              borderRadius: '8px',
+              backgroundColor: task.isCompleted
+                ? 'var(--mochi-accent-fill)'
+                : 'var(--mochi-paper)',
+              borderColor: task.isCompleted
+                ? 'var(--mochi-accent-fill)'
+                : 'var(--mochi-pink-accent)',
             }}
           >
-            <span
-              style={{
-                width: '22px',
-                height: '22px',
-                borderRadius: '6px',
-                border: task.isCompleted
-                  ? '2px solid var(--color-income)'
-                  : '2px solid var(--border-hover)',
-                backgroundColor: task.isCompleted ? 'var(--color-income)' : 'var(--bg-input)',
-                color: '#ffffff',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              {task.isCompleted && <Check size={14} strokeWidth={3} />}
-            </span>
+            {task.isCompleted && <Check size={14} strokeWidth={3} />}
           </button>
 
-          <div style={{ flex: 1, minWidth: 0, paddingTop: '0.2rem' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
               {task.time && (
-                <span
-                  className="stat-number"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.25rem',
-                    padding: '0.12rem 0.5rem',
-                    borderRadius: 'var(--radius-pill)',
-                    backgroundColor: 'var(--bg-surface-2)',
-                    border: '1px solid var(--border-color)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.74rem',
-                    fontWeight: 600,
-                  }}
-                >
-                  <Clock size={11} />
+                <span className="mochi-timeline-time">
+                  <Clock size={11} style={{ display: 'inline', marginRight: '3px', verticalAlign: '-1px' }} />
                   {task.time}
                 </span>
               )}
 
               <span
                 style={{
-                  fontSize: '0.95rem',
+                  fontSize: '0.92rem',
                   fontWeight: 600,
-                  color: 'var(--text-primary)',
+                  color: 'var(--mochi-ink-strong)',
                   textDecoration: task.isCompleted ? 'line-through' : 'none',
                   wordBreak: 'break-word',
                 }}
@@ -361,80 +435,41 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                gap: '0.4rem',
-                marginTop: '0.4rem',
+                gap: '0.35rem',
+                marginTop: '0.35rem',
               }}
             >
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.25rem',
-                  fontSize: '0.72rem',
-                  fontWeight: 600,
-                  padding: '0.14rem 0.5rem',
-                  borderRadius: 'var(--radius-pill)',
-                  backgroundColor: `color-mix(in srgb, ${catMeta.color} 13%, transparent)`,
-                  color: catMeta.color,
-                }}
-              >
-                {catMeta.renderIcon(12)}
-                {catMeta.label}
+              <span className={`mochi-pill ${pillClass}`}>
+                {catMeta.renderIcon(11)}
+                <span>{catMeta.label}</span>
               </span>
 
               <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  fontSize: '0.72rem',
-                  fontWeight: 600,
-                  padding: '0.14rem 0.5rem',
-                  borderRadius: 'var(--radius-pill)',
-                  backgroundColor: priMeta.bg,
-                  color: priMeta.color,
-                }}
+                className={`mochi-pill ${
+                  task.priority === 'high'
+                    ? 'mochi-pill-pink'
+                    : task.priority === 'medium'
+                      ? 'mochi-pill-sky'
+                      : 'mochi-pill-butter'
+                }`}
               >
                 {priMeta.label}
               </span>
 
               {hasCost && (
                 <span
-                  className="stat-number"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.25rem',
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    padding: '0.14rem 0.52rem',
-                    borderRadius: 'var(--radius-pill)',
-                    backgroundColor: isLinked
-                      ? 'var(--color-income-bg)'
-                      : 'var(--color-warning-bg)',
-                    color: isLinked ? 'var(--color-income)' : 'var(--color-warning)',
-                  }}
+                  className={`mochi-pill ${isLinked ? 'mochi-pill-mint' : 'mochi-pill-butter'}`}
+                  style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
-                  <Wallet size={11} />
-                  คาดใช้ ฿{(task.estimatedCost ?? 0).toLocaleString('th-TH')}
+                  <Wallet size={10} />
+                  <span>คาดใช้ ฿{(task.estimatedCost ?? 0).toLocaleString('th-TH')}</span>
                 </span>
               )}
 
               {isLinked && (
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.25rem',
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    padding: '0.14rem 0.52rem',
-                    borderRadius: 'var(--radius-pill)',
-                    backgroundColor: 'var(--color-income-bg)',
-                    color: 'var(--color-income)',
-                  }}
-                >
-                  <CheckCircle2 size={12} />
-                  บันทึกรายจ่ายแล้ว
+                <span className="mochi-pill mochi-pill-mint">
+                  <CheckCircle2 size={11} />
+                  <span>บันทึกรายจ่ายแล้ว</span>
                 </span>
               )}
             </div>
@@ -442,9 +477,10 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
             {task.notes && (
               <p
                 style={{
-                  fontSize: '0.78rem',
-                  color: 'var(--text-muted)',
-                  marginTop: '0.35rem',
+                  fontSize: '0.76rem',
+                  color: 'var(--mochi-ink-muted)',
+                  marginTop: '0.3rem',
+                  marginBottom: 0,
                   lineHeight: 1.45,
                 }}
               >
@@ -454,42 +490,40 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
           </div>
         </div>
 
-        {/* Right: Touch-friendly Actions (>=36px) */}
+        {/* Right: Actions */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '0.375rem',
+            gap: '0.35rem',
             flexWrap: 'wrap',
             justifyContent: 'flex-end',
           }}
         >
           {hasCost && !isLinked && (
-            <Button
-              variant="outline"
-              size="sm"
-              icon={<Receipt size={14} />}
-              onClick={() => handleLogExpense(task)}
-              isLoading={isBusy}
-              style={{ minHeight: '36px' }}
+            <button
+              type="button"
+              className="mochi-btn mochi-btn-soft mochi-btn-sm"
+              onClick={() => void handleLogExpense(task)}
+              disabled={isBusy}
               title="บันทึกรายจ่ายนี้ลงในรายการธุรกรรมทันที"
             >
-              ลงรายจ่าย
-            </Button>
+              <Receipt size={13} />
+              <span>ลงรายจ่าย ฿{(task.estimatedCost ?? 0).toLocaleString('th-TH')}</span>
+            </button>
           )}
 
           {!task.isCompleted && (
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<CalendarArrowUp size={14} />}
-              onClick={() => handleMoveTomorrow(task)}
+            <button
+              type="button"
+              className="mochi-btn mochi-btn-sm"
+              onClick={() => void handleMoveTomorrow(task)}
               disabled={isBusy}
-              style={{ minHeight: '36px' }}
               title="เลื่อนกิจกรรมนี้ไปวันพรุ่งนี้"
             >
-              เลื่อนไปพรุ่งนี้
-            </Button>
+              <CalendarArrowUp size={13} />
+              <span>เลื่อนไปพรุ่งนี้</span>
+            </button>
           )}
 
           <button
@@ -500,10 +534,9 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
             }}
             aria-label={`แก้ไข ${task.title}`}
             title="แก้ไขแผนงาน"
-            className="icon-btn"
-            style={{ width: '36px', height: '36px' }}
+            className="mochi-icon-btn"
           >
-            <Edit2 size={15} />
+            <Edit2 size={14} />
           </button>
 
           <button
@@ -511,10 +544,10 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
             onClick={() => setDeletingTask(task)}
             aria-label={`ลบ ${task.title}`}
             title="ลบแผนงาน"
-            className="icon-btn"
-            style={{ width: '36px', height: '36px', color: 'var(--color-expense)' }}
+            className="mochi-icon-btn"
+            style={{ color: 'var(--mochi-expense)' }}
           >
-            <Trash2 size={15} />
+            <Trash2 size={14} />
           </button>
         </div>
       </div>
@@ -527,468 +560,512 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
       : `${formatRelativeThaiDate(activeTargetDate, todayStr)} · ${formatThaiDateAD(activeTargetDate)}`;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-      {/* Date Scope Selector Bar */}
-      <Card padding="sm">
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.75rem',
-          }}
-        >
-          {/* Quick Scope Pills */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-            {(
-              [
-                { key: 'today', label: 'วันนี้' },
-                { key: 'tomorrow', label: 'พรุ่งนี้' },
-                { key: 'week', label: 'สัปดาห์นี้ (7 วัน)' },
-              ] as const
-            ).map((pill) => {
-              const active = scopeMode === pill.key;
-              return (
-                <button
-                  key={pill.key}
-                  type="button"
-                  onClick={() => handleSelectScope(pill.key)}
+    <div className="mochi-notebook">
+      <div className="mochi-daily-spread">
+        {/* LEFT MAIN DAILY PAGE */}
+        <div className="mochi-daily-main">
+          {/* Daily Notebook Header + Scope & Date Picker */}
+          <div className="mochi-daily-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
+              <MochiSticker id="mochi_coffee" size={36} decorative />
+              <div style={{ minWidth: 0 }}>
+                <h2 className="mochi-page-title" style={{ margin: 0, fontSize: '1.12rem' }}>
+                  สมุดวางแผนรายวัน
+                </h2>
+                <p
                   style={{
-                    padding: '0.45rem 0.9rem',
-                    minHeight: '36px',
-                    borderRadius: 'var(--radius-pill)',
-                    fontSize: '0.8375rem',
-                    fontWeight: active ? 600 : 500,
-                    border: active
-                      ? '1.5px solid var(--color-primary)'
-                      : '1px solid var(--border-color)',
-                    backgroundColor: active ? 'var(--color-primary)' : 'var(--bg-surface-2)',
-                    color: active ? '#ffffff' : 'var(--text-secondary)',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  {pill.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Prev/Next Day + Native Date Picker */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={() => handleStepDay(-1)}
-              aria-label="วันก่อนหน้า"
-              title="วันก่อนหน้า"
-              className="icon-btn"
-              style={{ width: '36px', height: '36px' }}
-            >
-              <ChevronLeft size={16} />
-            </button>
-
-            <input
-              type="date"
-              aria-label="เลือกวันที่แผนประจำวัน"
-              value={activeTargetDate}
-              onChange={(e) => handlePickDate(e.target.value)}
-              className="input-field"
-              style={{
-                width: 'auto',
-                minHeight: '36px',
-                padding: '0.35rem 0.65rem',
-                fontSize: '0.85rem',
-              }}
-            />
-
-            <button
-              type="button"
-              onClick={() => handleStepDay(1)}
-              aria-label="วันถัดไป"
-              title="วันถัดไป"
-              className="icon-btn"
-              style={{ width: '36px', height: '36px' }}
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        </div>
-      </Card>
-
-      {/* Daily Summary Strip (Progress + Safe-to-Spend Financial Link) */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-          gap: '0.9rem',
-        }}
-      >
-        {/* Task Progress Card */}
-        <Card padding="sm">
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: '0.55rem',
-              gap: '0.5rem',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <CalendarCheck2 size={18} color="var(--color-primary)" />
-              <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                {scopeDisplayLabel}
-              </span>
-            </div>
-            <span
-              className="stat-number"
-              style={{
-                fontSize: '0.8125rem',
-                fontWeight: 700,
-                color:
-                  totalCount > 0 && completedCount === totalCount
-                    ? 'var(--color-income)'
-                    : 'var(--color-primary)',
-              }}
-            >
-              เสร็จแล้ว {completedCount} / {totalCount} กิจกรรม
-            </span>
-          </div>
-
-          <div
-            style={{
-              width: '100%',
-              height: '8px',
-              backgroundColor: 'var(--bg-surface-2)',
-              borderRadius: 'var(--radius-pill)',
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              style={{
-                width: `${completionPct}%`,
-                height: '100%',
-                backgroundColor:
-                  totalCount > 0 && completedCount === totalCount
-                    ? 'var(--color-income)'
-                    : 'var(--color-primary)',
-                borderRadius: 'var(--radius-pill)',
-                transition: 'width 0.35s ease',
-              }}
-            />
-          </div>
-        </Card>
-
-        {/* Financial Link Card: Planned Cost vs Safe-to-Spend per Day */}
-        <div
-          className="fintech-card"
-          style={{
-            padding: '1rem',
-            backgroundColor: isOverBudget
-              ? 'var(--color-expense-bg)'
-              : isWithinSafeBudget
-                ? 'var(--color-income-bg)'
-                : 'var(--color-warning-bg)',
-            borderColor: isOverBudget
-              ? 'var(--color-expense-border)'
-              : isWithinSafeBudget
-                ? 'var(--color-income-border)'
-                : 'var(--color-warning-border)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            gap: '0.35rem',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            {isOverBudget ? (
-              <AlertTriangle size={17} color="var(--color-expense)" />
-            ) : (
-              <Sparkles size={17} color="var(--color-income)" />
-            )}
-            <span
-              style={{
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                color: isOverBudget ? 'var(--color-expense)' : 'var(--color-income)',
-              }}
-            >
-              {isOverBudget
-                ? 'งบประมาณวันนี้ตึงตัว / เกิน Safe-to-Spend'
-                : 'แผนใช้จ่ายอยู่ในกรอบ Safe-to-Spend'}
-            </span>
-          </div>
-
-          <div
-            className="stat-number"
-            style={{
-              fontSize: '0.92rem',
-              fontWeight: 600,
-              color: 'var(--text-primary)',
-              lineHeight: 1.45,
-            }}
-          >
-            {scopeMode === 'week' ? 'แผน 7 วันคาดใช้' : 'แผนวันนี้คาดใช้'}{' '}
-            <strong style={{ color: isOverBudget ? 'var(--color-expense)' : 'var(--text-primary)' }}>
-              ฿{plannedEstimatedCost.toLocaleString('th-TH')}
-            </strong>{' '}
-            · งบใช้ได้ปลอดภัยต่อวัน{' '}
-            <strong style={{ color: dailySafeBudget >= 0 ? 'var(--color-income)' : 'var(--color-expense)' }}>
-              {dailySafeBudget < 0 ? '-' : ''}฿{Math.abs(dailySafeBudget).toLocaleString('th-TH')}
-            </strong>
-          </div>
-        </div>
-      </div>
-
-      {/* Fast Quick-Add Task Bar */}
-      <Card padding="md">
-        <form onSubmit={handleQuickAdd} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '0.5rem',
-            }}
-          >
-            <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-              เพิ่มแผนกิจกรรมด่วน ({formatRelativeThaiDate(scopeMode === 'week' ? todayStr : activeTargetDate, todayStr)})
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingTask(null);
-                setIsTaskModalOpen(true);
-              }}
-              style={{
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                color: 'var(--color-primary)',
-                cursor: 'pointer',
-              }}
-            >
-              + เพิ่มแบบละเอียด (พร้อมโน้ต/หมวดรายจ่าย)
-            </button>
-          </div>
-
-          {/* Primary Input Row */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(200px, 1fr) auto',
-              gap: '0.55rem',
-            }}
-          >
-            <input
-              type="text"
-              placeholder="เช่น ประชุมทีม, ซื้อของเข้าบ้าน, ออกกำลังกาย, จ่ายค่าเน็ต"
-              value={quickTitle}
-              onChange={(e) => setQuickTitle(e.target.value)}
-              maxLength={120}
-              className="input-field"
-              aria-label="ชื่อแผนกิจกรรมใหม่"
-            />
-            <Button
-              type="submit"
-              variant="primary"
-              icon={<Plus size={16} />}
-              isLoading={isQuickAdding}
-              disabled={!quickTitle.trim()}
-            >
-              เพิ่มแผน
-            </Button>
-          </div>
-
-          {/* Life Category Pills with Lucide Icons & Color Accents */}
-          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
-            {LIFE_CATEGORY_LIST.map((cat) => {
-              const active = quickCategory === cat.key;
-              return (
-                <button
-                  key={cat.key}
-                  type="button"
-                  onClick={() => setQuickCategory(cat.key)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                    padding: '0.34rem 0.65rem',
-                    minHeight: '34px',
-                    borderRadius: 'var(--radius-pill)',
+                    margin: '0.15rem 0 0 0',
                     fontSize: '0.78rem',
-                    fontWeight: active ? 600 : 500,
-                    border: active ? `1.5px solid ${cat.color}` : '1px solid var(--border-color)',
-                    backgroundColor: active
-                      ? `color-mix(in srgb, ${cat.color} 14%, transparent)`
-                      : 'var(--bg-surface-2)',
-                    color: active ? cat.color : 'var(--text-secondary)',
-                    cursor: 'pointer',
-                    transition: 'all 0.14s ease',
+                    color: 'var(--mochi-ink-soft)',
                   }}
                 >
-                  {cat.renderIcon(13)}
-                  <span>{cat.label}</span>
-                </button>
-              );
-            })}
-          </div>
+                  {scopeDisplayLabel}
+                </p>
+              </div>
+            </div>
 
-          {/* Secondary Compact Options Row */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '0.5rem',
-            }}
-          >
-            {/* Optional Time */}
-            <input
-              type="time"
-              aria-label="เวลา (ไม่บังคับ)"
-              value={quickTime}
-              onChange={(e) => setQuickTime(e.target.value)}
-              className="input-field"
-              style={{ width: '126px', padding: '0.4rem 0.6rem', fontSize: '0.82rem' }}
-            />
-
-            {/* Priority Pills */}
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-              {(['high', 'medium', 'low'] as const).map((pKey) => {
-                const meta = TASK_PRIORITY_META[pKey];
-                const active = quickPriority === pKey;
+            {/* Scope Pills + Date Stepper */}
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
+              {(
+                [
+                  { key: 'today', label: 'วันนี้' },
+                  { key: 'tomorrow', label: 'พรุ่งนี้' },
+                  { key: 'week', label: '7 วัน' },
+                ] as const
+              ).map((pill) => {
+                const active = scopeMode === pill.key;
                 return (
                   <button
-                    key={pKey}
+                    key={pill.key}
                     type="button"
-                    onClick={() => setQuickPriority(pKey)}
-                    style={{
-                      padding: '0.38rem 0.65rem',
-                      minHeight: '34px',
-                      borderRadius: 'var(--radius-pill)',
-                      fontSize: '0.78rem',
-                      fontWeight: active ? 600 : 500,
-                      border: active ? `1.5px solid ${meta.color}` : '1px solid var(--border-color)',
-                      backgroundColor: active ? meta.bg : 'var(--bg-surface-2)',
-                      color: active ? meta.color : 'var(--text-secondary)',
-                      cursor: 'pointer',
-                    }}
+                    onClick={() => handleSelectScope(pill.key)}
+                    className={`mochi-btn mochi-btn-sm ${active ? 'mochi-btn-primary' : ''}`.trim()}
                   >
-                    {meta.label}
+                    {pill.label}
                   </button>
                 );
               })}
-            </div>
 
-            {/* Optional Estimated Cost */}
-            <div style={{ position: 'relative', width: '148px' }}>
-              <span
-                style={{
-                  position: 'absolute',
-                  left: '0.65rem',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  fontSize: '0.82rem',
-                  color: 'var(--text-muted)',
-                  pointerEvents: 'none',
-                }}
-              >
-                ฿
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <button
+                  type="button"
+                  onClick={() => handleStepDay(-1)}
+                  aria-label="วันก่อนหน้า"
+                  title="วันก่อนหน้า"
+                  className="mochi-icon-btn"
+                >
+                  <ChevronLeft size={15} />
+                </button>
+                <input
+                  type="date"
+                  aria-label="เลือกวันที่แผนประจำวัน"
+                  value={activeTargetDate}
+                  onChange={(e) => handlePickDate(e.target.value)}
+                  className="mochi-input"
+                  style={{ width: 'auto', padding: '0.3rem 0.55rem', fontSize: '0.78rem' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => handleStepDay(1)}
+                  aria-label="วันถัดไป"
+                  title="วันถัดไป"
+                  className="mochi-icon-btn"
+                >
+                  <ChevronRight size={15} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Sticker of the Day Bar */}
+          <div className="mochi-daily-sticker-bar">
+            <span
+              style={{
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                color: 'var(--mochi-ink-strong)',
+              }}
+            >
+              สติกเกอร์ประจำวัน ({formatThaiDateAD(stickerTargetDate)}):
+            </span>
+
+            {dayStickers.length > 0 ? (
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
+                {dayStickers.map((sid) => (
+                  <button
+                    key={sid}
+                    type="button"
+                    onClick={() => setIsStickerModalOpen(true)}
+                    title="แตะเพื่อปรับสติกเกอร์วันนี้"
+                    style={{
+                      background: 'var(--mochi-paper)',
+                      border: '1px solid var(--mochi-border)',
+                      borderRadius: '10px',
+                      padding: '0.18rem',
+                      cursor: 'pointer',
+                      lineHeight: 1,
+                    }}
+                  >
+                    <MochiSticker id={sid} size={28} decorative />
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span style={{ fontSize: '0.75rem', color: 'var(--mochi-ink-muted)' }}>
+                ยังไม่ได้แปะสติกเกอร์วันนี้
               </span>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                placeholder="คาดใช้ (บาท)"
-                aria-label="ค่าใช้จ่ายประมาณการ"
-                value={quickCost}
-                onChange={(e) => setQuickCost(e.target.value)}
-                className="input-field stat-number"
-                style={{ padding: '0.4rem 0.6rem 0.4rem 1.55rem', fontSize: '0.82rem' }}
-              />
-            </div>
-          </div>
-        </form>
-      </Card>
+            )}
 
-      {/* Chronological Schedule Checklist */}
-      {scopedTasks.length === 0 ? (
-        <div
-          className="fintech-card"
-          style={{
-            padding: '2.75rem 1.25rem',
-            textAlign: 'center',
-            borderStyle: 'dashed',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '0.75rem',
-          }}
-        >
-          <div
-            style={{
-              width: '54px',
-              height: '54px',
-              borderRadius: 'var(--radius-pill)',
-              backgroundColor: 'var(--color-primary-bg)',
-              color: 'var(--color-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <CalendarCheck2 size={26} />
+            <button
+              type="button"
+              className="mochi-btn mochi-btn-soft mochi-btn-sm"
+              style={{ marginLeft: 'auto' }}
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                setIsStickerModalOpen(true);
+              }}
+            >
+              <SmilePlus size={14} />
+              <span>แปะสติกเกอร์</span>
+            </button>
           </div>
-          <div>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 0.25rem 0' }}>
-              ยังไม่มีแผนกิจกรรมสำหรับช่วงเวลานี้
-            </h3>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, maxWidth: '420px' }}>
-              เริ่มเพิ่มแผนแรกของวัน เช่น งานสำคัญ นัดหมาย ออกกำลังกาย หรือธุระที่มีค่าใช้จ่าย เพื่อจัดระเบียบชีวิตและการเงินไปพร้อมกัน
-            </p>
-          </div>
-          <Button
-            variant="primary"
-            size="sm"
-            icon={<Plus size={15} />}
-            onClick={() => {
-              setEditingTask(null);
-              setIsTaskModalOpen(true);
-            }}
-          >
-            เพิ่มแผนแรกของวันนี้
-          </Button>
-        </div>
-      ) : scopeMode === 'week' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-          {groupedWeekTasks.map(([dateKey, dayTasks]) => (
-            <div key={dateKey} style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+
+          {/* Fast Quick-Add Task Stationery Card */}
+          <div className="mochi-sidebar-card">
+            <form onSubmit={handleQuickAdd} style={{ display: 'flex', flexDirection: 'column', gap: '0.68rem' }}>
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  padding: '0 0.25rem',
+                  flexWrap: 'wrap',
+                  gap: '0.45rem',
                 }}
               >
-                <h4 style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-secondary)', margin: 0 }}>
-                  {formatRelativeThaiDate(dateKey, todayStr)} — {formatThaiDateAD(dateKey)}
-                </h4>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  {dayTasks.filter((t) => t.isCompleted).length}/{dayTasks.length} เสร็จแล้ว
+                <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--mochi-ink-strong)' }}>
+                  เพิ่มแผนกิจกรรมด่วน ({formatRelativeThaiDate(stickerTargetDate, todayStr)})
+                </span>
+                <button
+                  type="button"
+                  className="mochi-btn mochi-btn-ghost mochi-btn-sm"
+                  onClick={() => {
+                    setEditingTask(null);
+                    setIsTaskModalOpen(true);
+                  }}
+                >
+                  + เพิ่มแบบละเอียด
+                </button>
+              </div>
+
+              {/* Title + Submit */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(180px, 1fr) auto',
+                  gap: '0.5rem',
+                }}
+              >
+                <input
+                  type="text"
+                  placeholder="เช่น ประชุมทีม, ซื้อของเข้าบ้าน, ออกกำลังกาย, จ่ายค่าเน็ต"
+                  value={quickTitle}
+                  onChange={(e) => setQuickTitle(e.target.value)}
+                  maxLength={120}
+                  className="mochi-input"
+                  aria-label="ชื่อแผนกิจกรรมใหม่"
+                />
+                <button
+                  type="submit"
+                  className="mochi-btn mochi-btn-primary"
+                  disabled={isQuickAdding || !quickTitle.trim()}
+                >
+                  <Plus size={15} />
+                  <span>เพิ่มแผน</span>
+                </button>
+              </div>
+
+              {/* Life Category Pastel Chips */}
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.32rem' }}>
+                {LIFE_CATEGORY_LIST.map((cat) => {
+                  const active = quickCategory === cat.key;
+                  return (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      onClick={() => setQuickCategory(cat.key)}
+                      className={`mochi-btn mochi-btn-sm ${active ? 'mochi-btn-soft' : ''}`.trim()}
+                      style={{
+                        borderColor: active ? 'var(--mochi-pink-accent)' : 'var(--mochi-border)',
+                      }}
+                    >
+                      {cat.renderIcon(12)}
+                      <span>{cat.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Compact Secondary Options: Time, Priority, Estimated Cost */}
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
+                <input
+                  type="time"
+                  aria-label="เวลา (ไม่บังคับ)"
+                  value={quickTime}
+                  onChange={(e) => setQuickTime(e.target.value)}
+                  className="mochi-input"
+                  style={{ width: '122px', padding: '0.34rem 0.5rem', fontSize: '0.8rem' }}
+                />
+
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.28rem' }}>
+                  {(['high', 'medium', 'low'] as const).map((pKey) => {
+                    const meta = TASK_PRIORITY_META[pKey];
+                    const active = quickPriority === pKey;
+                    return (
+                      <button
+                        key={pKey}
+                        type="button"
+                        onClick={() => setQuickPriority(pKey)}
+                        className={`mochi-btn mochi-btn-sm ${active ? 'mochi-btn-soft' : ''}`.trim()}
+                      >
+                        {meta.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div style={{ position: 'relative', width: '142px' }}>
+                  <span
+                    style={{
+                      position: 'absolute',
+                      left: '0.6rem',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      fontSize: '0.8rem',
+                      color: 'var(--mochi-ink-muted)',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    ฿
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    placeholder="คาดใช้ (บาท)"
+                    aria-label="ค่าใช้จ่ายประมาณการ"
+                    value={quickCost}
+                    onChange={(e) => setQuickCost(e.target.value)}
+                    className="mochi-input stat-number"
+                    style={{ padding: '0.34rem 0.55rem 0.34rem 1.45rem', fontSize: '0.8rem' }}
+                  />
+                </div>
+              </div>
+            </form>
+          </div>
+
+          {/* Chronological Mochi Timeline */}
+          {scopedTasks.length === 0 ? (
+            <div
+              className="mochi-sidebar-card"
+              style={{
+                padding: '2.1rem 1.25rem',
+                textAlign: 'center',
+                borderStyle: 'dashed',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '0.65rem',
+              }}
+            >
+              <MochiSticker id="mochi_sleepy" size={52} decorative />
+              <div>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 0.2rem 0' }}>
+                  ยังไม่มีแผนกิจกรรมสำหรับช่วงเวลานี้
+                </h3>
+                <p style={{ fontSize: '0.82rem', color: 'var(--mochi-ink-muted)', margin: 0, maxWidth: '380px' }}>
+                  เริ่มจดแผนแรกของวัน เช่น นัดหมาย ออกกำลังกาย หรือธุระที่มีค่าใช้จ่าย เพื่อจัดระเบียบชีวิตและการเงินไปพร้อมกัน
+                </p>
+              </div>
+              <button
+                type="button"
+                className="mochi-btn mochi-btn-primary mochi-btn-sm"
+                onClick={() => {
+                  setEditingTask(null);
+                  setIsTaskModalOpen(true);
+                }}
+              >
+                <Plus size={14} />
+                <span>เพิ่มแผนแรกของวันนี้</span>
+              </button>
+            </div>
+          ) : scopeMode === 'week' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {groupedWeekTasks.map(([dateKey, dayTasks]) => (
+                <div key={dateKey} style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '0 0.25rem',
+                    }}
+                  >
+                    <h4 style={{ fontSize: '0.84rem', fontWeight: 700, margin: 0 }}>
+                      {formatRelativeThaiDate(dateKey, todayStr)} — {formatThaiDateAD(dateKey)}
+                    </h4>
+                    <span style={{ fontSize: '0.73rem', color: 'var(--mochi-ink-muted)' }}>
+                      {dayTasks.filter((t) => t.isCompleted).length}/{dayTasks.length} เสร็จแล้ว
+                    </span>
+                  </div>
+                  <div className="mochi-timeline">{dayTasks.map(renderTaskRow)}</div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="mochi-timeline">{scopedTasks.map(renderTaskRow)}</div>
+          )}
+        </div>
+
+        {/* RIGHT COMPANION PAGE: Safe-to-Spend + Washi Memo + Quote */}
+        <aside className="mochi-daily-side" aria-label="สรุปการเงินและโน้ตประจำเดือน">
+          {/* Compact Daily Safe-to-Spend & Progress Cute Card */}
+          <div className="mochi-sidebar-card" style={{ paddingTop: '1.05rem' }}>
+            <span className="mochi-washi mochi-washi-blue mochi-washi-right" aria-hidden="true" />
+            <div className="mochi-card-heading">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                <MochiSticker id="piggy_bank" size={24} decorative />
+                <span>งบใช้ได้ปลอดภัย &amp; ความคืบหน้า</span>
+              </span>
+            </div>
+
+            <div className="mochi-daily-summary-grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+              <div className="mochi-daily-stat-card">
+                <span style={{ fontSize: '0.7rem', color: 'var(--mochi-ink-muted)' }}>
+                  Safe-to-Spend / วัน
+                </span>
+                <strong
+                  className="stat-number"
+                  style={{
+                    fontSize: '1.08rem',
+                    fontWeight: 800,
+                    color: dailySafeBudget >= 0 ? 'var(--mochi-income)' : 'var(--mochi-expense)',
+                  }}
+                >
+                  {dailySafeBudget < 0 ? '-' : ''}฿{Math.abs(dailySafeBudget).toLocaleString('th-TH')}
+                </strong>
+              </div>
+
+              <div className="mochi-daily-stat-card">
+                <span style={{ fontSize: '0.7rem', color: 'var(--mochi-ink-muted)' }}>
+                  {scopeMode === 'week' ? 'แผน 7 วันคาดใช้' : 'แผนวันนี้คาดใช้'}
+                </span>
+                <strong
+                  className="stat-number"
+                  style={{
+                    fontSize: '1.08rem',
+                    fontWeight: 800,
+                    color: isOverBudget ? 'var(--mochi-expense)' : 'var(--mochi-ink-strong)',
+                  }}
+                >
+                  ฿{plannedEstimatedCost.toLocaleString('th-TH')}
+                </strong>
+              </div>
+            </div>
+
+            {/* Budget Status Whisper */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                marginTop: '0.6rem',
+                padding: '0.48rem 0.65rem',
+                borderRadius: '10px',
+                backgroundColor: isOverBudget
+                  ? 'var(--mochi-expense-bg)'
+                  : 'var(--mochi-mint-soft)',
+                color: isOverBudget ? 'var(--mochi-expense)' : 'var(--mochi-income)',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+              }}
+            >
+              {isOverBudget ? <AlertTriangle size={14} /> : <Sparkles size={14} />}
+              <span>
+                {isOverBudget
+                  ? 'แผนใช้จ่ายเกิน Safe-to-Spend ลองปรับลำดับความสำคัญนะ'
+                  : 'แผนใช้จ่ายอยู่ในกรอบ Safe-to-Spend สบายใจได้เลย ✿'}
+              </span>
+            </div>
+
+            {/* Task Progress Bar */}
+            <div style={{ marginTop: '0.75rem' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  marginBottom: '0.35rem',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                  <CalendarCheck2 size={14} color="var(--mochi-pink-accent)" />
+                  ความคืบหน้ากิจกรรม
+                </span>
+                <span className="stat-number" style={{ color: 'var(--mochi-pink-deep)' }}>
+                  {completedCount}/{totalCount} ({completionPct}%)
                 </span>
               </div>
-              {dayTasks.map(renderTaskRow)}
+              <div
+                style={{
+                  width: '100%',
+                  height: '9px',
+                  borderRadius: '999px',
+                  backgroundColor: 'var(--mochi-paper-warm)',
+                  border: '1px solid var(--mochi-border)',
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${completionPct}%`,
+                    height: '100%',
+                    borderRadius: '999px',
+                    backgroundColor:
+                      totalCount > 0 && completedCount === totalCount
+                        ? 'var(--mochi-income)'
+                        : 'var(--mochi-pink-accent)',
+                    transition: 'width 0.3s ease',
+                  }}
+                />
+              </div>
             </div>
-          ))}
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-          {scopedTasks.map(renderTaskRow)}
-        </div>
-      )}
+          </div>
+
+          {/* Washi-Taped Monthly Memo Card */}
+          <div className="mochi-memo-card">
+            <span className="mochi-washi mochi-washi-cream mochi-washi-center" aria-hidden="true" />
+            <span className="mochi-memo-bow" aria-hidden="true">
+              <MochiSticker id="ribbon_bow" size={24} decorative />
+            </span>
+            <div className="mochi-card-heading" style={{ marginTop: '0.15rem' }}>
+              <span>MEMO · {formatThaiMonthAD(activeMonth)}</span>
+            </div>
+            <textarea
+              className="mochi-memo-textarea"
+              value={memoValue}
+              onChange={(e) => handleMemoChange(e.target.value)}
+              onBlur={handleMemoBlur}
+              maxLength={1000}
+              placeholder="จดโน้ตสั้นๆ ประจำเดือน (ซิงก์กับหน้าปฏิทินรายเดือนอัตโนมัติ)..."
+              aria-label="โน้ตประจำเดือนในหน้ารายวัน"
+            />
+          </div>
+
+          {/* Washi-Taped Quote / Gratitude Card */}
+          <div className="mochi-quote-card">
+            <span className="mochi-washi mochi-washi-pink mochi-washi-left" aria-hidden="true" />
+            <div className="mochi-card-heading">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                <MochiSticker id="pink_heart" size={20} decorative />
+                <span>QUOTE · ขอบคุณวันนี้</span>
+              </span>
+            </div>
+            <textarea
+              className="mochi-quote-input"
+              value={quoteValue}
+              onChange={(e) => handleQuoteChange(e.target.value)}
+              onBlur={handleQuoteBlur}
+              maxLength={240}
+              rows={2}
+              placeholder="เริ่มต้นทุกวันด้วยความสุขและขอบคุณตัวเอง ✿"
+              aria-label="คำคมหรือกำลังใจประจำวัน"
+            />
+          </div>
+        </aside>
+      </div>
+
+      {/* Sticker Pack Modal */}
+      <Modal
+        isOpen={isStickerModalOpen}
+        onClose={() => setIsStickerModalOpen(false)}
+        maxWidth="540px"
+        title={
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <MochiSticker id="sparkle" size={24} decorative />
+            <span>แปะสติกเกอร์วันที่ {formatThaiDateAD(stickerTargetDate)}</span>
+          </div>
+        }
+      >
+        <MochiStickerPackSheet
+          selectedStickers={dayStickers}
+          selectedDateLabel={formatThaiDateAD(stickerTargetDate)}
+          maxPerDay={MAX_STICKERS_PER_DAY}
+          onToggleSticker={handleToggleSticker}
+          onClearDay={handleClearStickers}
+        />
+      </Modal>
 
       {/* Create/Edit Task Modal */}
       <PlannerTaskModal
@@ -998,7 +1075,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
           setEditingTask(null);
         }}
         task={editingTask}
-        defaultDate={scopeMode === 'week' ? todayStr : activeTargetDate}
+        defaultDate={stickerTargetDate}
       />
 
       {/* Delete Confirmation Modal */}
