@@ -1,6 +1,6 @@
 /* ==========================================================================
-   CPK Finance — Modern Calm Fintech Design System
-   Crisp elevation, high contrast, hairline borders, zero visual noise
+   CPK Finance — Mochi Pastel Stationery Design System
+   Warm Strawberry-Cream Light & Cozy Dark Cocoa Mochi (100% Planner Unified)
    ========================================================================== */
 
 /* 1. Semantic Theme Variables & Compatibility Aliases */
@@ -8,83 +8,102 @@
 [data-theme='light'] {
   color-scheme: light;
 
+  /* Mochi Stationery Surface Tokens */
+  --surface-0: #fdf8f4;
+  --surface-1: #fffdf9;
+  --surface-2: #faf2ec;
+
   /* Canvas & Surfaces */
-  --bg-app: #f8fafc;
-  --bg-surface: rgba(255, 255, 255, 0.9);
-  --bg-surface-2: #f1f5f9;
-  --bg-surface-elevated: #ffffff;
-  --bg-card: #ffffff;
-  --bg-card-hover: #ffffff;
-  --bg-input: #ffffff;
-  --bg-overlay: rgba(15, 23, 42, 0.45);
+  --bg-app: #fdf8f4;
+  --bg-surface: rgba(255, 253, 249, 0.92);
+  --bg-surface-2: #faf2ec;
+  --bg-surface-elevated: #fffdf9;
+  --bg-card: #fffdf9;
+  --bg-card-hover: #fffaf6;
+  --bg-input: #faf2ec;
+  --bg-overlay: rgba(74, 55, 52, 0.42);
 
-  /* Borders */
-  --border-color: #e2e8f0;
-  --border-subtle: #e2e8f0;
-  --border-card: #e2e8f0;
-  --border-hover: #cbd5e1;
-  --border-focus: #4f46e5;
+  /* Soft Cocoa / Blush Hairline Borders */
+  --border-color: #f0dfd8;
+  --border-subtle: #f3e5df;
+  --border-card: #f0dfd8;
+  --border-hover: #e5c3d0;
+  --border-focus: #e8729a;
 
-  /* Typography */
-  --text-primary: #0f172a;
-  --text-main: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
-  --text-inverse: #ffffff;
+  /* Warm Cocoa Ink Typography (High Contrast) */
+  --text-primary: #4a3734;
+  --text-main: #4a3734;
+  --text-secondary: #7c615b;
+  --text-muted: #9d837d;
+  --text-inverse: #fffdf9;
+  --text-on-primary: #ffffff;
 
-  /* Brand & Financial Semantic Accents */
-  --accent-primary: #4f46e5;
-  --color-primary: #4f46e5;
-  --color-primary-hover: #4338ca;
-  --color-primary-bg: rgba(79, 70, 229, 0.08);
-  --color-primary-border: rgba(79, 70, 229, 0.22);
-  --color-primary-gradient: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+  /* Strawberry Rose Brand & Secondary Stationery Pastels */
+  --accent-primary: #e8729a;
+  --accent-primary-hover: #d85d87;
+  --accent-primary-soft: #fdebf2;
+  --accent-primary-border: #f6bfd3;
+  --accent-secondary: #6c8cc4;
+  --accent-lavender: #9b85d4;
 
-  --color-income: #059669;
-  --color-income-hover: #047857;
-  --color-income-bg: rgba(5, 150, 105, 0.09);
-  --color-income-border: rgba(5, 150, 105, 0.24);
-  --color-income-gradient: linear-gradient(135deg, #059669 0%, #10b981 100%);
-  --color-success: #059669;
-  --color-success-bg: rgba(5, 150, 105, 0.09);
+  --color-primary: #e8729a;
+  --color-primary-hover: #d85d87;
+  --color-primary-bg: #fdebf2;
+  --color-primary-border: #f6bfd3;
+  --color-primary-gradient: linear-gradient(135deg, #e8729a 0%, #f194b4 100%);
 
-  --color-expense: #e11d48;
-  --color-expense-hover: #be123c;
-  --color-expense-bg: rgba(225, 29, 72, 0.09);
-  --color-expense-border: rgba(225, 29, 72, 0.24);
-  --color-expense-gradient: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%);
-  --color-danger: #e11d48;
-  --color-danger-bg: rgba(225, 29, 72, 0.09);
+  /* Financial Semantics (Warm Pastel yet Crisp & Readable) */
+  --color-income: #2d9f74;
+  --color-income-hover: #248560;
+  --color-income-bg: #e6f7ef;
+  --color-income-border: rgba(45, 159, 116, 0.28);
+  --color-income-gradient: linear-gradient(135deg, #2d9f74 0%, #48b88d 100%);
+  --color-success: #2d9f74;
+  --color-success-bg: #e6f7ef;
 
-  --color-warning: #d97706;
-  --color-warning-hover: #b45309;
-  --color-warning-bg: rgba(217, 119, 6, 0.1);
-  --color-warning-border: rgba(217, 119, 6, 0.25);
+  --color-expense: #dc5774;
+  --color-expense-hover: #c54461;
+  --color-expense-bg: #fdecef;
+  --color-expense-border: rgba(220, 87, 116, 0.28);
+  --color-expense-gradient: linear-gradient(135deg, #dc5774 0%, #ec7590 100%);
+  --color-danger: #dc5774;
+  --color-danger-bg: #fdecef;
 
-  --color-info: #0284c7;
-  --color-info-hover: #0369a1;
-  --color-info-bg: rgba(2, 132, 199, 0.09);
-  --color-info-border: rgba(2, 132, 199, 0.24);
+  --color-warning: #d48a28;
+  --color-warning-hover: #ba761d;
+  --color-warning-bg: #fef6e4;
+  --color-warning-border: rgba(212, 138, 40, 0.3);
 
-  --color-balance: #0284c7;
-  --color-balance-bg: rgba(2, 132, 199, 0.09);
-  --color-balance-gradient: linear-gradient(135deg, #0284c7 0%, #4f46e5 100%);
+  --color-info: #5c85c6;
+  --color-info-hover: #4971b2;
+  --color-info-bg: #edf3fc;
+  --color-info-border: rgba(92, 133, 198, 0.28);
 
-  /* Elevation & Shadows */
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
-  --shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.07), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
-  --shadow-lg: 0 12px 24px -4px rgba(15, 23, 42, 0.1), 0 4px 8px -2px rgba(15, 23, 42, 0.04);
-  --shadow-xl: 0 20px 40px -8px rgba(15, 23, 42, 0.14), 0 8px 16px -4px rgba(15, 23, 42, 0.06);
-  --glass-specular: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
-  --focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.22);
+  --color-balance: #6c8cc4;
+  --color-balance-bg: #edf3fc;
+  --color-balance-gradient: linear-gradient(135deg, #6c8cc4 0%, #e8729a 100%);
 
-  /* Radii */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  /* Warm Cocoa Elevation & Cozy Stationery Shadows */
+  --shadow-xs: 0 2px 6px -2px rgba(90, 66, 62, 0.08);
+  --shadow-sm: 0 8px 24px -10px rgba(90, 66, 62, 0.1), 0 2px 6px -2px rgba(90, 66, 62, 0.05);
+  --shadow-md: 0 12px 28px -10px rgba(90, 66, 62, 0.14), 0 4px 10px -4px rgba(90, 66, 62, 0.06);
+  --shadow-lg: 0 18px 36px -12px rgba(90, 66, 62, 0.18), 0 6px 14px -4px rgba(90, 66, 62, 0.08);
+  --shadow-xl: 0 26px 48px -14px rgba(90, 66, 62, 0.22), 0 10px 20px -6px rgba(90, 66, 62, 0.1);
+  --shadow-rose: 0 10px 24px -6px rgba(232, 114, 154, 0.42), 0 4px 10px -4px rgba(232, 114, 154, 0.24);
+  --glass-specular: 0 4px 14px -6px rgba(90, 66, 62, 0.08);
+  --focus-ring: 0 0 0 3px rgba(232, 114, 154, 0.28);
+
+  /* Soft Mochi Stationery Radii */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
   --radius-pill: 9999px;
+
+  /* Ambient Page Glow */
+  --page-ambient-glow: radial-gradient(circle at 10% 6%, rgba(249, 213, 229, 0.42) 0%, transparent 40%),
+    radial-gradient(circle at 90% 10%, rgba(254, 243, 199, 0.38) 0%, transparent 38%),
+    radial-gradient(circle at 52% 94%, rgba(237, 243, 252, 0.32) 0%, transparent 44%);
 
   /* Typography Families */
   --font-family-body: var(--font-kanit), 'Prompt', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -95,76 +114,95 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
+  /* Cozy Dark Cocoa Mochi Surface Tokens */
+  --surface-0: #1a1517;
+  --surface-1: #251e21;
+  --surface-2: #30272b;
+
   /* Canvas & Surfaces */
-  --bg-app: #0b1120;
-  --bg-surface: rgba(11, 17, 32, 0.9);
-  --bg-surface-2: #1e293b;
-  --bg-surface-elevated: #111827;
-  --bg-card: #111827;
-  --bg-card-hover: #151f32;
-  --bg-input: #0f172a;
-  --bg-overlay: rgba(2, 6, 23, 0.72);
+  --bg-app: #1a1517;
+  --bg-surface: rgba(26, 21, 23, 0.92);
+  --bg-surface-2: #30272b;
+  --bg-surface-elevated: #2a2226;
+  --bg-card: #251e21;
+  --bg-card-hover: #2d2428;
+  --bg-input: #30272b;
+  --bg-overlay: rgba(12, 9, 10, 0.72);
 
-  /* Borders */
-  --border-color: rgba(148, 163, 184, 0.14);
-  --border-subtle: rgba(148, 163, 184, 0.12);
-  --border-card: rgba(148, 163, 184, 0.14);
-  --border-hover: rgba(148, 163, 184, 0.26);
-  --border-focus: #6366f1;
+  /* Soft Dusty Rose / Cocoa Borders */
+  --border-color: rgba(244, 184, 208, 0.16);
+  --border-subtle: rgba(244, 184, 208, 0.13);
+  --border-card: rgba(244, 184, 208, 0.16);
+  --border-hover: rgba(244, 184, 208, 0.3);
+  --border-focus: #f08fb3;
 
-  /* Typography */
-  --text-primary: #f8fafc;
-  --text-main: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --text-inverse: #0b1120;
+  /* Warm Cream Ink Typography */
+  --text-primary: #f7ede8;
+  --text-main: #f7ede8;
+  --text-secondary: #d4beb7;
+  --text-muted: #a38b84;
+  --text-inverse: #1a1517;
+  --text-on-primary: #24141a;
 
-  /* Brand & Financial Semantic Accents */
-  --accent-primary: #6366f1;
-  --color-primary: #6366f1;
-  --color-primary-hover: #818cf8;
-  --color-primary-bg: rgba(99, 102, 241, 0.16);
-  --color-primary-border: rgba(99, 102, 241, 0.34);
-  --color-primary-gradient: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+  /* Cozy Strawberry Cream Brand & Pastels */
+  --accent-primary: #f08fb3;
+  --accent-primary-hover: #f5a6c3;
+  --accent-primary-soft: rgba(240, 143, 179, 0.16);
+  --accent-primary-border: rgba(240, 143, 179, 0.34);
+  --accent-secondary: #89b0ea;
+  --accent-lavender: #b7a4ea;
 
-  --color-income: #10b981;
-  --color-income-hover: #34d399;
-  --color-income-bg: rgba(16, 185, 129, 0.14);
-  --color-income-border: rgba(16, 185, 129, 0.3);
-  --color-income-gradient: linear-gradient(135deg, #059669 0%, #10b981 100%);
-  --color-success: #10b981;
-  --color-success-bg: rgba(16, 185, 129, 0.14);
+  --color-primary: #f08fb3;
+  --color-primary-hover: #f5a6c3;
+  --color-primary-bg: rgba(240, 143, 179, 0.16);
+  --color-primary-border: rgba(240, 143, 179, 0.34);
+  --color-primary-gradient: linear-gradient(135deg, #e57da4 0%, #f08fb3 100%);
 
-  --color-expense: #f43f5e;
-  --color-expense-hover: #fb7185;
-  --color-expense-bg: rgba(244, 63, 94, 0.14);
-  --color-expense-border: rgba(244, 63, 94, 0.3);
-  --color-expense-gradient: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%);
-  --color-danger: #f43f5e;
-  --color-danger-bg: rgba(244, 63, 94, 0.14);
+  /* Financial Semantics (High Contrast on Dark Cocoa) */
+  --color-income: #5ec9a0;
+  --color-income-hover: #7ad6b3;
+  --color-income-bg: rgba(94, 201, 160, 0.15);
+  --color-income-border: rgba(94, 201, 160, 0.32);
+  --color-income-gradient: linear-gradient(135deg, #3da980 0%, #5ec9a0 100%);
+  --color-success: #5ec9a0;
+  --color-success-bg: rgba(94, 201, 160, 0.15);
 
-  --color-warning: #f59e0b;
-  --color-warning-hover: #fbbf24;
-  --color-warning-bg: rgba(245, 158, 11, 0.14);
-  --color-warning-border: rgba(245, 158, 11, 0.3);
+  --color-expense: #f27c95;
+  --color-expense-hover: #f798ac;
+  --color-expense-bg: rgba(242, 124, 149, 0.16);
+  --color-expense-border: rgba(242, 124, 149, 0.32);
+  --color-expense-gradient: linear-gradient(135deg, #db5e79 0%, #f27c95 100%);
+  --color-danger: #f27c95;
+  --color-danger-bg: rgba(242, 124, 149, 0.16);
 
-  --color-info: #38bdf8;
-  --color-info-hover: #7dd3fc;
-  --color-info-bg: rgba(56, 189, 248, 0.14);
-  --color-info-border: rgba(56, 189, 248, 0.3);
+  --color-warning: #f0b35e;
+  --color-warning-hover: #f5c682;
+  --color-warning-bg: rgba(240, 179, 94, 0.16);
+  --color-warning-border: rgba(240, 179, 94, 0.32);
 
-  --color-balance: #38bdf8;
-  --color-balance-bg: rgba(56, 189, 248, 0.14);
-  --color-balance-gradient: linear-gradient(135deg, #0284c7 0%, #6366f1 100%);
+  --color-info: #89b0ea;
+  --color-info-hover: #a7c5f1;
+  --color-info-bg: rgba(137, 176, 234, 0.16);
+  --color-info-border: rgba(137, 176, 234, 0.32);
 
-  /* Elevation & Shadows */
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.28);
-  --shadow-md: 0 6px 16px -2px rgba(0, 0, 0, 0.48), 0 2px 6px -2px rgba(0, 0, 0, 0.32);
-  --shadow-lg: 0 14px 28px -4px rgba(0, 0, 0, 0.56), 0 4px 10px -2px rgba(0, 0, 0, 0.35);
-  --shadow-xl: 0 24px 48px -8px rgba(0, 0, 0, 0.65), 0 8px 16px -4px rgba(0, 0, 0, 0.42);
-  --glass-specular: 0 1px 3px rgba(0, 0, 0, 0.42);
-  --focus-ring: 0 0 0 3px rgba(99, 102, 241, 0.32);
+  --color-balance: #89b0ea;
+  --color-balance-bg: rgba(137, 176, 234, 0.16);
+  --color-balance-gradient: linear-gradient(135deg, #6f98d6 0%, #f08fb3 100%);
+
+  /* Dark Cocoa Elevation & Shadows */
+  --shadow-xs: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 8px 24px -10px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 12px 28px -8px rgba(0, 0, 0, 0.58), 0 4px 10px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 18px 36px -10px rgba(0, 0, 0, 0.65), 0 6px 14px rgba(0, 0, 0, 0.4);
+  --shadow-xl: 0 26px 50px -10px rgba(0, 0, 0, 0.72), 0 10px 20px rgba(0, 0, 0, 0.48);
+  --shadow-rose: 0 10px 24px -6px rgba(240, 143, 179, 0.34), 0 4px 10px rgba(0, 0, 0, 0.4);
+  --glass-specular: 0 4px 14px -4px rgba(0, 0, 0, 0.45);
+  --focus-ring: 0 0 0 3px rgba(240, 143, 179, 0.36);
+
+  /* Subtle Warm Cocoa Ambient Glow */
+  --page-ambient-glow: radial-gradient(circle at 12% 8%, rgba(240, 143, 179, 0.1) 0%, transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(240, 179, 94, 0.08) 0%, transparent 40%),
+    radial-gradient(circle at 50% 94%, rgba(137, 176, 234, 0.08) 0%, transparent 45%);
 }
 
 /* 2. Global Reset & Base */
@@ -181,7 +219,9 @@ body {
   min-height: 100%;
   font-family: var(--font-family-body);
   color: var(--text-primary);
-  background-color: var(--bg-app);
+  background-color: var(--surface-0);
+  background-image: var(--page-ambient-glow);
+  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -226,39 +266,62 @@ textarea {
   font-family: inherit;
 }
 
-/* 3. App Shell & Container */
+/* 3. App Shell & Spacious Wide Container */
 .app-wrapper {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   position: relative;
   overflow-x: clip;
-  background-color: var(--bg-app);
+  background-color: transparent;
+}
+
+.app-header-container {
+  width: 100%;
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 0.75rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
 .main-container {
   width: 100%;
-  max-width: 1200px;
+  max-width: 1680px;
   margin: 0 auto;
-  padding: 1.25rem 1.25rem 4.5rem 1.25rem;
+  padding: 1.25rem 2rem 5rem;
   flex: 1;
 }
 
-/* 4. Calm Fintech Card Surfaces */
+@media (max-width: 1199px) {
+  .app-header-container {
+    padding: 0.75rem 1.35rem;
+  }
+
+  .main-container {
+    padding: 1.15rem 1.35rem 4.75rem;
+  }
+}
+
+/* 4. Mochi Stationery Paper Card Surfaces */
 .glass-surface {
   background-color: var(--bg-surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--border-color);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1.5px solid var(--border-color);
+  box-shadow: var(--glass-specular);
 }
 
 .fintech-card,
 .glass-card {
   background-color: var(--bg-card);
-  border: 1px solid var(--border-card);
+  border: 1.5px solid var(--border-card);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease,
+    transform 0.18s ease;
 }
 
 .fintech-card-interactive {
@@ -269,6 +332,7 @@ textarea {
   border-color: var(--border-hover);
   box-shadow: var(--shadow-md);
   background-color: var(--bg-card-hover);
+  transform: translateY(-1px);
 }
 
 .fintech-card-interactive:focus-visible {
@@ -287,15 +351,15 @@ textarea {
   transform: translateY(-1px);
 }
 
-/* 5. Buttons & Icon Buttons */
+/* 5. Mochi Stationery Buttons & Icon Buttons */
 .btn-custom {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  font-weight: 500;
+  font-weight: 600;
   border-radius: var(--radius-md);
-  border: 1px solid transparent;
+  border: 1.5px solid transparent;
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease,
     box-shadow 0.16s ease, transform 0.12s ease, opacity 0.16s ease;
   white-space: nowrap;
@@ -305,7 +369,7 @@ textarea {
 }
 
 .btn-custom:active:not(:disabled) {
-  transform: scale(0.985);
+  transform: scale(0.98);
 }
 
 .btn-custom:focus-visible {
@@ -320,32 +384,34 @@ textarea {
 }
 
 .btn-sm {
-  padding: 0.4rem 0.75rem;
+  padding: 0.42rem 0.85rem;
   font-size: 0.8125rem;
-  min-height: 34px;
+  min-height: 36px;
 }
 
 .btn-md {
-  padding: 0.55rem 1rem;
+  padding: 0.58rem 1.1rem;
   font-size: 0.9rem;
-  min-height: 40px;
+  min-height: 42px;
 }
 
 .btn-lg {
-  padding: 0.7rem 1.35rem;
+  padding: 0.72rem 1.45rem;
   font-size: 0.975rem;
-  min-height: 46px;
+  min-height: 48px;
 }
 
 .btn-primary {
-  background-color: var(--color-primary);
-  color: #ffffff;
-  box-shadow: var(--shadow-xs);
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--text-on-primary);
+  box-shadow: 0 6px 16px -6px rgba(232, 114, 154, 0.48);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: var(--color-primary-hover);
-  box-shadow: var(--shadow-sm);
+  background-color: var(--accent-primary-hover);
+  border-color: var(--accent-primary-hover);
+  box-shadow: 0 8px 20px -6px rgba(232, 114, 154, 0.56);
 }
 
 .btn-secondary {
@@ -356,45 +422,64 @@ textarea {
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background-color: var(--bg-surface-2);
-  border-color: var(--border-hover);
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary-border);
+  color: var(--text-primary);
 }
 
 .btn-danger,
 .btn-expense {
   background-color: var(--color-expense);
+  border-color: var(--color-expense);
   color: #ffffff;
-  box-shadow: var(--shadow-xs);
+  box-shadow: 0 6px 14px -6px rgba(220, 87, 116, 0.42);
 }
 
 .btn-danger:hover:not(:disabled),
 .btn-expense:hover:not(:disabled) {
   background-color: var(--color-expense-hover);
-  box-shadow: var(--shadow-sm);
+  border-color: var(--color-expense-hover);
+  box-shadow: 0 8px 18px -6px rgba(220, 87, 116, 0.5);
+}
+
+.dark .btn-danger,
+.dark .btn-expense,
+[data-theme='dark'] .btn-danger,
+[data-theme='dark'] .btn-expense {
+  color: #24141a;
 }
 
 .btn-income,
 .btn-success {
   background-color: var(--color-income);
+  border-color: var(--color-income);
   color: #ffffff;
-  box-shadow: var(--shadow-xs);
+  box-shadow: 0 6px 14px -6px rgba(45, 159, 116, 0.4);
 }
 
 .btn-income:hover:not(:disabled),
 .btn-success:hover:not(:disabled) {
   background-color: var(--color-income-hover);
-  box-shadow: var(--shadow-sm);
+  border-color: var(--color-income-hover);
+  box-shadow: 0 8px 18px -6px rgba(45, 159, 116, 0.48);
+}
+
+.dark .btn-income,
+.dark .btn-success,
+[data-theme='dark'] .btn-income,
+[data-theme='dark'] .btn-success {
+  color: #13221b;
 }
 
 .btn-outline {
   background-color: transparent;
-  color: var(--color-primary);
-  border-color: var(--color-primary-border);
+  color: var(--accent-primary);
+  border-color: var(--accent-primary-border);
 }
 
 .btn-outline:hover:not(:disabled) {
-  background-color: var(--color-primary-bg);
-  border-color: var(--color-primary);
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary);
 }
 
 .btn-ghost {
@@ -404,7 +489,7 @@ textarea {
 }
 
 .btn-ghost:hover:not(:disabled) {
-  background-color: var(--bg-surface-2);
+  background-color: var(--accent-primary-soft);
   color: var(--text-primary);
 }
 
@@ -414,18 +499,21 @@ textarea {
   justify-content: center;
   width: 38px;
   height: 38px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: 1.5px solid var(--border-color);
   color: var(--text-secondary);
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  box-shadow: var(--shadow-xs);
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease,
+    transform 0.12s ease;
   flex-shrink: 0;
 }
 
 .icon-btn:hover:not(:disabled) {
-  background-color: var(--bg-surface-2);
-  border-color: var(--border-hover);
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary-border);
   color: var(--text-primary);
+  transform: translateY(-1px);
 }
 
 .icon-btn:focus-visible {
@@ -438,8 +526,8 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--radius-pill);
   background-color: transparent;
   color: var(--text-secondary);
@@ -448,7 +536,7 @@ textarea {
 }
 
 .icon-btn-ghost:hover:not(:disabled) {
-  background-color: var(--bg-surface-2);
+  background-color: var(--accent-primary-soft);
   color: var(--text-primary);
 }
 
@@ -456,21 +544,22 @@ textarea {
 .sync-status-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  height: 34px;
-  padding: 0 0.75rem;
+  gap: 0.42rem;
+  height: 36px;
+  padding: 0 0.85rem;
   border-radius: var(--radius-pill);
-  background-color: var(--bg-surface-2);
-  border: 1px solid var(--border-color);
-  font-size: 0.75rem;
-  font-weight: 500;
+  background-color: var(--surface-2);
+  border: 1.5px solid var(--border-color);
+  font-size: 0.76rem;
+  font-weight: 600;
   color: var(--text-secondary);
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
   white-space: nowrap;
 }
 
 .sync-status-chip:hover:not(:disabled) {
-  border-color: var(--border-hover);
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary-border);
   color: var(--text-primary);
 }
 
@@ -478,24 +567,24 @@ textarea {
   cursor: default;
 }
 
-/* 7. Navigation — Desktop Top Tabs & Mobile Bottom Bar */
+/* 7. Navigation — Warm Mochi Desktop Top Dock & Mobile Bottom Bar */
 .desktop-nav-tabs {
   position: sticky;
-  top: 64px;
+  top: 68px;
   z-index: 35;
   display: none;
   justify-content: center;
   margin: 0 0 1.5rem 0;
-  padding: 0.25rem 0;
+  padding: 0.3rem 0;
 }
 
 .desktop-nav-tablist {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.3rem;
+  gap: 0.3rem;
+  padding: 0.35rem;
   background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: 1.5px solid var(--border-color);
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-sm);
   max-width: 100%;
@@ -505,43 +594,50 @@ textarea {
 .desktop-nav-tab {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.5rem 1.05rem;
+  gap: 0.48rem;
+  padding: 0.54rem 1.2rem;
   border-radius: var(--radius-pill);
-  font-size: 0.875rem;
+  font-size: 0.885rem;
   font-weight: 500;
   color: var(--text-secondary);
   background-color: transparent;
-  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease,
+    transform 0.14s ease;
   white-space: nowrap;
   user-select: none;
+  min-height: 40px;
 }
 
-.desktop-nav-tab:hover {
+.desktop-nav-tab:hover:not(.active) {
   color: var(--text-primary);
-  background-color: var(--bg-surface-2);
+  background-color: var(--accent-primary-soft);
 }
 
 .desktop-nav-tab.active {
-  background-color: var(--color-primary);
-  color: #ffffff;
+  background: var(--color-primary-gradient);
+  color: var(--text-on-primary);
   font-weight: 600;
-  box-shadow: var(--shadow-xs);
+  box-shadow: 0 6px 16px -6px rgba(232, 114, 154, 0.52);
 }
 
 .desktop-nav-badge {
   font-size: 0.6875rem;
-  font-weight: 600;
-  padding: 0.1rem 0.45rem;
+  font-weight: 700;
+  padding: 0.12rem 0.5rem;
   border-radius: var(--radius-pill);
-  background-color: var(--bg-surface-2);
-  color: var(--text-secondary);
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary);
   line-height: 1.25;
 }
 
 .desktop-nav-tab.active .desktop-nav-badge {
-  background-color: rgba(255, 255, 255, 0.24);
-  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.28);
+  color: var(--text-on-primary);
+}
+
+.dark .desktop-nav-tab.active .desktop-nav-badge,
+[data-theme='dark'] .desktop-nav-tab.active .desktop-nav-badge {
+  background-color: rgba(36, 20, 26, 0.22);
 }
 
 .mobile-bottom-nav {
@@ -554,11 +650,11 @@ textarea {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: center;
   background-color: var(--bg-surface);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-top: 1px solid var(--border-color);
-  padding: 0.35rem 0.25rem max(0.45rem, env(safe-area-inset-bottom)) 0.25rem;
-  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1.5px solid var(--border-color);
+  padding: 0.4rem 0.35rem max(0.5rem, env(safe-area-inset-bottom)) 0.35rem;
+  box-shadow: 0 -6px 20px rgba(90, 66, 62, 0.08);
 }
 
 .mobile-bottom-tab {
@@ -567,21 +663,21 @@ textarea {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.2rem;
-  padding: 0.35rem 0.15rem;
+  gap: 0.22rem;
+  padding: 0.35rem 0.2rem;
   border-radius: var(--radius-md);
   color: var(--text-muted);
-  font-size: 0.6875rem;
+  font-size: 0.7rem;
   font-weight: 500;
   line-height: 1.15;
   transition: color 0.16s ease, background-color 0.16s ease;
   user-select: none;
-  min-height: 48px;
+  min-height: 50px;
 }
 
 .mobile-bottom-tab.active {
-  color: var(--color-primary);
-  font-weight: 600;
+  color: var(--accent-primary);
+  font-weight: 700;
 }
 
 .mobile-bottom-tab-icon {
@@ -589,26 +685,27 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 24px;
+  width: 44px;
+  height: 28px;
   border-radius: var(--radius-pill);
-  transition: background-color 0.16s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
 }
 
 .mobile-bottom-tab.active .mobile-bottom-tab-icon {
-  background-color: var(--color-primary-bg);
+  background-color: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
 }
 
 .mobile-bottom-badge {
   position: absolute;
   top: -4px;
-  right: -4px;
-  min-width: 16px;
-  height: 16px;
+  right: -2px;
+  min-width: 17px;
+  height: 17px;
   padding: 0 4px;
   border-radius: var(--radius-pill);
-  background-color: var(--color-primary);
-  color: #ffffff;
+  background-color: var(--accent-primary);
+  color: var(--text-on-primary);
   font-size: 0.625rem;
   font-weight: 700;
   display: inline-flex;
@@ -627,31 +724,31 @@ textarea {
   }
 }
 
-/* 8. Quick-Add Floating Action Button (FAB) */
+/* 8. Warm Strawberry-Pink Quick-Add Mochi FAB */
 .fab-quick-add {
   position: fixed;
   right: 1rem;
-  bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  bottom: calc(5rem + env(safe-area-inset-bottom));
   z-index: 46;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
-  height: 50px;
-  padding: 0 1.15rem;
+  gap: 0.48rem;
+  height: 52px;
+  padding: 0 1.25rem;
   border-radius: var(--radius-pill);
-  background-color: var(--color-primary);
-  color: #ffffff;
-  font-size: 0.9rem;
+  background: var(--color-primary-gradient);
+  color: var(--text-on-primary);
+  font-size: 0.92rem;
   font-weight: 600;
-  box-shadow: var(--shadow-lg);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+  box-shadow: var(--shadow-rose);
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  transition: filter 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
 }
 
 .fab-quick-add:hover {
-  background-color: var(--color-primary-hover);
-  box-shadow: var(--shadow-xl);
+  filter: brightness(0.96);
+  box-shadow: 0 14px 28px -6px rgba(232, 114, 154, 0.54);
   transform: translateY(-2px);
 }
 
@@ -661,15 +758,15 @@ textarea {
 
 .fab-quick-add:focus-visible {
   outline: none;
-  box-shadow: var(--focus-ring), var(--shadow-lg);
+  box-shadow: var(--focus-ring), var(--shadow-rose);
 }
 
 @media (min-width: 768px) {
   .fab-quick-add {
-    right: 1.75rem;
-    bottom: 1.75rem;
-    height: 52px;
-    padding: 0 1.3rem;
+    right: 2rem;
+    bottom: 1.85rem;
+    height: 54px;
+    padding: 0 1.4rem;
   }
 }
 
@@ -678,7 +775,7 @@ textarea {
   position: fixed;
   left: 0.75rem;
   right: 0.75rem;
-  bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  bottom: calc(5.5rem + env(safe-area-inset-bottom));
   z-index: 2000;
   display: flex;
   flex-direction: column;
@@ -692,11 +789,11 @@ textarea {
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  max-width: 400px;
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-md);
+  max-width: 420px;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius-lg);
   background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: 1.5px solid var(--border-color);
   box-shadow: var(--shadow-lg);
   pointer-events: auto;
 }
@@ -704,26 +801,26 @@ textarea {
 @media (min-width: 768px) {
   .toast-container {
     left: auto;
-    right: 1.75rem;
-    bottom: 5.75rem;
+    right: 2rem;
+    bottom: 6rem;
     align-items: flex-end;
   }
 
   .toast-item {
-    min-width: 300px;
+    min-width: 310px;
     width: auto;
   }
 }
 
-/* 10. Planner Sub-Tabs (Segmented Control) */
+/* 10. Sub-Tabs (Warm Mochi Segmented Control) */
 .sub-tabs {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.25rem;
-  background-color: var(--bg-surface-2);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  padding: 0.28rem;
+  background-color: var(--surface-2);
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-pill);
   max-width: 100%;
   overflow-x: auto;
 }
@@ -731,44 +828,45 @@ textarea {
 .sub-tab-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.45rem 0.9rem;
-  border-radius: calc(var(--radius-md) - 3px);
-  font-size: 0.8375rem;
+  gap: 0.42rem;
+  padding: 0.46rem 0.95rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.84rem;
   font-weight: 500;
   color: var(--text-secondary);
   background-color: transparent;
-  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
   white-space: nowrap;
 }
 
-.sub-tab-btn:hover {
+.sub-tab-btn:hover:not(.active) {
   color: var(--text-primary);
+  background-color: var(--accent-primary-soft);
 }
 
 .sub-tab-btn.active {
   background-color: var(--bg-card);
-  color: var(--text-primary);
+  color: var(--accent-primary);
   font-weight: 600;
   box-shadow: var(--shadow-xs);
 }
 
-/* 11. Planner 7-Column Calendar Grid */
+/* 11. Planner 7-Column Calendar Grid (Legacy / Shared Utility) */
 .calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.35rem;
+  gap: 0.4rem;
 }
 
 .calendar-cell {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 68px;
-  padding: 0.45rem;
+  min-height: 70px;
+  padding: 0.5rem;
   border-radius: var(--radius-md);
   background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: 1.5px solid var(--border-color);
   text-align: left;
   transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
   cursor: pointer;
@@ -776,46 +874,46 @@ textarea {
 
 .calendar-cell:hover {
   border-color: var(--border-hover);
-  background-color: var(--bg-surface-2);
+  background-color: var(--accent-primary-soft);
 }
 
 .calendar-cell-outside {
   opacity: 0.45;
-  background-color: var(--bg-surface-2);
+  background-color: var(--surface-2);
 }
 
 .calendar-cell-today {
-  border-color: var(--color-primary);
-  background-color: var(--color-primary-bg);
+  border-color: var(--accent-primary);
+  background-color: var(--accent-primary-soft);
 }
 
 .calendar-cell-selected {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px var(--color-primary-border);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-primary-border);
 }
 
 @media (min-width: 768px) {
   .calendar-grid {
-    gap: 0.5rem;
+    gap: 0.55rem;
   }
 
   .calendar-cell {
-    min-height: 92px;
-    padding: 0.6rem;
+    min-height: 96px;
+    padding: 0.65rem;
   }
 }
 
-/* 12. Form Controls & Inputs */
+/* 12. Form Controls & Warm Stationery Inputs */
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
+  gap: 0.4rem;
   margin-bottom: 1rem;
 }
 
 .form-label {
   font-size: 0.85rem;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-secondary);
 }
 
@@ -824,12 +922,12 @@ textarea {
 .form-select,
 .form-textarea {
   width: 100%;
-  padding: 0.625rem 0.875rem;
+  padding: 0.65rem 0.92rem;
   font-size: 0.9375rem;
   line-height: 1.45;
   color: var(--text-primary);
   background-color: var(--bg-input);
-  border: 1px solid var(--border-color);
+  border: 1.5px solid var(--border-color);
   border-radius: var(--radius-md);
   outline: none;
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
@@ -852,6 +950,7 @@ textarea {
 .form-input:focus,
 .form-select:focus,
 .form-textarea:focus {
+  background-color: var(--bg-card);
   border-color: var(--border-focus);
   box-shadow: var(--focus-ring);
 }
@@ -879,7 +978,7 @@ textarea {
 }
 
 .gradient-text {
-  color: var(--color-primary);
+  color: var(--accent-primary);
 }
 
 .gradient-text-income {
@@ -890,11 +989,11 @@ textarea {
   color: var(--color-expense);
 }
 
-/* 14. Responsive Grid Utilities */
+/* 14. Spacious Wide-Screen Responsive Grid Utilities */
 .grid-cards {
   display: grid;
   grid-template-columns: repeat(1, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 1.15rem;
 }
 
 @media (min-width: 640px) {
@@ -906,20 +1005,53 @@ textarea {
 @media (min-width: 1024px) {
   .grid-cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1.25rem;
+    gap: 1.35rem;
+  }
+}
+
+@media (min-width: 1440px) {
+  .grid-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.35rem;
   }
 }
 
 .grid-charts {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 1.25rem;
-  margin-top: 1.25rem;
+  gap: 1.35rem;
+  margin-top: 1.35rem;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 960px) {
   .grid-charts {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.settings-grid-2col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.35rem;
+  align-items: start;
+}
+
+@media (min-width: 1080px) {
+  .settings-grid-2col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.advisor-secondary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.35rem;
+  align-items: start;
+}
+
+@media (min-width: 1280px) {
+  .advisor-secondary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1010,7 +1142,7 @@ textarea {
     forwards;
 }
 
-/* 16. Scrollbar & Responsive Helpers */
+/* 16. Warm Mochi Scrollbar & Responsive Helpers */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -1021,12 +1153,12 @@ textarea {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.35);
+  background: rgba(157, 131, 125, 0.34);
   border-radius: var(--radius-pill);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.55);
+  background: rgba(232, 114, 154, 0.56);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -1044,7 +1176,7 @@ textarea {
   }
 
   .main-container {
-    padding: 0.875rem 0.75rem calc(7rem + env(safe-area-inset-bottom)) 0.75rem;
+    padding: 0.9rem 0.75rem calc(7.25rem + env(safe-area-inset-bottom)) 0.75rem;
   }
 
   .fintech-card,

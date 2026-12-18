@@ -54,14 +54,14 @@ export const TimeFilterBar: React.FC<TimeFilterBarProps> = ({
       className="fintech-card"
       data-testid="time-filter-bar"
       style={{
-        padding: compact ? '0.65rem 0.9rem' : '0.75rem 1.125rem',
-        marginBottom: compact ? '1rem' : '1.25rem',
+        padding: compact ? '0.7rem 1rem' : '0.85rem 1.25rem',
+        marginBottom: compact ? '1rem' : '1.35rem',
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: '0.75rem',
-        borderRadius: '14px',
+        gap: '0.8rem',
+        borderRadius: 'var(--radius-lg)',
       }}
     >
       {/* Period Selection Segmented Controls */}
@@ -100,13 +100,13 @@ export const TimeFilterBar: React.FC<TimeFilterBarProps> = ({
               onClick={() => handlePeriodChange(p.id)}
               data-testid={`period-btn-${p.id}`}
               style={{
-                padding: '0.375rem 0.8rem',
-                borderRadius: '10px',
+                padding: '0.4rem 0.9rem',
+                borderRadius: 'var(--radius-pill)',
                 fontSize: '0.8125rem',
                 fontWeight: isActive ? 600 : 500,
-                backgroundColor: isActive ? 'var(--color-primary)' : 'var(--bg-surface-2)',
-                color: isActive ? '#ffffff' : 'var(--text-secondary)',
-                border: isActive ? '1px solid var(--color-primary)' : '1px solid transparent',
+                backgroundColor: isActive ? 'var(--accent-primary)' : 'var(--bg-surface-2)',
+                color: isActive ? 'var(--text-on-primary)' : 'var(--text-secondary)',
+                border: isActive ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                 boxShadow: isActive ? 'var(--shadow-xs)' : 'none',
                 transition: 'background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease',
                 cursor: 'pointer',

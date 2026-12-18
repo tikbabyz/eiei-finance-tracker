@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       'ระบบบันทึกรายรับ-รายจ่าย งบประมาณ หนี้สิน วางแผนชีวิตการเงิน และส่งออก Excel',
     start_url: '/',
     display: 'standalone',
-    background_color: '#f8fafc',
-    theme_color: '#4f46e5',
+    background_color: '#fdf8f4',
+    theme_color: '#e8729a',
     orientation: 'portrait-primary',
     icons: [
       {

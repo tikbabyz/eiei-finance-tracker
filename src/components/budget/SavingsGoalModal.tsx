@@ -15,16 +15,16 @@ export interface SavingsGoalModalProps {
 }
 
 const COLOR_PALETTE = [
-  '#10b981',
-  '#4f46e5',
-  '#0284c7',
-  '#06b6d4',
-  '#8b5cf6',
-  '#ec4899',
-  '#f59e0b',
-  '#f97316',
-  '#14b8a6',
-  '#84cc16',
+  '#2d9f74',
+  '#e8729a',
+  '#6c8cc4',
+  '#5c85c6',
+  '#9b85d4',
+  '#dc5774',
+  '#d48a28',
+  '#e08d58',
+  '#4aa89c',
+  '#7ba65a',
 ] as const;
 
 const ICON_PRESETS = [

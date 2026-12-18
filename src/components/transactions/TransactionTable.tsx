@@ -229,7 +229,7 @@ export const TransactionTable: React.FC = () => {
   const renderTransactionRow = (tx: Transaction, showInlineDate: boolean) => {
     const cat = categoryMap.get(tx.categoryId);
     const isIncome = tx.type === 'income';
-    const catColor = cat?.color || '#94a3b8';
+    const catColor = cat?.color || 'var(--text-muted)';
     const displayTitle = tx.description.trim() || cat?.name || 'ไม่ระบุหมวดหมู่';
 
     return (

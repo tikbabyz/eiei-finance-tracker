@@ -42,13 +42,13 @@ interface SalaryPlannerInnerProps {
 function getBucketIcon(key: CategoryBucket) {
   switch (key) {
     case 'needs':
-      return <ShieldCheck size={19} color="#3b82f6" />;
+      return <ShieldCheck size={19} color="var(--color-info)" />;
     case 'debt':
-      return <CreditCard size={19} color="#e11d48" />;
+      return <CreditCard size={19} color="var(--color-expense)" />;
     case 'wants':
-      return <Heart size={19} color="#f59e0b" />;
+      return <Heart size={19} color="var(--color-warning)" />;
     case 'savings':
-      return <PiggyBank size={19} color="#10b981" />;
+      return <PiggyBank size={19} color="var(--color-income)" />;
   }
 }
 
@@ -469,10 +469,10 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
             >
               {(
                 [
-                  { key: 'needs', label: 'จำเป็น (Needs)', color: '#3b82f6' },
-                  { key: 'debt', label: 'หนี้สิน (Debt)', color: '#e11d48' },
-                  { key: 'savings', label: 'เงินออม (Savings)', color: '#10b981' },
-                  { key: 'wants', label: 'ส่วนตัว (Wants)', color: '#f59e0b' },
+                  { key: 'needs', label: 'จำเป็น (Needs)', color: 'var(--color-info)' },
+                  { key: 'debt', label: 'หนี้สิน (Debt)', color: 'var(--color-expense)' },
+                  { key: 'savings', label: 'เงินออม (Savings)', color: 'var(--color-income)' },
+                  { key: 'wants', label: 'ส่วนตัว (Wants)', color: 'var(--color-warning)' },
                 ] as const
               ).map((item) => (
                 <div

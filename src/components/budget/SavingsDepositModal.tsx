@@ -203,7 +203,7 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
             width: '38px',
             height: '38px',
             borderRadius: 'var(--radius-md)',
-            backgroundColor: `color-mix(in srgb, ${goal.color || '#10b981'} 15%, transparent)`,
+            backgroundColor: `color-mix(in srgb, ${goal.color || 'var(--color-income)'} 15%, transparent)`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -213,7 +213,7 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
           <CategoryIcon
             icon={goal.icon || 'PiggyBank'}
             name={goal.name}
-            color={goal.color || '#10b981'}
+            color={goal.color || 'var(--color-income)'}
             size={20}
           />
         </div>

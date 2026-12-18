@@ -29,9 +29,9 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   const paddingMap: Record<NonNullable<CardProps['padding']>, string> = {
     none: '0',
-    sm: '1rem',
-    md: '1.25rem',
-    lg: '1.5rem',
+    sm: '1.05rem',
+    md: '1.35rem',
+    lg: '1.65rem',
   };
 
   const hasHeader = Boolean(title || subtitle || action);

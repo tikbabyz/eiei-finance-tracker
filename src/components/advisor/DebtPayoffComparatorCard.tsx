@@ -110,7 +110,7 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
     variant: 'snowball' | 'avalanche'
   ) => {
     const isAvalanche = variant === 'avalanche';
-    const accentColor = isAvalanche ? '#e11d48' : '#0284c7';
+    const accentColor = isAvalanche ? 'var(--color-expense)' : 'var(--color-info)';
     const title = isAvalanche
       ? 'Avalanche (ปิดดอกเบี้ยสูงก่อน)'
       : 'Snowball (ปิดยอดเล็กก่อน)';

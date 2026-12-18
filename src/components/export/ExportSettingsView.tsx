@@ -22,34 +22,35 @@ export const ExportSettingsView: React.FC = () => {
   const [subTab, setSubTab] = useState<SettingsSubTab>('data');
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
       {/* Unified Settings Hub Header + Sub-Tabs */}
       <div
         className="fintech-card"
         style={{
-          padding: '1rem 1.25rem',
+          padding: '1.1rem 1.4rem',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '0.85rem',
+          gap: '0.9rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
           <div
             style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '11px',
-              backgroundColor: 'var(--color-primary-bg)',
-              color: 'var(--color-primary)',
+              width: '42px',
+              height: '42px',
+              borderRadius: '14px',
+              backgroundColor: 'var(--accent-primary-soft)',
+              border: '1.5px solid var(--accent-primary-border)',
+              color: 'var(--accent-primary)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
             }}
           >
-            <Settings size={19} aria-hidden="true" />
+            <Settings size={20} aria-hidden="true" />
           </div>
           <div>
             <h2 style={{ fontSize: '1.08rem', fontWeight: 700, margin: 0 }}>
@@ -89,10 +90,12 @@ export const ExportSettingsView: React.FC = () => {
 
       {/* Sub-Tab 1: Data, Cloud Sync, Excel & Backup */}
       {subTab === 'data' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-          <CloudSyncCard />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
+          <div className="settings-grid-2col">
+            <CloudSyncCard />
+            <BackupRestoreCard />
+          </div>
           <ExcelExportCard />
-          <BackupRestoreCard />
         </div>
       )}
 
@@ -101,7 +104,7 @@ export const ExportSettingsView: React.FC = () => {
 
       {/* Sub-Tab 3: Sensory, Theme & Storage Health */}
       {subTab === 'system' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+        <div className="settings-grid-2col">
           <SensorySettingsCard />
           <StorageStatusCard />
         </div>

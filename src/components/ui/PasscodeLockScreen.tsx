@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Eye, EyeOff, KeyRound, Lock, ShieldAlert, Wallet } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Lock, ShieldAlert } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { LoginResult } from '../../services/sync/CloudSyncService';
 import { Button } from './Button';
+import { MochiSticker } from '../planner/MochiStickers';
 
 export interface PasscodeLockScreenProps {
   onUnlock?: (passcode: string) => Promise<LoginResult>;
@@ -96,15 +97,16 @@ export const PasscodeLockScreen: React.FC<PasscodeLockScreenProps> = ({ onUnlock
         alignItems: 'center',
         justifyContent: 'center',
         padding: '1.5rem 1rem',
-        backgroundColor: 'var(--bg-app)',
+        backgroundColor: 'var(--surface-0)',
+        backgroundImage: 'var(--page-ambient-glow)',
       }}
     >
       <div
         className="fintech-card animate-scale-in"
         style={{
           width: '100%',
-          maxWidth: '420px',
-          padding: '2rem 1.75rem',
+          maxWidth: '430px',
+          padding: '2.15rem 1.85rem',
           borderRadius: 'var(--radius-xl)',
           boxShadow: 'var(--shadow-lg)',
         }}
@@ -122,36 +124,37 @@ export const PasscodeLockScreen: React.FC<PasscodeLockScreenProps> = ({ onUnlock
           <div
             style={{
               position: 'relative',
-              width: '56px',
-              height: '56px',
-              borderRadius: 'var(--radius-lg)',
-              background: 'var(--color-primary-gradient)',
-              color: '#ffffff',
+              width: '80px',
+              height: '80px',
+              borderRadius: '24px',
+              backgroundColor: 'var(--accent-primary-soft)',
+              border: '2px solid var(--accent-primary-border)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: 'var(--shadow-md)',
-              marginBottom: '1rem',
+              boxShadow: 'var(--shadow-rose)',
+              marginBottom: '1.05rem',
             }}
           >
-            <Wallet size={26} aria-hidden="true" />
+            <MochiSticker id="mochi_bear" size={56} decorative />
             <span
               style={{
                 position: 'absolute',
-                right: '-4px',
-                bottom: '-4px',
-                width: '22px',
-                height: '22px',
+                right: '-5px',
+                bottom: '-5px',
+                width: '26px',
+                height: '26px',
                 borderRadius: 'var(--radius-pill)',
                 backgroundColor: 'var(--bg-card)',
-                border: '1px solid var(--border-color)',
-                color: 'var(--color-primary)',
+                border: '1.5px solid var(--accent-primary-border)',
+                color: 'var(--accent-primary)',
+                boxShadow: 'var(--shadow-xs)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Lock size={12} aria-hidden="true" />
+              <Lock size={13} aria-hidden="true" />
             </span>
           </div>
 

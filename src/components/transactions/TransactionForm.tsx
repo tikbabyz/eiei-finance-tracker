@@ -165,7 +165,7 @@ export const TransactionForm: React.FC = () => {
               fontWeight: 600,
               fontSize: '0.9rem',
               backgroundColor: type === 'expense' ? 'var(--color-expense)' : 'transparent',
-              color: type === 'expense' ? '#ffffff' : 'var(--text-secondary)',
+              color: type === 'expense' ? 'var(--text-on-primary)' : 'var(--text-secondary)',
             }}
           >
             <ArrowDownCircle size={17} aria-hidden="true" />
@@ -186,7 +186,7 @@ export const TransactionForm: React.FC = () => {
               fontWeight: 600,
               fontSize: '0.9rem',
               backgroundColor: type === 'income' ? 'var(--color-income)' : 'transparent',
-              color: type === 'income' ? '#ffffff' : 'var(--text-secondary)',
+              color: type === 'income' ? 'var(--text-on-primary)' : 'var(--text-secondary)',
             }}
           >
             <ArrowUpCircle size={17} aria-hidden="true" />
