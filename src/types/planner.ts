@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidCalendarDate } from '../utils/dateUtils';
+import { isValidCalendarDate, isValidMonthString } from '../utils/dateUtils';
 
 export const LifeCategorySchema = z.enum([
   'work',
@@ -163,3 +163,79 @@ export interface MonthlyCashflowCalendar {
   upcomingNext7Days: PlannedCashflowItem[];
   overdueItems: PlannedCashflowItem[];
 }
+
+// ============================================================================
+// Wave A1 Mochi Digital Planner Journal & Sticker Types
+// ============================================================================
+
+export const MOCHI_STICKER_IDS = [
+  'mochi_bear',
+  'mochi_happy',
+  'mochi_sleepy',
+  'mochi_coffee',
+  'mochi_tea',
+  'pink_heart',
+  'gingham_heart',
+  'sparkle',
+  'ribbon_bow',
+  'cherry',
+  'cake',
+  'tree',
+  'flower',
+  'sweater',
+  'headphones',
+  'tote_bag',
+  'piggy_bank',
+  'coin_star',
+  'book',
+  'dumbbell',
+  'cloud',
+  'moon',
+  'gift',
+  'paw',
+] as const;
+
+export const MochiStickerIdSchema = z.enum(MOCHI_STICKER_IDS);
+export type MochiStickerId = z.infer<typeof MochiStickerIdSchema>;
+
+export const MAX_STICKERS_PER_DAY = 4;
+
+const MonthStringSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}$/, 'รูปแบบเดือนต้องเป็น YYYY-MM')
+  .refine(isValidMonthString, 'เดือนต้องอยู่ระหว่าง 01-12');
+
+export const MochiPriorityItemSchema = z.object({
+  id: z.string().min(1),
+  text: z
+    .string()
+    .trim()
+    .min(1, 'กรุณาระบุข้อความเป้าหมายสำคัญ')
+    .max(120, 'เป้าหมายสำคัญต้องไม่เกิน 120 ตัวอักษร'),
+  done: z.boolean().default(false),
+});
+export type MochiPriorityItem = z.infer<typeof MochiPriorityItemSchema>;
+
+export const MonthlyJournalNoteSchema = z.object({
+  month: MonthStringSchema,
+  priorities: z.array(MochiPriorityItemSchema).default([]),
+  memo: z.string().max(1000, 'บันทึกประจำเดือนต้องไม่เกิน 1,000 ตัวอักษร').default(''),
+  quote: z.string().max(240, 'คำคมหรือกำลังใจต้องไม่เกิน 240 ตัวอักษร').default(''),
+  updatedAt: z.string(),
+});
+export type MonthlyJournalNote = z.infer<typeof MonthlyJournalNoteSchema>;
+
+export const PlannerJournalStateSchema = z.object({
+  weekStartsOnMonday: z.boolean().default(true),
+  monthlyNotes: z.record(MonthStringSchema, MonthlyJournalNoteSchema).default({}),
+  dayStickers: z
+    .record(CalendarDateSchema, z.array(MochiStickerIdSchema).max(MAX_STICKERS_PER_DAY))
+    .default({}),
+});
+export type PlannerJournalState = z.infer<typeof PlannerJournalStateSchema>;
+
+export const DEFAULT_PLANNER_JOURNAL_STATE: PlannerJournalState = {
+  weekStartsOnMonday: true,
+  monthlyNotes: {},
+  dayStickers: {},
+};

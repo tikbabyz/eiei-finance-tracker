@@ -3,7 +3,7 @@ import { Category } from '../../types/category';
 import { MonthlyBudget } from '../../types/budget';
 import { SavingsGoal } from '../../types/savingsGoal';
 import { DebtItem } from '../../types/debt';
-import { PlannerTask } from '../../types/planner';
+import { PlannerJournalState, PlannerTask } from '../../types/planner';
 import { RecurringTransaction } from '../../types/recurringTransaction';
 import { SalaryPlanSettings } from '../../types/salaryPlan';
 import { SensorySettings } from '../../types/sensory';
@@ -22,6 +22,7 @@ import { BudgetRepository } from '../storage/BudgetRepository';
 import { SavingsGoalRepository } from '../storage/SavingsGoalRepository';
 import { DebtRepository } from '../storage/DebtRepository';
 import { PlannerTaskRepository } from '../storage/PlannerTaskRepository';
+import { PlannerJournalRepository } from '../storage/PlannerJournalRepository';
 import { RecurringRepository } from '../storage/RecurringRepository';
 import { SalaryPlanRepository } from '../storage/SalaryPlanRepository';
 import { SoundSynthesizer } from '../sound/SoundSynthesizer';
@@ -31,6 +32,7 @@ import { getTodayDateString } from '../../utils/dateUtils';
 export interface ExportBackupOptions {
   debts?: DebtItem[];
   plannerTasks?: PlannerTask[];
+  plannerJournal?: PlannerJournalState;
   recurringTransactions?: RecurringTransaction[];
   salaryPlan?: SalaryPlanSettings;
   sensorySettings?: SensorySettings;
@@ -66,6 +68,7 @@ export class BackupRestoreService {
       savingsGoals,
       debts: options?.debts ?? DebtRepository.getAll(),
       plannerTasks: options?.plannerTasks ?? PlannerTaskRepository.getAll(),
+      plannerJournal: options?.plannerJournal ?? PlannerJournalRepository.getState(),
       recurringTransactions: options?.recurringTransactions ?? RecurringRepository.getAll(),
       salaryPlan: options?.salaryPlan ?? SalaryPlanRepository.getSettings(),
       sensorySettings: options?.sensorySettings ?? SoundSynthesizer.getSettings(),
@@ -209,6 +212,14 @@ export class BackupRestoreService {
     }
 
     // 3. Optional settings & preferences (present in v2, omitted in v1)
+    if (data.plannerJournal !== undefined) {
+      const journalResult = PlannerJournalRepository.saveState(data.plannerJournal);
+      if (!journalResult.success) {
+        rollback();
+        return journalResult;
+      }
+    }
+
     if (data.salaryPlan !== undefined) {
       const salaryResult = SalaryPlanRepository.saveSettings(data.salaryPlan);
       if (!salaryResult.success) {
@@ -255,6 +266,7 @@ export class BackupRestoreService {
         savingsGoals: data.savingsGoals.length,
         debts: data.debts.length,
         plannerTasks: data.plannerTasks.length,
+        hasPlannerJournal: data.plannerJournal !== undefined,
         recurringTransactions: data.recurringTransactions.length,
         hasSalaryPlan: data.salaryPlan !== undefined,
         hasSensorySettings: data.sensorySettings !== undefined,

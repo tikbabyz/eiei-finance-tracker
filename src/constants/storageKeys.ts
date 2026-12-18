@@ -5,6 +5,7 @@ export const STORAGE_KEYS = {
   SAVINGS_GOALS: 'cpk_savings_goals_v1',
   DEBTS: 'cpk_debts_v1',
   PLANNER_TASKS: 'cpk_planner_tasks_v1',
+  PLANNER_JOURNAL: 'cpk_planner_journal_v1',
   SALARY_SETTINGS: 'cpk_salary_settings_v1',
   RECURRING: 'cpk_recurring_v1',
   SENSORY_SETTINGS: 'cpk_sensory_settings_v1',

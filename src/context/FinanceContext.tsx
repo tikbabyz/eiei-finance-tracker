@@ -36,6 +36,8 @@ import {
 import { CreateDebtDTO, DebtItem, UpdateDebtDTO } from '../types/debt';
 import {
   CreatePlannerTaskDTO,
+  MochiStickerId,
+  PlannerJournalState,
   PlannerTask,
   UpdatePlannerTaskDTO,
 } from '../types/planner';
@@ -60,6 +62,7 @@ import { BudgetRepository } from '../services/storage/BudgetRepository';
 import { SavingsGoalRepository } from '../services/storage/SavingsGoalRepository';
 import { DebtRepository } from '../services/storage/DebtRepository';
 import { PlannerTaskRepository } from '../services/storage/PlannerTaskRepository';
+import { PlannerJournalRepository } from '../services/storage/PlannerJournalRepository';
 import { SalaryPlanRepository } from '../services/storage/SalaryPlanRepository';
 import { RecurringRepository } from '../services/storage/RecurringRepository';
 import { RecurringProcessor } from '../services/recurring/RecurringProcessor';
@@ -107,6 +110,7 @@ export interface FinanceContextType {
   savingsGoals: SavingsGoal[];
   debts: DebtItem[];
   plannerTasks: PlannerTask[];
+  plannerJournal: PlannerJournalState;
   salaryPlan: SalaryPlanSettings;
   recurringTransactions: RecurringTransaction[];
   sensorySettings: SensorySettings;
@@ -189,6 +193,15 @@ export interface FinanceContextType {
   togglePlannerTask: (id: string) => Promise<boolean>;
   movePlannerTaskToTomorrow: (id: string) => Promise<boolean>;
   logPlannerTaskExpense: (taskId: string, categoryId?: string) => Promise<boolean>;
+
+  // Mochi Planner Journal & Sticker Actions
+  setWeekStartsOnMonday: (value: boolean) => boolean;
+  updateMonthJournal: (month: string, patch: { memo?: string; quote?: string }) => boolean;
+  addMonthPriority: (month: string, text: string) => boolean;
+  toggleMonthPriority: (month: string, priorityId: string) => boolean;
+  deleteMonthPriority: (month: string, priorityId: string) => boolean;
+  toggleDaySticker: (date: string, stickerId: MochiStickerId) => boolean;
+  clearDayStickers: (date: string) => boolean;
 
   // Salary Plan Actions
   saveSalaryPlan: (settings: SalaryPlanSettingsInput) => Promise<boolean>;
@@ -287,6 +300,7 @@ function buildWorkspaceSnapshot(): WorkspaceSnapshot {
     savingsGoals: SavingsGoalRepository.getAll(),
     debts: DebtRepository.getAll(),
     plannerTasks: PlannerTaskRepository.getAll(),
+    plannerJournal: PlannerJournalRepository.getState(),
     recurringTransactions: RecurringRepository.getAll(),
     salaryPlan: SalaryPlanRepository.getSettings(),
     sensorySettings: SoundSynthesizer.getSettings(),
@@ -300,6 +314,13 @@ function hasLocalUserData(): boolean {
   if (SavingsGoalRepository.getAll().length > 0) return true;
   if (DebtRepository.getAll().length > 0) return true;
   if (PlannerTaskRepository.getAll().length > 0) return true;
+  const journal = PlannerJournalRepository.getState();
+  if (
+    Object.keys(journal.monthlyNotes).length > 0 ||
+    Object.keys(journal.dayStickers).length > 0
+  ) {
+    return true;
+  }
   if (RecurringRepository.getAll().length > 0) return true;
   if (CategoryRepository.getAll().some((cat) => !cat.isSystem)) return true;
   return false;
@@ -316,6 +337,9 @@ function hydrateLocalRepositoriesFromSnapshot(snapshot: WorkspaceSnapshot): void
   SavingsGoalRepository.saveAll(snapshot.savingsGoals);
   DebtRepository.bulkSet(snapshot.debts);
   PlannerTaskRepository.bulkSet(snapshot.plannerTasks);
+  if (snapshot.plannerJournal !== undefined) {
+    PlannerJournalRepository.saveState(snapshot.plannerJournal);
+  }
   RecurringRepository.bulkSet(snapshot.recurringTransactions);
   SalaryPlanRepository.saveSettings(snapshot.salaryPlan);
   SoundSynthesizer.updateSettings(snapshot.sensorySettings);
@@ -382,6 +406,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
   const [debts, setDebts] = useState<DebtItem[]>([]);
   const [plannerTasks, setPlannerTasks] = useState<PlannerTask[]>([]);
+  const [plannerJournal, setPlannerJournal] = useState<PlannerJournalState>(() =>
+    PlannerJournalRepository.getDefaultState()
+  );
   const [salaryPlan, setSalaryPlan] = useState<SalaryPlanSettings>(() =>
     SalaryPlanRepository.getDefaultSettings()
   );
@@ -477,6 +504,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     setSavingsGoals(SavingsGoalRepository.getAll());
     setDebts(DebtRepository.getAll());
     setPlannerTasks(PlannerTaskRepository.getAll());
+    setPlannerJournal(PlannerJournalRepository.getState());
     setRecurringTransactions(RecurringRepository.getAll());
     setSalaryPlan(SalaryPlanRepository.getSettings());
     setSensorySettings(SoundSynthesizer.getSettings());
@@ -1217,6 +1245,105 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [addToast, scheduleCloudPush]
   );
 
+  // 13b. Mochi Planner Journal & Sticker Actions
+  const setWeekStartsOnMonday = useCallback(
+    (value: boolean): boolean => {
+      const result = PlannerJournalRepository.setWeekStartsOnMonday(value);
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const updateMonthJournal = useCallback(
+    (month: string, patch: { memo?: string; quote?: string }): boolean => {
+      const result = PlannerJournalRepository.updateMonthNote(month, patch);
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const addMonthPriority = useCallback(
+    (month: string, text: string): boolean => {
+      const result = PlannerJournalRepository.addMonthPriority(month, text);
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const toggleMonthPriority = useCallback(
+    (month: string, priorityId: string): boolean => {
+      const result = PlannerJournalRepository.toggleMonthPriority(month, priorityId);
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const deleteMonthPriority = useCallback(
+    (month: string, priorityId: string): boolean => {
+      const result = PlannerJournalRepository.deleteMonthPriority(month, priorityId);
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const toggleDaySticker = useCallback(
+    (date: string, stickerId: MochiStickerId): boolean => {
+      const result = PlannerJournalRepository.toggleDaySticker(date, stickerId);
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'warning', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const clearDayStickers = useCallback(
+    (date: string): boolean => {
+      const result = PlannerJournalRepository.clearDayStickers(date);
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
   // 14. Salary Plan & Advice Actions
   const saveSalaryPlan = useCallback(
     async (settings: SalaryPlanSettingsInput): Promise<boolean> => {
@@ -1465,6 +1592,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       {
         debts,
         plannerTasks,
+        plannerJournal,
         recurringTransactions,
         salaryPlan,
         sensorySettings,
@@ -1480,6 +1608,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     savingsGoals,
     debts,
     plannerTasks,
+    plannerJournal,
     recurringTransactions,
     salaryPlan,
     sensorySettings,
@@ -1516,6 +1645,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     SavingsGoalRepository.saveAll([]);
     DebtRepository.bulkSet([]);
     PlannerTaskRepository.bulkSet([]);
+    PlannerJournalRepository.reset();
     RecurringRepository.bulkSet([]);
     SalaryPlanRepository.resetToDefault();
     SoundSynthesizer.resetSettings();
@@ -1624,6 +1754,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         savingsGoals,
         debts,
         plannerTasks,
+        plannerJournal,
         salaryPlan,
         recurringTransactions,
         sensorySettings,
@@ -1679,6 +1810,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         togglePlannerTask,
         movePlannerTaskToTomorrow,
         logPlannerTaskExpense,
+        setWeekStartsOnMonday,
+        updateMonthJournal,
+        addMonthPriority,
+        toggleMonthPriority,
+        deleteMonthPriority,
+        toggleDaySticker,
+        clearDayStickers,
         saveSalaryPlan,
         applySalaryAdviceToBudget,
         calculateAverageMonthlyIncome,

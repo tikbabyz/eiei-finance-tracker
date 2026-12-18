@@ -4,7 +4,7 @@ import { CategorySchema } from './category';
 import { MonthlyBudgetSchema } from './budget';
 import { SavingsGoalSchema } from './savingsGoal';
 import { DebtItemSchema } from './debt';
-import { PlannerTaskSchema } from './planner';
+import { PlannerJournalStateSchema, PlannerTaskSchema } from './planner';
 import { RecurringTransactionSchema } from './recurringTransaction';
 import { SalaryPlanSettingsSchema } from './salaryPlan';
 import { SensorySettingsSchema } from './sensory';
@@ -41,6 +41,7 @@ export const BackupDataSchema = z
     savingsGoals: z.array(SavingsGoalSchema).optional().default([]),
     debts: z.array(DebtItemSchema).optional().default([]),
     plannerTasks: z.array(PlannerTaskSchema).optional().default([]),
+    plannerJournal: PlannerJournalStateSchema.optional(),
     recurringTransactions: z.array(RecurringTransactionSchema).optional().default([]),
     salaryPlan: SalaryPlanSettingsSchema.optional(),
     sensorySettings: SensorySettingsSchema.optional(),
@@ -79,6 +80,7 @@ export interface RestoreSummary {
   savingsGoals: number;
   debts: number;
   plannerTasks: number;
+  hasPlannerJournal: boolean;
   recurringTransactions: number;
   hasSalaryPlan: boolean;
   hasSensorySettings: boolean;

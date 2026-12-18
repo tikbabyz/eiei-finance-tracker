@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  DEFAULT_PLANNER_JOURNAL_STATE,
+  PlannerJournalStateSchema,
+  type PlannerJournalState,
+} from '../../types/planner';
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_REGEX = /^\d{4}-\d{2}$/;
@@ -192,6 +197,9 @@ export type SyncSensorySettings = z.infer<typeof SyncSensorySettingsSchema>;
 export const SyncThemeSchema = z.enum(['light', 'dark']);
 export type SyncTheme = z.infer<typeof SyncThemeSchema>;
 
+export const SyncPlannerJournalSchema = PlannerJournalStateSchema;
+export type SyncPlannerJournal = PlannerJournalState;
+
 export const WorkspaceSnapshotSchema = z.object({
   categories: z.array(SyncCategorySchema),
   transactions: z.array(SyncTransactionSchema),
@@ -199,6 +207,7 @@ export const WorkspaceSnapshotSchema = z.object({
   savingsGoals: z.array(SyncSavingsGoalSchema),
   debts: z.array(SyncDebtSchema),
   plannerTasks: z.array(SyncPlannerTaskSchema),
+  plannerJournal: SyncPlannerJournalSchema.optional(),
   recurringTransactions: z.array(SyncRecurringTransactionSchema),
   salaryPlan: SyncSalaryPlanSchema,
   sensorySettings: SyncSensorySettingsSchema,
@@ -224,3 +233,5 @@ export const DEFAULT_SYNC_SENSORY_SETTINGS: SyncSensorySettings = {
 };
 
 export const DEFAULT_SYNC_THEME: SyncTheme = 'light';
+
+export const DEFAULT_SYNC_PLANNER_JOURNAL: SyncPlannerJournal = DEFAULT_PLANNER_JOURNAL_STATE;

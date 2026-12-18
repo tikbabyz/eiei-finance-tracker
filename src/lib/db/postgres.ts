@@ -6,6 +6,7 @@ import {
   SyncCategoryBucketSchema,
   SyncDebtTypeSchema,
   SyncLifeCategorySchema,
+  SyncPlannerJournalSchema,
   SyncRecurringFrequencySchema,
   SyncSalaryPlanSchema,
   SyncSensorySettingsSchema,
@@ -609,6 +610,12 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
     const parsedTheme = SyncThemeSchema.safeParse(settingsMap.get('theme'));
     const theme: SyncTheme = parsedTheme.success ? parsedTheme.data : DEFAULT_SYNC_THEME;
 
+    const rawPlannerJournal = settingsMap.get('plannerJournal');
+    const parsedPlannerJournal =
+      rawPlannerJournal !== undefined
+        ? SyncPlannerJournalSchema.safeParse(rawPlannerJournal)
+        : null;
+
     return {
       revision,
       updatedAt: toIsoString(metaRow.updated_at),
@@ -619,6 +626,7 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
         savingsGoals,
         debts,
         plannerTasks,
+        ...(parsedPlannerJournal?.success ? { plannerJournal: parsedPlannerJournal.data } : {}),
         recurringTransactions,
         salaryPlan,
         sensorySettings,
@@ -881,6 +889,10 @@ export async function writeWorkspaceToDb(data: WorkspaceSnapshot): Promise<Works
       ['sensorySettings', parsed.sensorySettings],
       ['theme', parsed.theme],
     ];
+
+    if (parsed.plannerJournal !== undefined) {
+      settingsEntries.push(['plannerJournal', parsed.plannerJournal]);
+    }
 
     for (const [key, value] of settingsEntries) {
       await client.query(
