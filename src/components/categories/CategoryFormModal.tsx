@@ -26,7 +26,7 @@ const COLOR_PALETTE: Array<{ hex: string; label: string }> = [
   { hex: '#6c8cc4', label: 'สีฟ้าคอร์นฟลาวเวอร์' },
   { hex: '#e8729a', label: 'สีสตรอว์เบอร์รีโรส' },
   { hex: '#9b85d4', label: 'สีม่วงลาเวนเดอร์' },
-  { hex: '#e594b3', label: 'สีชมพูโมจิ' },
+  { hex: '#e594b3', label: 'สีชมพูพาสเทล' },
   { hex: '#5c85c6', label: 'สีฟ้าพาสเทล' },
   { hex: '#7ba65a', label: 'สีเขียวใบชา' },
   { hex: '#8f756e', label: 'สีโกโก้อุ่น' },

@@ -5,6 +5,7 @@ import { PlusCircle, ArrowDownCircle, ArrowUpCircle, Repeat } from 'lucide-react
 import { useFinance } from '../../context/FinanceContext';
 import { TransactionType } from '../../types/transaction';
 import { Button } from '../ui/Button';
+import { DateInput } from '../ui/DateInput';
 import { getCategoryEmoji } from '../ui/CategoryIcon';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { getTodayDateString, round2 } from '../../utils/dateUtils';
@@ -240,12 +241,11 @@ export const TransactionForm: React.FC = () => {
             <label htmlFor={dateId} className="form-label">
               วันที่ *
             </label>
-            <input
+            <DateInput
               id={dateId}
-              type="date"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="input-field"
+              onChange={setDate}
+              ariaLabel="วันที่"
               required
             />
           </div>

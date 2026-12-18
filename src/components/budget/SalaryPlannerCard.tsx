@@ -63,9 +63,12 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
     selectedBudgetMonth,
     categories,
     savingsGoals,
+    addToast,
   } = useFinance();
 
-  const [salaryInput, setSalaryInput] = useState<string>(String(salaryPlan.baseSalary || 30000));
+  const [salaryInput, setSalaryInput] = useState<string>(
+    salaryPlan.baseSalary > 0 ? String(salaryPlan.baseSalary) : ''
+  );
   const [selectedPreset, setSelectedPreset] = useState<AllocationPreset>(
     salaryPlan.preset || '50_30_20'
   );
@@ -139,7 +142,11 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
 
   const handleFetchAverage = () => {
     const avg = calculateAverageMonthlyIncome();
-    setSalaryInput(avg > 0 ? String(avg) : '30000');
+    if (avg > 0) {
+      setSalaryInput(String(avg));
+    } else {
+      addToast('ยังไม่มีประวัติรายรับเพียงพอ กรุณากรอกเงินเดือนของคุณ', 'info');
+    }
   };
 
   const handleSelectPreset = (presetKey: AllocationPreset) => {
@@ -336,7 +343,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                   type="number"
                   min="0"
                   step="any"
-                  placeholder="30000"
+                  placeholder="ระบุเงินเดือนของคุณ เช่น 25,000"
                   value={salaryInput}
                   onChange={(e) => setSalaryInput(e.target.value)}
                   className="input-field stat-number"
@@ -532,15 +539,70 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
           </div>
         )}
 
-        {/* Buckets Grid (3 or 4 Active Buckets with Actual vs Target Comparison) */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(245px, 1fr))',
-            gap: '0.9rem',
-            marginBottom: '1rem',
-          }}
-        >
+        {/* Buckets Grid OR Friendly Empty Prompt when salary is not entered yet */}
+        {parsedSalary === 0 ? (
+          <div
+            style={{
+              padding: '2rem 1.25rem',
+              borderRadius: 'var(--radius-lg)',
+              backgroundColor: 'var(--bg-surface-2)',
+              border: '1.5px dashed var(--accent-primary-border)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              textAlign: 'center',
+              gap: '0.6rem',
+            }}
+          >
+            <div
+              style={{
+                width: '46px',
+                height: '46px',
+                borderRadius: 'var(--radius-pill)',
+                backgroundColor: 'var(--accent-primary-soft)',
+                color: 'var(--accent-primary)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Sparkles size={22} aria-hidden="true" />
+            </div>
+            <h3
+              style={{
+                fontSize: '1rem',
+                fontWeight: 700,
+                color: 'var(--text-primary)',
+                margin: 0,
+              }}
+            >
+              เริ่มต้นวางแผนด้วยการกรอกรายได้ต่อเดือนของคุณ
+            </h3>
+            <p
+              style={{
+                fontSize: '0.83rem',
+                color: 'var(--text-secondary)',
+                margin: 0,
+                maxWidth: '460px',
+                lineHeight: 1.55,
+              }}
+            >
+              กรอกฐานเงินเดือนหรือรายได้ต่อเดือนในช่องด้านบน (หรือกด &quot;ดึงรายรับเฉลี่ย&quot;)
+              เพื่อคำนวณสัดส่วนทั้ง 4 ตะกร้าและเพดานงบแนะนำเฉพาะหมวดให้อัตโนมัติ
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Buckets Grid (3 or 4 Active Buckets with Actual vs Target Comparison) */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(245px, 1fr))',
+                gap: '0.9rem',
+                marginBottom: '1rem',
+              }}
+            >
           {visibleBuckets.map((b) => {
             const actualAmount = b.actualAmount ?? 0;
             const actualPct = b.actualPercentage ?? 0;
@@ -840,6 +902,8 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
             นำไปตั้งเป็นงบเดือน {formatThaiMonthAD(effectiveMonth)} →
           </button>
         </div>
+          </>
+        )}
       </Card>
 
       {/* Preview & Overwrite Confirmation Modal */}

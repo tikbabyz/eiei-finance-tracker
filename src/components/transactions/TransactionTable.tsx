@@ -18,6 +18,7 @@ import { Transaction } from '../../types/transaction';
 import { Category } from '../../types/category';
 import { CategoryIcon, getCategoryEmoji } from '../ui/CategoryIcon';
 import { Button } from '../ui/Button';
+import { DateInput } from '../ui/DateInput';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { EditTransactionModal } from './EditTransactionModal';
 import {
@@ -551,32 +552,30 @@ export const TransactionTable: React.FC = () => {
             marginBottom: '0.9rem',
           }}
         >
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
             <span>ตั้งแต่</span>
-            <input
-              type="date"
-              aria-label="วันที่เริ่มต้น"
+            <DateInput
+              ariaLabel="วันที่เริ่มต้น"
               value={filter.startDate || ''}
-              onChange={(e) =>
-                setFilter((prev) => ({ ...prev, startDate: e.target.value || undefined }))
+              onChange={(iso) =>
+                setFilter((prev) => ({ ...prev, startDate: iso || undefined }))
               }
-              className="input-field"
-              style={{ width: 'auto', padding: '0.3rem 0.6rem', fontSize: '0.8rem' }}
+              compact
+              clearable
             />
-          </label>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+          </div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
             <span>ถึง</span>
-            <input
-              type="date"
-              aria-label="วันที่สิ้นสุด"
+            <DateInput
+              ariaLabel="วันที่สิ้นสุด"
               value={filter.endDate || ''}
-              onChange={(e) =>
-                setFilter((prev) => ({ ...prev, endDate: e.target.value || undefined }))
+              onChange={(iso) =>
+                setFilter((prev) => ({ ...prev, endDate: iso || undefined }))
               }
-              className="input-field"
-              style={{ width: 'auto', padding: '0.3rem 0.6rem', fontSize: '0.8rem' }}
+              compact
+              clearable
             />
-          </label>
+          </div>
         </div>
       )}
 

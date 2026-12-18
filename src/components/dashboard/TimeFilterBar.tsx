@@ -5,6 +5,7 @@ import { Calendar, Filter } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { TimeFilterPeriod, TransactionFilter } from '../../types/analytics';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+import { DateInput } from '../ui/DateInput';
 
 const PERIODS: { id: TimeFilterPeriod; label: string }[] = [
   { id: 'all', label: 'ทั้งหมด' },
@@ -129,7 +130,7 @@ export const TimeFilterBar: React.FC<TimeFilterBarProps> = ({
             flexWrap: 'wrap',
           }}
         >
-          <label
+          <div
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -139,26 +140,20 @@ export const TimeFilterBar: React.FC<TimeFilterBarProps> = ({
             }}
           >
             <span>ตั้งแต่</span>
-            <input
-              type="date"
-              aria-label="วันที่เริ่มต้น"
+            <DateInput
+              ariaLabel="วันที่เริ่มต้น"
               value={activeFilter.startDate || ''}
-              onChange={(e) =>
+              onChange={(iso) =>
                 updateFilter({
-                  startDate: e.target.value || undefined,
+                  startDate: iso || undefined,
                 })
               }
-              className="input-field"
-              style={{
-                width: 'auto',
-                padding: '0.325rem 0.65rem',
-                fontSize: '0.8125rem',
-                borderRadius: '10px',
-              }}
+              compact
+              clearable
             />
-          </label>
+          </div>
 
-          <label
+          <div
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -168,24 +163,18 @@ export const TimeFilterBar: React.FC<TimeFilterBarProps> = ({
             }}
           >
             <span>ถึง</span>
-            <input
-              type="date"
-              aria-label="วันที่สิ้นสุด"
+            <DateInput
+              ariaLabel="วันที่สิ้นสุด"
               value={activeFilter.endDate || ''}
-              onChange={(e) =>
+              onChange={(iso) =>
                 updateFilter({
-                  endDate: e.target.value || undefined,
+                  endDate: iso || undefined,
                 })
               }
-              className="input-field"
-              style={{
-                width: 'auto',
-                padding: '0.325rem 0.65rem',
-                fontSize: '0.8125rem',
-                borderRadius: '10px',
-              }}
+              compact
+              clearable
             />
-          </label>
+          </div>
         </div>
       )}
 

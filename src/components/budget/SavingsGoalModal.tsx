@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Target, Save, Check, X } from 'lucide-react';
+import { Target, Save, Check } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { DateInput } from '../ui/DateInput';
 import { SavingsGoal } from '../../types/savingsGoal';
 import { useFinance } from '../../context/FinanceContext';
 import { CategoryIcon } from '../ui/CategoryIcon';
@@ -65,7 +66,9 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
 
   const [name, setName] = useState(goal?.name ?? '');
   const [targetAmount, setTargetAmount] = useState(goal ? String(goal.targetAmount) : '');
-  const [currentAmount, setCurrentAmount] = useState(goal ? String(goal.currentAmount) : '0');
+  const [currentAmount, setCurrentAmount] = useState(
+    goal && goal.currentAmount > 0 ? String(goal.currentAmount) : ''
+  );
   const [deadline, setDeadline] = useState(goal?.deadline ?? '');
   const [color, setColor] = useState(goal?.color || COLOR_PALETTE[0]);
   const [icon, setIcon] = useState(goal?.icon || ICON_PRESETS[0]);
@@ -212,42 +215,21 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
         </div>
       </div>
 
-      {/* Deadline with Clear Button */}
+      {/* Deadline */}
       <div>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '0.375rem',
-          }}
+        <label
+          htmlFor="goal-deadline"
+          className="form-label"
+          style={{ display: 'block', marginBottom: '0.375rem' }}
         >
-          <label htmlFor="goal-deadline" className="form-label">
-            วันครบกำหนดเป้าหมาย (ไม่บังคับ)
-          </label>
-          {deadline && (
-            <button
-              type="button"
-              onClick={() => setDeadline('')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.2rem',
-                fontSize: '0.75rem',
-                color: 'var(--text-muted)',
-                cursor: 'pointer',
-              }}
-            >
-              <X size={12} /> ล้างวันกำหนด
-            </button>
-          )}
-        </div>
-        <input
+          วันครบกำหนดเป้าหมาย (ไม่บังคับ)
+        </label>
+        <DateInput
           id="goal-deadline"
-          type="date"
           value={deadline}
-          onChange={(e) => setDeadline(e.target.value)}
-          className="input-field"
+          onChange={setDeadline}
+          ariaLabel="วันครบกำหนดเป้าหมาย"
+          clearable
         />
       </div>
 

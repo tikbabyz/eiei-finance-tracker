@@ -4,6 +4,7 @@ import React, { useId, useMemo, useState } from 'react';
 import { Edit3, Check } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { DateInput } from '../ui/DateInput';
 import { Transaction, TransactionType } from '../../types/transaction';
 import { useFinance } from '../../context/FinanceContext';
 import { getCategoryEmoji } from '../ui/CategoryIcon';
@@ -168,12 +169,11 @@ const EditTransactionFormBody: React.FC<EditTransactionFormBodyProps> = ({
         <label htmlFor={dateId} className="form-label">
           วันที่ *
         </label>
-        <input
+        <DateInput
           id={dateId}
-          type="date"
           value={date}
-          onChange={(e) => setDate(e.target.value)}
-          className="input-field"
+          onChange={setDate}
+          ariaLabel="วันที่"
           required
         />
       </div>

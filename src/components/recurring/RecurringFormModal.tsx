@@ -3,10 +3,11 @@
 import React, { useMemo, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { DateInput } from '../ui/DateInput';
 import { useFinance } from '../../context/FinanceContext';
 import { RecurringTransaction, RecurringFrequency } from '../../types/recurringTransaction';
 import { Category } from '../../types/category';
-import { Save, Repeat, X } from 'lucide-react';
+import { Save, Repeat } from 'lucide-react';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { getCategoryEmoji } from '../ui/CategoryIcon';
 import { getTodayDateString } from '../../utils/dateUtils';
@@ -446,52 +447,30 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
           >
             วันที่เริ่มมีผล <span style={{ color: 'var(--color-expense)' }}>*</span>
           </label>
-          <input
+          <DateInput
             id="recurring-start-date"
-            type="date"
-            required
             value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="input-field"
+            onChange={setStartDate}
+            ariaLabel="วันที่เริ่มมีผล"
+            required
           />
         </div>
 
         <div>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: '0.4rem',
-            }}
+          <label
+            htmlFor="recurring-end-date"
+            className="form-label"
+            style={{ display: 'block', marginBottom: '0.4rem' }}
           >
-            <label htmlFor="recurring-end-date" className="form-label">
-              วันที่สิ้นสุด (ถ้ามี)
-            </label>
-            {endDate && (
-              <button
-                type="button"
-                onClick={() => setEndDate('')}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.2rem',
-                  fontSize: '0.75rem',
-                  color: 'var(--text-muted)',
-                  cursor: 'pointer',
-                }}
-              >
-                <X size={12} /> ล้างวันที่
-              </button>
-            )}
-          </div>
-          <input
+            วันที่สิ้นสุด (ถ้ามี)
+          </label>
+          <DateInput
             id="recurring-end-date"
-            type="date"
-            min={startDate || undefined}
             value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="input-field"
+            onChange={setEndDate}
+            ariaLabel="วันที่สิ้นสุด"
+            min={startDate || undefined}
+            clearable
           />
         </div>
       </div>

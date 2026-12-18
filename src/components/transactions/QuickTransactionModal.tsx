@@ -12,6 +12,7 @@ import { QuickAddPreset, useFinance } from '../../context/FinanceContext';
 import { TransactionType } from '../../types/transaction';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { DateInput } from '../ui/DateInput';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { getTodayDateString, round2 } from '../../utils/dateUtils';
@@ -422,12 +423,11 @@ const QuickTransactionFormBody: React.FC<QuickTransactionFormBodyProps> = ({ pre
           <label htmlFor={dateId} className="form-label">
             วันที่ *
           </label>
-          <input
+          <DateInput
             id={dateId}
-            type="date"
             value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="input-field"
+            onChange={setDate}
+            ariaLabel="วันที่"
             required
           />
         </div>
