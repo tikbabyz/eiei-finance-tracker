@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertOctagon,
   AlertTriangle,
+  BookOpen,
   CalendarCheck2,
   CalendarDays,
   Check,
@@ -130,6 +132,33 @@ function setStoredFullWidth(nextValue: boolean): void {
   emitPrefChange();
 }
 
+// SSR-Safe viewport media query store for >= 1320px docked sticker panel default
+function subscribeWideDesktop(listener: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return () => {};
+  }
+  const mq = window.matchMedia('(min-width: 1320px)');
+  mq.addEventListener('change', listener);
+  return () => {
+    mq.removeEventListener('change', listener);
+  };
+}
+
+function getWideDesktopSnapshot(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(min-width: 1320px)').matches;
+}
+
+interface ActiveDragSticker {
+  stickerId: MochiStickerId;
+  clientX: number;
+  clientY: number;
+  isOverNotebook: boolean;
+  target: 'notebook' | 'modal';
+}
+
 function getCommitmentStatusMeta(status: PlannedItemStatus) {
   switch (status) {
     case 'paid':
@@ -238,14 +267,22 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     getStoredFullWidth,
     () => false
   );
+  const isWideDesktop = useSyncExternalStore(
+    subscribeWideDesktop,
+    getWideDesktopSnapshot,
+    () => false
+  );
 
   const currentMonth = getCurrentMonthString();
   const [selectedDateState, setSelectedDateState] = useState<string | null>(null);
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
   const [taskModalDate, setTaskModalDate] = useState<string | null>(null);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
-  const [showStickerPack, setShowStickerPack] = useState<boolean>(true);
+  const [stickerPackOverride, setStickerPackOverride] = useState<boolean | null>(null);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [showSafeBreakdown, setShowSafeBreakdown] = useState<boolean>(false);
+
+  const showStickerPack = stickerPackOverride ?? isWideDesktop;
 
   // Page-wide free-form month stickers + legacy per-day sticker selection
   const [monthStickerSelection, setMonthStickerSelection] =
@@ -253,6 +290,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
   const [stickerSelection, setStickerSelection] = useState<StickerSelectionState>(null);
   const [isNotebookDropTarget, setIsNotebookDropTarget] = useState<boolean>(false);
   const [isModalStageDropTarget, setIsModalStageDropTarget] = useState<boolean>(false);
+  const [activeDragSticker, setActiveDragSticker] = useState<ActiveDragSticker | null>(null);
 
   // Inline quick task add inside a specific calendar cell
   const [inlineQuickAddDate, setInlineQuickAddDate] = useState<string | null>(null);
@@ -262,7 +300,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
   // Left-page Priorities input
   const [newPriorityText, setNewPriorityText] = useState('');
 
-  // Day inspector & Expanded Modal quick task add
+  // Expanded Modal quick task add
   const [quickDayTaskTitle, setQuickDayTaskTitle] = useState('');
   const [isAddingDayTask, setIsAddingDayTask] = useState(false);
 
@@ -272,6 +310,8 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
   const memoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stickerDockRef = useRef<HTMLDivElement | null>(null);
+  const notebookRef = useRef<HTMLDivElement | null>(null);
+  const modalStageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -431,12 +471,6 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     }
     return map;
   }, [calendar.days, gridCells]);
-
-  const selectedCell = cellByDate.get(selectedDate);
-  const selectedPlacedStickers = useMemo(
-    () => getPlacedStickersForDate(plannerJournal, selectedDate),
-    [plannerJournal, selectedDate]
-  );
 
   const expandedCell = expandedDate ? cellByDate.get(expandedDate) : undefined;
   const expandedPlacedStickers = useMemo(
@@ -628,19 +662,131 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
 
   const handleToggleStickerPanel = () => {
     SoundSynthesizer.playClickSound();
-    setShowStickerPack((prev) => {
-      const next = !prev;
-      if (next) {
-        window.requestAnimationFrame(() => {
-          stickerDockRef.current?.scrollIntoView({
-            behavior: 'smooth',
-            block: 'nearest',
-          });
+    const next = !showStickerPack;
+    setStickerPackOverride(next);
+    if (next && isWideDesktop) {
+      window.requestAnimationFrame(() => {
+        stickerDockRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'nearest',
         });
-      }
-      return next;
-    });
+      });
+    }
   };
+
+  // Custom Pointer-Event Drag Ghost (works across iPadOS Touch, Apple Pencil, and Desktop Mouse)
+  const isPointInRect = (x: number, y: number, rect: DOMRect | undefined): boolean => {
+    if (!rect || rect.width <= 0 || rect.height <= 0) return false;
+    return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+  };
+
+  const handleStartPointerDrag = useCallback(
+    (
+      stickerId: MochiStickerId,
+      clientX: number,
+      clientY: number,
+      target: 'notebook' | 'modal'
+    ) => {
+      const targetEl = target === 'modal' ? modalStageRef.current : notebookRef.current;
+      const isOver = isPointInRect(clientX, clientY, targetEl?.getBoundingClientRect());
+      setActiveDragSticker({
+        stickerId,
+        clientX,
+        clientY,
+        isOverNotebook: isOver,
+        target,
+      });
+    },
+    []
+  );
+
+  const activeDragMeta = activeDragSticker
+    ? { stickerId: activeDragSticker.stickerId, target: activeDragSticker.target }
+    : null;
+  const activeDragStickerId = activeDragMeta?.stickerId ?? null;
+  const activeDragTarget = activeDragMeta?.target ?? null;
+
+  useEffect(() => {
+    if (!activeDragStickerId || !activeDragTarget) return;
+
+    const getTargetEl = () =>
+      activeDragTarget === 'modal' ? modalStageRef.current : notebookRef.current;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const rect = getTargetEl()?.getBoundingClientRect();
+      const isOver = isPointInRect(e.clientX, e.clientY, rect);
+      setActiveDragSticker((prev) =>
+        prev
+          ? {
+              ...prev,
+              clientX: e.clientX,
+              clientY: e.clientY,
+              isOverNotebook: isOver,
+            }
+          : null
+      );
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      // Prevent iPadOS Safari page scrolling while dragging a ghost sticker
+      e.preventDefault();
+    };
+
+    const handlePointerUp = (e: PointerEvent) => {
+      const rect = getTargetEl()?.getBoundingClientRect();
+      if (rect && isPointInRect(e.clientX, e.clientY, rect)) {
+        const rawX = ((e.clientX - rect.left) / rect.width) * 100;
+        const rawY = ((e.clientY - rect.top) / rect.height) * 100;
+
+        if (activeDragTarget === 'notebook') {
+          const x = Math.min(
+            PLACED_STICKER_BOUNDS.MAX_X,
+            Math.max(PLACED_STICKER_BOUNDS.MIN_X, Math.round(rawX * 10) / 10)
+          );
+          const y = Math.min(
+            PLACED_STICKER_BOUNDS.MAX_Y,
+            Math.max(PLACED_STICKER_BOUNDS.MIN_Y, Math.round(rawY * 10) / 10)
+          );
+          handlePlaceMonthSticker(activeDragStickerId, { x, y, scale: 1.2, rotation: 0 });
+          if (typeof window !== 'undefined' && window.innerWidth < 1320) {
+            setStickerPackOverride(false);
+          }
+        } else if (activeDragTarget === 'modal' && expandedDate) {
+          const x = Math.min(94, Math.max(6, Math.round(rawX * 10) / 10));
+          const y = Math.min(90, Math.max(12, Math.round(rawY * 10) / 10));
+          handlePlaceStickerOnDate(expandedDate, activeDragStickerId, {
+            x,
+            y,
+            scale: 1,
+            rotation: 0,
+          });
+        }
+      }
+      setActiveDragSticker(null);
+    };
+
+    const handlePointerCancel = () => {
+      setActiveDragSticker(null);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: false });
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerCancel);
+
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerCancel);
+    };
+  }, [
+    activeDragStickerId,
+    activeDragTarget,
+    expandedDate,
+    handlePlaceMonthSticker,
+    handlePlaceStickerOnDate,
+  ]);
 
   // Drag-and-Drop Handlers for the Entire Page-Wide Notebook & Expanded Day Stage
   const hasStickerDragPayload = (e: React.DragEvent): boolean => {
@@ -1031,19 +1177,20 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      {/* Top Notebook Controls Strip (Year + Today + Full-Width Focus + Mon/Sun + Sticker Drawer) */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+      {/* Top Notebook Controls Strip (Year + Today + Mobile Notes + Full-Width Focus + Mon/Sun + Sticker Drawer) */}
       <div
+        className="mochi-cal-controls-strip"
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '0.55rem',
+          gap: '0.45rem',
         }}
       >
         <div className="mochi-toolbar-group">
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
             <button
               type="button"
               className="mochi-icon-btn"
@@ -1058,7 +1205,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
             </button>
             <span
               className="mochi-page-year-pill"
-              style={{ fontSize: '0.84rem', padding: '0.3rem 0.78rem' }}
+              style={{ fontSize: '0.82rem', padding: '0.24rem 0.7rem' }}
             >
               {activeMonthMeta.full} {selectedYear}
             </span>
@@ -1092,9 +1239,29 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
         </div>
 
         <div className="mochi-toolbar-group">
+          {/* iPad Portrait / Mobile (< 1024px) collapsible sidebar toggle */}
           <button
             type="button"
-            className={`mochi-btn mochi-btn-sm ${isFullWidth ? 'mochi-btn-primary' : ''}`.trim()}
+            className={`mochi-btn mochi-btn-sm mochi-mobile-sidebar-toggle ${
+              isMobileSidebarOpen ? 'mochi-btn-primary' : 'mochi-btn-soft'
+            }`.trim()}
+            onClick={() => {
+              SoundSynthesizer.playClickSound();
+              setIsMobileSidebarOpen((prev) => !prev);
+            }}
+            aria-expanded={isMobileSidebarOpen}
+            title="เปิด/ซ่อนปฏิทินย่อ เป้าหมาย โน้ต และคำคมเดือนนี้"
+          >
+            <BookOpen size={13} />
+            <span>โน้ตเดือนนี้</span>
+          </button>
+
+          {/* Desktop & iPad Landscape (>= 1024px) full-width calendar toggle */}
+          <button
+            type="button"
+            className={`mochi-btn mochi-btn-sm mochi-desktop-sidebar-toggle ${
+              isFullWidth ? 'mochi-btn-primary' : ''
+            }`.trim()}
             onClick={() => {
               SoundSynthesizer.playClickSound();
               setStoredFullWidth(!isFullWidth);
@@ -1178,7 +1345,13 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
 
           {/* Open 2-Page Digital Notebook Frame (Entire Notebook = Free-Form Sticker Drop Canvas!) */}
           <div
-            className={`mochi-notebook ${isNotebookDropTarget ? 'is-drop-target' : ''}`.trim()}
+            ref={notebookRef}
+            className={`mochi-notebook ${
+              isNotebookDropTarget ||
+              (activeDragSticker?.target === 'notebook' && activeDragSticker.isOverNotebook)
+                ? 'is-drop-target'
+                : ''
+            }`.trim()}
             onClick={() => {
               if (monthStickerSelection) setMonthStickerSelection(null);
               if (stickerSelection) setStickerSelection(null);
@@ -1189,7 +1362,12 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
           >
             <div className={`mochi-notebook-spread ${isFullWidth ? 'is-full-width' : ''}`.trim()}>
             {/* LEFT PAGE SIDEBAR */}
-            <aside className="mochi-spread-left" aria-label="แถบข้างสมุดโน้ตประจำเดือน">
+            <aside
+              className={`mochi-spread-left ${
+                isMobileSidebarOpen ? 'is-mobile-sidebar-open' : ''
+              }`.trim()}
+              aria-label="แถบข้างสมุดโน้ตประจำเดือน"
+            >
               {/* 1. Cute Month Title + Mini Reference Calendar */}
               <div className="mochi-sidebar-card">
                 <div
@@ -1361,6 +1539,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                   onChange={(e) => handleMemoChange(e.target.value)}
                   onBlur={handleMemoBlur}
                   maxLength={1000}
+                  rows={3}
                   placeholder="จดบันทึกนัดหมายสำคัญ ไอเดีย หรือเตือนความจำเดือนนี้..."
                   aria-label="โน้ตประจำเดือน"
                 />
@@ -1390,98 +1569,43 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
 
             {/* RIGHT MAIN PAGE (Spacious Calendar Canvas + Docked Sticker Drawer) */}
             <div className="mochi-spread-right">
-              {/* Compact Safe-to-Spend Pastel Banner */}
+              {/* Ultra-Compact Single-Row Safe-to-Spend Strip */}
               <div
-                style={{
-                  padding: '0.72rem 0.95rem',
-                  borderRadius: '15px',
-                  backgroundColor: isSafeDeficit
-                    ? 'var(--mochi-expense-bg)'
-                    : isSafeTight
-                      ? 'var(--mochi-butter-soft)'
-                      : 'var(--mochi-mint-soft)',
-                  border: `1.5px solid ${
-                    isSafeDeficit
-                      ? 'var(--mochi-pink)'
-                      : isSafeTight
-                        ? 'var(--mochi-butter)'
-                        : 'var(--mochi-mint)'
-                  }`,
-                }}
+                className={`mochi-safe-strip ${
+                  isSafeDeficit ? 'is-deficit' : isSafeTight ? 'is-tight' : 'is-healthy'
+                }`.trim()}
               >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: '0.6rem',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
-                    <MochiSticker id="piggy_bank" size={30} decorative />
-                    <div style={{ minWidth: 0 }}>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.3rem',
-                          fontSize: '0.72rem',
-                          fontWeight: 700,
-                          color: isSafeDeficit
-                            ? 'var(--mochi-expense)'
-                            : isSafeTight
-                              ? 'var(--mochi-warning)'
-                              : 'var(--mochi-income)',
-                        }}
-                      >
-                        {isSafeDeficit ? <AlertTriangle size={12} /> : <Sparkles size={12} />}
-                        <span>Safe-to-Spend คงเหลือ ({formatThaiMonthAD(selectedMonth)})</span>
-                      </div>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'baseline',
-                          flexWrap: 'wrap',
-                          gap: '0.45rem',
-                          marginTop: '0.06rem',
-                        }}
-                      >
-                        <strong
-                          className="stat-number"
-                          style={{
-                            fontSize: '1.25rem',
-                            fontWeight: 800,
-                            color: isSafeDeficit ? 'var(--mochi-expense)' : 'var(--mochi-income)',
-                          }}
-                        >
-                          {safeToSpend.safeToSpendTotal < 0 ? '-' : ''}฿
-                          {Math.abs(safeToSpend.safeToSpendTotal).toLocaleString('th-TH')}
-                        </strong>
-                        <span
-                          style={{
-                            fontSize: '0.75rem',
-                            fontWeight: 600,
-                            color: 'var(--mochi-ink-soft)',
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
-                          ({safeToSpend.safeToSpendPerDay < 0 ? '-' : ''}฿
-                          {Math.abs(safeToSpend.safeToSpendPerDay).toLocaleString('th-TH')} / วัน · อีก{' '}
-                          {safeToSpend.remainingDaysInMonth} วัน)
-                        </span>
-                      </div>
-                    </div>
+                <div className="mochi-safe-strip-row">
+                  <div className="mochi-safe-strip-main">
+                    <MochiSticker id="piggy_bank" size={22} decorative />
+                    <span className="mochi-safe-strip-title">
+                      {isSafeDeficit ? <AlertTriangle size={12} /> : <Sparkles size={12} />}
+                      <span>Safe-to-Spend ({formatThaiMonthAD(selectedMonth)})</span>
+                    </span>
+                    <strong
+                      className="stat-number mochi-safe-strip-total"
+                      style={{
+                        color: isSafeDeficit ? 'var(--mochi-expense)' : 'var(--mochi-income)',
+                      }}
+                    >
+                      {safeToSpend.safeToSpendTotal < 0 ? '-' : ''}฿
+                      {Math.abs(safeToSpend.safeToSpendTotal).toLocaleString('th-TH')}
+                    </strong>
+                    <span className="mochi-safe-strip-perday">
+                      · {safeToSpend.safeToSpendPerDay < 0 ? '-' : ''}฿
+                      {Math.abs(safeToSpend.safeToSpendPerDay).toLocaleString('th-TH')}/วัน
+                      {' · '}อีก {safeToSpend.remainingDaysInMonth} วัน
+                    </span>
                   </div>
 
                   <button
                     type="button"
-                    className="mochi-btn mochi-btn-sm"
+                    className="mochi-btn mochi-btn-sm mochi-safe-formula-btn"
                     onClick={() => setShowSafeBreakdown((prev) => !prev)}
                     aria-expanded={showSafeBreakdown}
                   >
-                    <span>สูตรคำนวณ</span>
-                    {showSafeBreakdown ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                    <span>ดูสูตร</span>
+                    {showSafeBreakdown ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                   </button>
                 </div>
 
@@ -1489,27 +1613,27 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                   <div
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))',
-                      gap: '0.45rem',
-                      marginTop: '0.65rem',
-                      paddingTop: '0.6rem',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+                      gap: '0.4rem',
+                      marginTop: '0.48rem',
+                      paddingTop: '0.48rem',
                       borderTop: '1px dashed var(--mochi-border-strong)',
                     }}
                   >
                     <div
                       style={{
-                        padding: '0.38rem 0.58rem',
-                        borderRadius: '10px',
+                        padding: '0.32rem 0.52rem',
+                        borderRadius: '9px',
                         backgroundColor: 'var(--mochi-paper)',
                         border: '1px solid var(--mochi-border)',
                       }}
                     >
-                      <div style={{ fontSize: '0.66rem', color: 'var(--mochi-ink-muted)' }}>
+                      <div style={{ fontSize: '0.64rem', color: 'var(--mochi-ink-muted)' }}>
                         รายได้คาดการณ์
                       </div>
                       <div
                         className="stat-number"
-                        style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--mochi-income)' }}
+                        style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--mochi-income)' }}
                       >
                         +฿{expectedIncome.toLocaleString('th-TH')}
                       </div>
@@ -1517,18 +1641,18 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
 
                     <div
                       style={{
-                        padding: '0.38rem 0.58rem',
-                        borderRadius: '10px',
+                        padding: '0.32rem 0.52rem',
+                        borderRadius: '9px',
                         backgroundColor: 'var(--mochi-paper)',
                         border: '1px solid var(--mochi-border)',
                       }}
                     >
-                      <div style={{ fontSize: '0.66rem', color: 'var(--mochi-ink-muted)' }}>
+                      <div style={{ fontSize: '0.64rem', color: 'var(--mochi-ink-muted)' }}>
                         − ใช้ไปแล้ว
                       </div>
                       <div
                         className="stat-number"
-                        style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--mochi-expense)' }}
+                        style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--mochi-expense)' }}
                       >
                         -฿{safeToSpend.actualExpenseToDate.toLocaleString('th-TH')}
                       </div>
@@ -1536,18 +1660,18 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
 
                     <div
                       style={{
-                        padding: '0.38rem 0.58rem',
-                        borderRadius: '10px',
+                        padding: '0.32rem 0.52rem',
+                        borderRadius: '9px',
                         backgroundColor: 'var(--mochi-paper)',
                         border: '1px solid var(--mochi-border)',
                       }}
                     >
-                      <div style={{ fontSize: '0.66rem', color: 'var(--mochi-ink-muted)' }}>
+                      <div style={{ fontSize: '0.64rem', color: 'var(--mochi-ink-muted)' }}>
                         − บิล/งวดคงเหลือ
                       </div>
                       <div
                         className="stat-number"
-                        style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--mochi-warning)' }}
+                        style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--mochi-warning)' }}
                       >
                         -฿{remainingBillsAndDebts.toLocaleString('th-TH')}
                       </div>
@@ -1555,19 +1679,19 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
 
                     <div
                       style={{
-                        padding: '0.38rem 0.58rem',
-                        borderRadius: '10px',
+                        padding: '0.32rem 0.52rem',
+                        borderRadius: '9px',
                         backgroundColor: 'var(--mochi-paper)',
                         border: '1px solid var(--mochi-border)',
                       }}
                     >
-                      <div style={{ fontSize: '0.66rem', color: 'var(--mochi-ink-muted)' }}>
+                      <div style={{ fontSize: '0.64rem', color: 'var(--mochi-ink-muted)' }}>
                         − เป้าออม
                       </div>
                       <div
                         className="stat-number"
                         style={{
-                          fontSize: '0.84rem',
+                          fontSize: '0.8rem',
                           fontWeight: 700,
                           color: 'var(--mochi-blue-ink)',
                         }}
@@ -1894,7 +2018,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
         </div>
       </div>
 
-      {/* Docked Sticky Sticker Pack Sheet (Drag onto ANY part of the Notebook!) */}
+      {/* Docked Sticky Sticker Pack Sheet (Desktop >= 1320px) / Slide-Over Floating Drawer (< 1320px) */}
       {showStickerPack && (
         <div ref={stickerDockRef} className="mochi-sticker-dock">
           <MochiStickerPackSheet
@@ -1904,114 +2028,17 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
             isPageScope
             onAddSticker={(stickerId) => handlePlaceMonthSticker(stickerId)}
             onClearDay={handleClearCurrentMonthStickers}
+            onClose={() => {
+              SoundSynthesizer.playClickSound();
+              setStickerPackOverride(false);
+            }}
+            onPointerDragStart={(stickerId, x, y) =>
+              handleStartPointerDrag(stickerId, x, y, 'notebook')
+            }
           />
         </div>
       )}
     </div>
-
-      {/* Selected Day Inspector Stationery Card */}
-      <section
-        className="mochi-sidebar-card"
-        style={{ padding: '1rem 1.15rem' }}
-        aria-label={`รายละเอียดวันที่ ${formatThaiDateAD(selectedDate)}`}
-      >
-        <span className="mochi-washi mochi-washi-blue mochi-washi-right" aria-hidden="true" />
-
-        {/* Header */}
-        <div className="mochi-page-header" style={{ marginBottom: '0.85rem' }}>
-          <div>
-            <span
-              style={{
-                fontSize: '0.74rem',
-                fontWeight: 700,
-                color: 'var(--mochi-pink-deep)',
-              }}
-            >
-              {formatRelativeThaiDate(selectedDate, todayStr)}
-            </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-              <h3 className="mochi-page-title" style={{ margin: 0, fontSize: '1.08rem' }}>
-                {formatThaiDateAD(selectedDate)}
-              </h3>
-              {selectedPlacedStickers.length > 0 && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.18rem' }}>
-                  {selectedPlacedStickers.map((st) => (
-                    <MochiSticker key={st.instanceId} id={st.stickerId} size={24} decorative />
-                  ))}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="mochi-btn mochi-btn-soft mochi-btn-sm"
-              onClick={() => {
-                SoundSynthesizer.playClickSound();
-                setExpandedDate(selectedDate);
-              }}
-            >
-              <Maximize2 size={13} />
-              <span>ขยายตกแต่งวันนี้</span>
-            </button>
-            <button
-              type="button"
-              className="mochi-btn mochi-btn-primary mochi-btn-sm"
-              onClick={() => setTaskModalDate(selectedDate)}
-            >
-              <Plus size={14} />
-              <span>เพิ่มแผนละเอียด</span>
-            </button>
-            <button
-              type="button"
-              className="mochi-btn mochi-btn-sm"
-              onClick={() => openQuickAdd({ date: selectedDate })}
-            >
-              <Wallet size={14} />
-              <span>ลงธุรกรรม</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Quick Inline "+ เพิ่มแผนวันนี้" Bar */}
-        <form
-          onSubmit={(e) =>
-            void handleQuickAddTaskForDate(
-              e,
-              selectedDate,
-              quickDayTaskTitle,
-              () => setQuickDayTaskTitle(''),
-              setIsAddingDayTask
-            )
-          }
-          style={{
-            display: 'flex',
-            gap: '0.45rem',
-            marginBottom: '1rem',
-          }}
-        >
-          <input
-            type="text"
-            className="mochi-input"
-            value={quickDayTaskTitle}
-            onChange={(e) => setQuickDayTaskTitle(e.target.value)}
-            placeholder={`+ เพิ่มแผนวันนี้ (${formatThaiDateAD(selectedDate)})...`}
-            maxLength={120}
-            aria-label="เพิ่มแผนกิจกรรมด่วนสำหรับวันที่เลือก"
-          />
-          <button
-            type="submit"
-            className="mochi-btn mochi-btn-soft mochi-btn-sm"
-            disabled={isAddingDayTask || !quickDayTaskTitle.trim()}
-          >
-            <Plus size={14} />
-            <span>เพิ่ม</span>
-          </button>
-        </form>
-
-        {renderDayDetailsList(selectedCell)}
-      </section>
 
       {/* Spacious Expanded Day Modal (56px Free-Form Sticker Stage + Full Details + Sticker Pack) */}
       <Modal
@@ -2045,7 +2072,13 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', minWidth: 0 }}>
               {/* Large 56px Interactive Sticker Canvas Stage */}
               <div
-                className={`mochi-day-stage ${isModalStageDropTarget ? 'is-drop-target' : ''}`.trim()}
+                ref={modalStageRef}
+                className={`mochi-day-stage ${
+                  isModalStageDropTarget ||
+                  (activeDragSticker?.target === 'modal' && activeDragSticker.isOverNotebook)
+                    ? 'is-drop-target'
+                    : ''
+                }`.trim()}
                 onClick={() => setStickerSelection(null)}
                 onDragOver={(e) => {
                   if (!hasStickerDragPayload(e)) return;
@@ -2189,6 +2222,9 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                   handlePlaceStickerOnDate(expandedDate, stickerId)
                 }
                 onClearDay={() => handleClearStickersForDate(expandedDate)}
+                onPointerDragStart={(stickerId, x, y) =>
+                  handleStartPointerDrag(stickerId, x, y, 'modal')
+                }
               />
             </div>
           </div>
@@ -2201,6 +2237,25 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
         onClose={() => setTaskModalDate(null)}
         defaultDate={taskModalDate ?? selectedDate}
       />
+
+      {/* Floating Custom Pointer-Event Drag Ghost (iPad Touch / Apple Pencil / Desktop Mouse) */}
+      {activeDragSticker &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className={`mochi-drag-ghost ${
+              activeDragSticker.isOverNotebook ? 'is-over-target' : ''
+            }`.trim()}
+            style={{
+              left: `${activeDragSticker.clientX}px`,
+              top: `${activeDragSticker.clientY}px`,
+            }}
+            aria-hidden="true"
+          >
+            <MochiSticker id={activeDragSticker.stickerId} size={60} decorative />
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

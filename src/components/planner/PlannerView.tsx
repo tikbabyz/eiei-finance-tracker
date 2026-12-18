@@ -6,13 +6,11 @@ import {
   CalendarDays,
   CalendarRange,
   CreditCard,
-  Download,
   Target,
   Wallet,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { CashflowPlannerEngine } from '../../services/analytics/CashflowPlannerEngine';
-import { downloadPlannerIcs, generatePlannerIcs } from '../../services/planner/IcsExportService';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { MochiSticker } from './MochiStickers';
 import { CashflowCalendarPanel } from './CashflowCalendarPanel';
@@ -38,7 +36,6 @@ export function PlannerView() {
     salaryPlan,
     budgets,
     savingsGoals,
-    addToast,
   } = useFinance();
 
   const todayStr = getTodayDateString();
@@ -74,7 +71,7 @@ export function PlannerView() {
     todayStr,
   ]);
 
-  // Selected month calendar for Monthly Notebook Spread & ICS export
+  // Selected month calendar for Monthly Notebook Spread
   const currentCalendar = useMemo(() => {
     if (calendarMonth === currentMonthStr) {
       return todayCalendar;
@@ -124,20 +121,6 @@ export function PlannerView() {
       : todayCalendar.safeToSpend.status === 'tight'
         ? 'is-caution'
         : 'is-healthy';
-
-  const handleExportIcs = () => {
-    SoundSynthesizer.playClickSound();
-    const icsContent = generatePlannerIcs({
-      monthLabel: currentCalendar.label,
-      tasks: plannerTasks,
-      calendarItems: currentCalendar.items,
-    });
-    downloadPlannerIcs(icsContent, `CPK_Finance_Planner_${calendarMonth}.ics`);
-    addToast(
-      `ส่งออกปฏิทิน .ics (${currentCalendar.label}) เรียบร้อย นำเข้า Apple / Google Calendar ได้ทันที`,
-      'success'
-    );
-  };
 
   const tabs: Array<{
     key: PlannerSubTab;
@@ -192,126 +175,91 @@ export function PlannerView() {
   return (
     <div
       className="mochi-planner-scope animate-fade-in"
-      style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}
     >
-      {/* Cute Mochi Stationery Header & Toolbar */}
-      <header className="mochi-planner-toolbar" style={{ marginBottom: 0 }}>
-        <div className="mochi-toolbar-group" style={{ gap: '0.7rem' }}>
-          <MochiSticker id="mochi_bear" size={38} decorative />
-          <div style={{ minWidth: 0 }}>
-            <h1
-              style={{
-                fontSize: '1.32rem',
-                fontWeight: 800,
-                margin: 0,
-                lineHeight: 1.2,
-                letterSpacing: '-0.015em',
-              }}
-            >
-              CPK Planner
-            </h1>
-            <p
-              style={{
-                fontSize: '0.8rem',
-                color: 'var(--mochi-ink-soft)',
-                margin: '0.12rem 0 0 0',
-              }}
-            >
-              สมุดวางแผนชีวิต &amp; การเงิน
-            </p>
+      {/* Unified Compact Stationery Top Bar: Brand + 6 View Tabs + Safe-to-Spend Pill */}
+      <header className="mochi-planner-toolbar mochi-planner-topbar" style={{ marginBottom: 0 }}>
+        <div className="mochi-topbar-brand">
+          <MochiSticker id="mochi_bear" size={28} decorative />
+          <h1 className="mochi-topbar-title">CPK Planner</h1>
+        </div>
+
+        <div className="mochi-view-switcher-wrap no-scrollbar">
+          <div
+            className="mochi-view-switcher"
+            role="tablist"
+            aria-label="มุมมองสมุดวางแผน CPK Planner"
+          >
+            {tabs.map((tab, idx) => {
+              const isActive = activeSubTab === tab.key;
+              const prevGroup = idx > 0 ? tabs[idx - 1].group : tab.group;
+              const showGroupDivider = idx > 0 && prevGroup !== tab.group;
+
+              return (
+                <React.Fragment key={tab.key}>
+                  {showGroupDivider && (
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: '1.5px',
+                        height: '16px',
+                        backgroundColor: 'var(--mochi-border-strong)',
+                        margin: '0 0.16rem',
+                        flexShrink: 0,
+                        borderRadius: '999px',
+                      }}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      SoundSynthesizer.playClickSound();
+                      setActiveSubTab(tab.key);
+                    }}
+                    className={`mochi-view-tab ${isActive ? 'is-active' : ''}`.trim()}
+                  >
+                    {tab.icon}
+                    <span>{tab.label}</span>
+                    {tab.badge !== undefined && (
+                      <span
+                        className="stat-number"
+                        style={{
+                          fontSize: '0.65rem',
+                          fontWeight: 700,
+                          padding: '0.04rem 0.36rem',
+                          borderRadius: '999px',
+                          backgroundColor: tab.badgeDanger
+                            ? 'var(--mochi-expense-bg)'
+                            : isActive
+                              ? 'var(--mochi-paper)'
+                              : 'var(--mochi-pink-soft)',
+                          color: tab.badgeDanger
+                            ? 'var(--mochi-expense)'
+                            : 'var(--mochi-pink-deep)',
+                        }}
+                      >
+                        {tab.badge}
+                      </span>
+                    )}
+                  </button>
+                </React.Fragment>
+              );
+            })}
           </div>
         </div>
 
-        <div className="mochi-toolbar-group">
-          {/* Live Safe-to-Spend per Day Cute Pastel Pill */}
-          <div className={`mochi-safe-pill ${safeStatusClass}`}>
-            <MochiSticker id="coin_star" size={18} decorative />
-            <span className="mochi-safe-pill-label">ใช้ได้ปลอดภัย/วัน</span>
-            <strong className="stat-number">
-              {todayCalendar.safeToSpend.safeToSpendPerDay < 0 ? '-' : ''}฿
-              {Math.abs(todayCalendar.safeToSpend.safeToSpendPerDay).toLocaleString('th-TH')}
-            </strong>
-          </div>
-
-          {/* Apple / Google Calendar .ics Export Button */}
-          <button
-            type="button"
-            className="mochi-btn mochi-btn-blue"
-            onClick={handleExportIcs}
-            title="นำเข้า Apple Calendar / Reminders / Google Calendar"
-          >
-            <Download size={14} />
-            <span>ส่งออกปฏิทิน .ics</span>
-          </button>
+        {/* Live Safe-to-Spend per Day Cute Pastel Pill */}
+        <div className={`mochi-safe-pill ${safeStatusClass}`}>
+          <MochiSticker id="coin_star" size={16} decorative />
+          <span className="mochi-safe-pill-label">ใช้ได้/วัน</span>
+          <strong className="stat-number">
+            {todayCalendar.safeToSpend.safeToSpendPerDay < 0 ? '-' : ''}฿
+            {Math.abs(todayCalendar.safeToSpend.safeToSpendPerDay).toLocaleString('th-TH')}
+          </strong>
         </div>
       </header>
-
-      {/* 6 Crisp Mochi View Switcher Tabs (3 Notebook Spreads + 3 Financial Planning Tools) */}
-      <div style={{ display: 'flex', overflowX: 'auto' }} className="no-scrollbar">
-        <div
-          className="mochi-view-switcher"
-          role="tablist"
-          aria-label="มุมมองสมุดวางแผน CPK Planner"
-        >
-          {tabs.map((tab, idx) => {
-            const isActive = activeSubTab === tab.key;
-            const prevGroup = idx > 0 ? tabs[idx - 1].group : tab.group;
-            const showGroupDivider = idx > 0 && prevGroup !== tab.group;
-
-            return (
-              <React.Fragment key={tab.key}>
-                {showGroupDivider && (
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: '1.5px',
-                      height: '18px',
-                      backgroundColor: 'var(--mochi-border-strong)',
-                      margin: '0 0.2rem',
-                      flexShrink: 0,
-                      borderRadius: '999px',
-                    }}
-                  />
-                )}
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => {
-                    SoundSynthesizer.playClickSound();
-                    setActiveSubTab(tab.key);
-                  }}
-                  className={`mochi-view-tab ${isActive ? 'is-active' : ''}`.trim()}
-                >
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                  {tab.badge !== undefined && (
-                    <span
-                      className="stat-number"
-                      style={{
-                        fontSize: '0.67rem',
-                        fontWeight: 700,
-                        padding: '0.06rem 0.4rem',
-                        borderRadius: '999px',
-                        backgroundColor: tab.badgeDanger
-                          ? 'var(--mochi-expense-bg)'
-                          : isActive
-                            ? 'var(--mochi-paper)'
-                            : 'var(--mochi-pink-soft)',
-                        color: tab.badgeDanger
-                          ? 'var(--mochi-expense)'
-                          : 'var(--mochi-pink-deep)',
-                      }}
-                    >
-                      {tab.badge}
-                    </span>
-                  )}
-                </button>
-              </React.Fragment>
-            );
-          })}
-        </div>
-      </div>
 
       {/* Active Spread / Financial Tool Content */}
       <div role="tabpanel">

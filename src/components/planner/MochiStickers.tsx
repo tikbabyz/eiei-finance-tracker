@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useId, useMemo, useState } from 'react';
-import { Check, Eraser } from 'lucide-react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Check, Eraser, X } from 'lucide-react';
 
 export const MOCHI_STICKER_LIST = [
   'mochi_bear',
@@ -1360,6 +1360,12 @@ export interface MochiStickerPackSheetProps {
   onToggleSticker?: (stickerId: MochiStickerKey) => void;
   selectedDateLabel?: string;
   onClearDay?: () => void;
+  onClose?: () => void;
+  onPointerDragStart?: (
+    stickerId: MochiStickerKey,
+    clientX: number,
+    clientY: number
+  ) => void;
   maxCount?: number;
   maxPerDay?: number;
   isPageScope?: boolean;
@@ -1367,12 +1373,16 @@ export interface MochiStickerPackSheetProps {
   enableDrag?: boolean;
 }
 
+const POINTER_DRAG_THRESHOLD_PX = 8;
+
 export function MochiStickerPackSheet({
   selectedStickers,
   onAddSticker,
   onToggleSticker,
   selectedDateLabel,
   onClearDay,
+  onClose,
+  onPointerDragStart,
   maxCount,
   maxPerDay,
   isPageScope = false,
@@ -1383,6 +1393,22 @@ export function MochiStickerPackSheet({
 
   const effectiveMax = maxCount ?? maxPerDay ?? 24;
   const isMultiInstanceMode = Boolean(onAddSticker);
+  const usePointerDrag = Boolean(enableDrag && onPointerDragStart);
+
+  const cleanupTrackRef = useRef<(() => void) | null>(null);
+  const suppressClickRef = useRef<boolean>(false);
+  const suppressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      cleanupTrackRef.current?.();
+      cleanupTrackRef.current = null;
+      if (suppressTimerRef.current) {
+        clearTimeout(suppressTimerRef.current);
+        suppressTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const countBySticker = useMemo(() => {
     const counts = new Map<MochiStickerKey, number>();
@@ -1409,11 +1435,77 @@ export function MochiStickerPackSheet({
     }
   };
 
+  const armSuppressClick = () => {
+    suppressClickRef.current = true;
+    if (suppressTimerRef.current) {
+      clearTimeout(suppressTimerRef.current);
+    }
+    suppressTimerRef.current = setTimeout(() => {
+      suppressClickRef.current = false;
+      suppressTimerRef.current = null;
+    }, 380);
+  };
+
+  const handleTilePointerDown = (
+    e: React.PointerEvent<HTMLButtonElement>,
+    stickerId: MochiStickerKey,
+    isClickDisabled: boolean
+  ) => {
+    if (!usePointerDrag || !onPointerDragStart || isClickDisabled) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    cleanupTrackRef.current?.();
+
+    const pointerId = e.pointerId;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let dragStarted = false;
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onWindowPointerMove);
+      window.removeEventListener('pointerup', onWindowPointerUp);
+      window.removeEventListener('pointercancel', onWindowPointerCancel);
+      if (cleanupTrackRef.current === cleanup) {
+        cleanupTrackRef.current = null;
+      }
+    };
+
+    const onWindowPointerMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId || dragStarted) return;
+      const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
+      if (dist >= POINTER_DRAG_THRESHOLD_PX) {
+        dragStarted = true;
+        armSuppressClick();
+        cleanup();
+        onPointerDragStart(stickerId, ev.clientX, ev.clientY);
+      }
+    };
+
+    const onWindowPointerUp = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      cleanup();
+      if (!dragStarted) {
+        armSuppressClick();
+        handleTileClick(stickerId);
+      }
+    };
+
+    const onWindowPointerCancel = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      cleanup();
+    };
+
+    cleanupTrackRef.current = cleanup;
+    window.addEventListener('pointermove', onWindowPointerMove, { passive: true });
+    window.addEventListener('pointerup', onWindowPointerUp);
+    window.addEventListener('pointercancel', onWindowPointerCancel);
+  };
+
   const handleTileDragStart = (
     e: React.DragEvent<HTMLButtonElement>,
     stickerId: MochiStickerKey
   ) => {
-    if (!enableDrag) {
+    if (!enableDrag || usePointerDrag) {
       e.preventDefault();
       return;
     }
@@ -1430,19 +1522,14 @@ export function MochiStickerPackSheet({
       <div className="mochi-sticker-sheet-header">
         <span className="mochi-sticker-hanger-hole" aria-hidden="true" />
         <div className="mochi-sticker-sheet-title-row">
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h3 className="mochi-sticker-sheet-title">ชุดสติกเกอร์ตกแต่ง</h3>
             <p className="mochi-sticker-sheet-sub">
               {selectedDateLabel
                 ? isPageScope
-                  ? `กำลังตกแต่งหน้า ${selectedDateLabel}`
-                  : `กำลังตกแต่งวันที่ ${selectedDateLabel}`
-                : 'ลากไปวางตรงไหนก็ได้บนหน้าสมุด หรือแตะเพื่อแปะ ✨'}
-            </p>
-            <p className="mochi-sticker-sheet-dnd-hint">
-              {isPageScope
-                ? 'ลากไปวางตรงไหนก็ได้บนหน้าสมุด หรือแตะเพื่อแปะ ✨'
-                : 'แตะเพื่อแปะ หรือลากไปวางบนกระดานได้เลย ✨'}
+                  ? `หน้า ${selectedDateLabel}`
+                  : `วันที่ ${selectedDateLabel}`
+                : 'แตะเพื่อแปะ หรือลากไปวางบนสมุด ✨'}
             </p>
           </div>
           <div className="mochi-sticker-sheet-meta">
@@ -1458,6 +1545,17 @@ export function MochiStickerPackSheet({
               >
                 <Eraser size={13} aria-hidden="true" />
                 <span>ล้าง</span>
+              </button>
+            )}
+            {onClose && (
+              <button
+                type="button"
+                className="mochi-sticker-close-btn"
+                onClick={onClose}
+                aria-label="ปิดแผงสติกเกอร์"
+                title="ปิดแผงสติกเกอร์"
+              >
+                <X size={15} strokeWidth={2.5} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -1487,54 +1585,63 @@ export function MochiStickerPackSheet({
           })}
         </div>
 
-        <div className="mochi-sticker-grid" role="group" aria-label="รายการสติกเกอร์">
-          {filteredStickers.map((stickerId) => {
-            const meta = MOCHI_STICKER_META[stickerId];
-            const count = countBySticker.get(stickerId) ?? 0;
-            const isSelected = count > 0;
-            const isClickDisabled = isMultiInstanceMode ? atLimit : atLimit && !isSelected;
+        <div className="mochi-sticker-scroll-body">
+          <div className="mochi-sticker-grid" role="group" aria-label="รายการสติกเกอร์">
+            {filteredStickers.map((stickerId) => {
+              const meta = MOCHI_STICKER_META[stickerId];
+              const count = countBySticker.get(stickerId) ?? 0;
+              const isSelected = count > 0;
+              const isClickDisabled = isMultiInstanceMode ? atLimit : atLimit && !isSelected;
 
-            return (
-              <button
-                key={stickerId}
-                type="button"
-                draggable={enableDrag}
-                onDragStart={(e) => handleTileDragStart(e, stickerId)}
-                className={`mochi-sticker-tile ${isSelected ? 'is-selected' : ''} ${
-                  isClickDisabled ? 'is-limit-reached' : ''
-                } ${enableDrag ? 'is-draggable' : ''}`.trim()}
-                onClick={() => {
-                  if (!isClickDisabled) {
-                    handleTileClick(stickerId);
-                  }
-                }}
-                aria-disabled={isClickDisabled}
-                aria-pressed={isSelected}
-                aria-label={`${meta.label}${
-                  count > 0 ? ` (แปะแล้ว ${count} ชิ้น)` : ''
-                } — ลากไปวางตรงไหนก็ได้บนหน้าสมุด หรือแตะเพื่อแปะ`}
-                title={`${meta.label} · แตะเพื่อแปะ หรือลากไปวางตรงไหนก็ได้`}
-              >
-                {count > 0 && (
-                  <span className="mochi-sticker-check" aria-hidden="true">
-                    {count > 1 ? `×${count}` : <Check size={11} strokeWidth={3} />}
-                  </span>
-                )}
-                <MochiSticker id={stickerId} size={38} decorative />
-                <span className="mochi-sticker-tile-label">{meta.label}</span>
-              </button>
-            );
-          })}
+              return (
+                <button
+                  key={stickerId}
+                  type="button"
+                  draggable={usePointerDrag ? false : enableDrag}
+                  onDragStart={(e) => handleTileDragStart(e, stickerId)}
+                  onPointerDown={(e) => handleTilePointerDown(e, stickerId, isClickDisabled)}
+                  className={`mochi-sticker-tile ${isSelected ? 'is-selected' : ''} ${
+                    isClickDisabled ? 'is-limit-reached' : ''
+                  } ${enableDrag ? 'is-draggable' : ''} ${
+                    usePointerDrag ? 'is-pointer-draggable' : ''
+                  }`.trim()}
+                  onClick={() => {
+                    if (suppressClickRef.current) {
+                      suppressClickRef.current = false;
+                      return;
+                    }
+                    if (!isClickDisabled) {
+                      handleTileClick(stickerId);
+                    }
+                  }}
+                  aria-disabled={isClickDisabled}
+                  aria-pressed={isSelected}
+                  aria-label={`${meta.label}${
+                    count > 0 ? ` (แปะแล้ว ${count} ชิ้น)` : ''
+                  } — ลากไปวางตรงไหนก็ได้บนหน้าสมุด หรือแตะเพื่อแปะ`}
+                  title={`${meta.label} · แตะเพื่อแปะ หรือลากไปวางตรงไหนก็ได้`}
+                >
+                  {count > 0 && (
+                    <span className="mochi-sticker-check" aria-hidden="true">
+                      {count > 1 ? `×${count}` : <Check size={11} strokeWidth={3} />}
+                    </span>
+                  )}
+                  <MochiSticker id={stickerId} size={36} decorative />
+                  <span className="mochi-sticker-tile-label">{meta.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <p className="mochi-sticker-hint">
           {atLimit
             ? isPageScope
-              ? `แปะสติกเกอร์บนหน้านี้ครบ ${effectiveMax} ชิ้นแล้ว — แตะสติกเกอร์บนสมุดเพื่อย้าย ย่อ-ขยาย หรือลบได้นะ`
-              : `วันที่เลือกแปะครบ ${effectiveMax} ชิ้นแล้ว — แตะสติกเกอร์เพื่อลบหรือจัดวางใหม่ได้นะ`
+              ? `ครบ ${effectiveMax} ชิ้นแล้ว — แตะสติกเกอร์บนสมุดเพื่อย้าย ย่อ-ขยาย หรือลบ`
+              : `ครบ ${effectiveMax} ชิ้นแล้ว — แตะสติกเกอร์เพื่อลบหรือจัดวางใหม่`
             : isPageScope
-              ? `ลากไปวางตรงไหนก็ได้บนหน้าสมุด ย่อ-ขยายได้สูงสุด 5 เท่า (สูงสุด ${effectiveMax} ชิ้น/เดือน)`
-              : `แตะเพื่อแปะหรือลากวางอิสระ (สูงสุด ${effectiveMax} ชิ้นต่อวัน)`}
+              ? `แตะเพื่อแปะ หรือลากวางอิสระบนสมุด (สูงสุด ${effectiveMax} ชิ้น/เดือน)`
+              : `แตะเพื่อแปะ หรือลากวางอิสระ (สูงสุด ${effectiveMax} ชิ้นต่อวัน)`}
         </p>
       </div>
     </section>

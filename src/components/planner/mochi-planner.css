@@ -223,28 +223,65 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.65rem;
-  padding: 0.7rem 0.9rem;
-  margin-bottom: 0.85rem;
+  gap: 0.45rem 0.6rem;
+  padding: 0.42rem 0.72rem;
+  margin-bottom: 0.55rem;
   background-color: var(--mochi-paper);
   border: 1.5px solid var(--mochi-border);
-  border-radius: 18px;
+  border-radius: 16px;
   box-shadow: var(--mochi-shadow-card);
+}
+
+.mochi-planner-topbar {
+  gap: 0.45rem 0.65rem;
+}
+
+.mochi-topbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  flex-shrink: 0;
+}
+
+.mochi-topbar-title {
+  font-size: 1.02rem;
+  font-weight: 800;
+  margin: 0;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+.mochi-view-switcher-wrap {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  justify-content: center;
+}
+
+@media (max-width: 1023px) {
+  .mochi-view-switcher-wrap {
+    order: 3;
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
 }
 
 .mochi-toolbar-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
   min-width: 0;
 }
 
 .mochi-view-switcher {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
-  padding: 0.22rem;
+  gap: 0.16rem;
+  padding: 0.18rem;
   background-color: var(--mochi-paper-warm);
   border: 1px solid var(--mochi-border);
   border-radius: 999px;
@@ -255,15 +292,16 @@
 .mochi-view-tab {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.38rem 0.85rem;
+  gap: 0.3rem;
+  padding: 0.3rem 0.64rem;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 500;
   color: var(--mochi-ink-soft);
   background: transparent;
   transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
   white-space: nowrap;
+  touch-action: manipulation;
 }
 
 .mochi-view-tab:hover {
@@ -287,10 +325,10 @@
 .mochi-safe-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.36rem 0.82rem;
+  gap: 0.35rem;
+  padding: 0.28rem 0.68rem;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 600;
   background-color: var(--mochi-mint-soft);
   border: 1.5px solid var(--mochi-mint);
@@ -298,6 +336,7 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   max-width: 100%;
+  flex-shrink: 0;
 }
 
 .mochi-safe-pill.is-healthy {
@@ -453,7 +492,7 @@
   width: 100%;
   max-width: 100%;
   overflow-x: auto;
-  padding: 0.45rem 0.65rem 0 0.65rem;
+  padding: 0.22rem 0.6rem 0 0.6rem;
   margin-bottom: -1.5px;
   position: relative;
   z-index: 3;
@@ -468,7 +507,7 @@
 .mochi-month-tabs {
   display: grid;
   grid-template-columns: repeat(12, minmax(52px, 1fr));
-  gap: 0.25rem;
+  gap: 0.22rem;
   min-width: 660px;
   align-items: end;
 }
@@ -479,20 +518,21 @@
   align-items: center;
   justify-content: center;
   gap: 0.2rem;
-  height: 34px;
-  padding: 0 0.45rem;
-  border-radius: 12px 12px 0 0;
+  height: 29px;
+  padding: 0 0.4rem;
+  border-radius: 10px 10px 0 0;
   border: 1.5px solid var(--mochi-border);
   border-bottom: 1.5px solid var(--mochi-border-strong);
   background-color: var(--mochi-tab-bg, var(--mochi-m1));
   color: var(--mochi-ink);
-  font-size: 0.75rem;
+  font-size: 0.73rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   white-space: nowrap;
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
     height 0.18s ease, box-shadow 0.18s ease, background-color 0.16s ease;
   user-select: none;
+  touch-action: manipulation;
 }
 
 .mochi-month-tab:nth-child(12n + 1),
@@ -550,7 +590,7 @@
 }
 
 .mochi-month-tab.is-active {
-  height: 41px;
+  height: 35px;
   transform: translateY(0);
   background: linear-gradient(
     180deg,
@@ -615,8 +655,8 @@
 .mochi-spread-left {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  padding: 1rem;
+  gap: 0.65rem;
+  padding: 0.75rem;
   background-color: var(--mochi-paper-warm);
   border-bottom: 1.5px dashed var(--mochi-border-strong);
   border-radius: 18px 18px 0 0;
@@ -627,20 +667,44 @@
 .mochi-spread-right {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
-  padding: 1rem;
+  gap: 0.55rem;
+  padding: 0.72rem;
   background-color: var(--mochi-paper);
   border-radius: 18px;
   min-width: 0;
 }
 
+@media (max-width: 1023px) {
+  .mochi-spread-right {
+    order: -1;
+  }
+
+  .mochi-spread-left:not(.is-mobile-sidebar-open) {
+    display: none;
+  }
+
+  .mochi-spread-left.is-mobile-sidebar-open {
+    border-bottom: none;
+    border-top: 1.5px dashed var(--mochi-border-strong);
+    border-radius: 0 0 18px 18px;
+  }
+
+  .mochi-desktop-sidebar-toggle {
+    display: none;
+  }
+}
+
 @media (min-width: 1024px) {
+  .mochi-mobile-sidebar-toggle {
+    display: none;
+  }
+
   .mochi-month-tabs {
     min-width: 0;
   }
 
   .mochi-notebook-spread {
-    grid-template-columns: 272px minmax(0, 1fr);
+    grid-template-columns: 248px minmax(0, 1fr);
   }
 
   .mochi-notebook-spread.is-full-width {
@@ -648,7 +712,8 @@
   }
 
   .mochi-spread-left {
-    padding: 1.15rem 1.05rem;
+    padding: 0.78rem 0.78rem;
+    gap: 0.62rem;
     border-bottom: none;
     border-right: 1.5px solid var(--mochi-border);
     border-radius: 18px 0 0 18px;
@@ -661,13 +726,14 @@
     top: 0;
     right: 0;
     bottom: 0;
-    width: 18px;
+    width: 16px;
     background: var(--mochi-spine-gradient);
     pointer-events: none;
   }
 
   .mochi-spread-right {
-    padding: 1.2rem 1.25rem;
+    padding: 0.78rem 0.9rem;
+    gap: 0.55rem;
     border-radius: 0 18px 18px 0;
   }
 
@@ -821,8 +887,8 @@
   position: relative;
   background-color: var(--mochi-paper);
   border: 1.5px solid var(--mochi-border);
-  border-radius: 16px;
-  padding: 0.85rem;
+  border-radius: 14px;
+  padding: 0.62rem 0.68rem;
   box-shadow: var(--mochi-shadow-card);
   min-width: 0;
 }
@@ -831,11 +897,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.4rem;
-  font-size: 0.8rem;
+  gap: 0.35rem;
+  font-size: 0.76rem;
   font-weight: 700;
   color: var(--mochi-ink-strong);
-  margin-bottom: 0.55rem;
+  margin-bottom: 0.38rem;
   letter-spacing: 0.01em;
 }
 
@@ -843,15 +909,15 @@
 .mochi-mini-cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 2px;
+  gap: 1.5px;
   text-align: center;
 }
 
 .mochi-mini-cal-dow {
-  font-size: 0.65rem;
+  font-size: 0.62rem;
   font-weight: 700;
   color: var(--mochi-ink-muted);
-  padding: 0.15rem 0;
+  padding: 0.1rem 0;
 }
 
 .mochi-mini-cal-day {
@@ -861,9 +927,9 @@
   justify-content: center;
   width: 100%;
   aspect-ratio: 1;
-  max-height: 28px;
+  max-height: 23px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 500;
   color: var(--mochi-ink);
   transition: background-color 0.14s ease, color 0.14s ease;
@@ -909,16 +975,16 @@
   position: relative;
   background-color: var(--mochi-paper);
   border: 1.5px solid var(--mochi-border);
-  border-radius: 16px;
-  padding: 0.85rem;
+  border-radius: 14px;
+  padding: 0.62rem 0.68rem;
   box-shadow: var(--mochi-shadow-card);
 }
 
 .mochi-priority-list {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  margin-bottom: 0.55rem;
+  gap: 0.3rem;
+  margin-bottom: 0.42rem;
 }
 
 .mochi-priority-item {
@@ -1020,16 +1086,16 @@
   position: relative;
   background-color: var(--mochi-paper-blush);
   border: 1.5px solid var(--mochi-pink);
-  border-radius: 16px;
-  padding: 0.9rem 0.9rem 0.85rem 0.9rem;
+  border-radius: 14px;
+  padding: 0.68rem 0.72rem 0.6rem 0.72rem;
   box-shadow: var(--mochi-shadow-card);
-  margin-top: 0.25rem;
+  margin-top: 0.12rem;
 }
 
 .mochi-memo-bow {
   position: absolute;
-  top: -13px;
-  right: 12px;
+  top: -12px;
+  right: 10px;
   pointer-events: none;
   filter: drop-shadow(0 2px 3px rgba(90, 66, 62, 0.14));
   z-index: 2;
@@ -1037,7 +1103,7 @@
 
 .mochi-memo-textarea {
   width: 100%;
-  min-height: 104px;
+  min-height: 72px;
   resize: vertical;
   border: none;
   outline: none;
@@ -1045,12 +1111,12 @@
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0px,
-    transparent 25px,
-    var(--mochi-ruled-line) 25px,
-    var(--mochi-ruled-line) 26px
+    transparent 23px,
+    var(--mochi-ruled-line) 23px,
+    var(--mochi-ruled-line) 24px
   );
-  line-height: 26px;
-  font-size: 0.82rem;
+  line-height: 24px;
+  font-size: 0.8rem;
   color: var(--mochi-ink);
   padding: 0 2px;
 }
@@ -1068,22 +1134,22 @@
     var(--mochi-paper-blush) 100%
   );
   border: 1.5px dashed var(--mochi-border-strong);
-  border-radius: 16px;
-  padding: 1.05rem 0.9rem 0.85rem 0.9rem;
+  border-radius: 14px;
+  padding: 0.74rem 0.72rem 0.58rem 0.72rem;
   box-shadow: var(--mochi-shadow-card);
-  margin-top: 0.35rem;
+  margin-top: 0.14rem;
 }
 
 .mochi-quote-input {
   width: 100%;
-  min-height: 54px;
+  min-height: 40px;
   resize: none;
   border: none;
   outline: none;
   background: transparent;
-  font-size: 0.82rem;
+  font-size: 0.79rem;
   font-style: italic;
-  line-height: 1.5;
+  line-height: 1.45;
   color: var(--mochi-ink);
 }
 
@@ -1091,17 +1157,86 @@
   color: var(--mochi-ink-muted);
 }
 
+/* Compact Single-Row Safe-to-Spend Strip */
+.mochi-safe-strip {
+  padding: 0.42rem 0.72rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--mochi-mint);
+  background-color: var(--mochi-mint-soft);
+}
+
+.mochi-safe-strip.is-tight {
+  background-color: var(--mochi-butter-soft);
+  border-color: var(--mochi-butter);
+}
+
+.mochi-safe-strip.is-deficit {
+  background-color: var(--mochi-expense-bg);
+  border-color: var(--mochi-pink);
+}
+
+.mochi-safe-strip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.38rem 0.6rem;
+}
+
+.mochi-safe-strip-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.48rem;
+  min-width: 0;
+}
+
+.mochi-safe-strip-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--mochi-income);
+}
+
+.mochi-safe-strip.is-tight .mochi-safe-strip-title {
+  color: var(--mochi-warning);
+}
+
+.mochi-safe-strip.is-deficit .mochi-safe-strip-title {
+  color: var(--mochi-expense);
+}
+
+.mochi-safe-strip-total {
+  font-size: 0.98rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.mochi-safe-strip-perday {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--mochi-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.mochi-safe-formula-btn {
+  padding: 0.2rem 0.56rem;
+  font-size: 0.71rem;
+}
+
 /* 8. Pastel Monthly Calendar Grid & Docked Sticker Pack Workspace */
 .mochi-cal-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: 0.8rem;
   align-items: start;
 }
 
 @media (min-width: 1320px) {
   .mochi-cal-workspace.has-sticker-dock {
-    grid-template-columns: minmax(0, 1fr) 308px;
+    grid-template-columns: minmax(0, 1fr) 304px;
   }
 }
 
@@ -1112,17 +1247,54 @@
 @media (min-width: 1320px) {
   .mochi-sticker-dock {
     position: sticky;
-    top: 1rem;
+    top: 0.75rem;
     z-index: 6;
-    margin-top: 2.35rem;
+    margin-top: 2.05rem;
   }
+}
+
+@media (max-width: 1319px) {
+  .mochi-sticker-dock {
+    position: fixed;
+    right: max(12px, env(safe-area-inset-right));
+    top: 82px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: min(310px, calc(100vw - 24px));
+    z-index: 65;
+    border-radius: 18px;
+    box-shadow: 0 20px 44px -10px rgba(67, 46, 43, 0.32),
+      0 6px 16px -4px rgba(67, 46, 43, 0.16);
+  }
+
+  .mochi-sticker-dock .mochi-sticker-sheet {
+    height: 100%;
+    max-height: 100%;
+  }
+}
+
+/* Floating Custom Pointer Drag Ghost (iPad Touch / Apple Pencil / Desktop Mouse) */
+.mochi-drag-ghost {
+  position: fixed;
+  transform: translate(-50%, -50%) scale(1.06);
+  pointer-events: none;
+  z-index: 9999;
+  filter: drop-shadow(0 10px 18px rgba(90, 66, 62, 0.28));
+  transition: transform 0.1s ease;
+  will-change: left, top;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mochi-drag-ghost.is-over-target {
+  transform: translate(-50%, -50%) scale(1.16);
+  filter: drop-shadow(0 12px 24px rgba(217, 107, 150, 0.38));
 }
 
 .mochi-cal-wrap {
   width: 100%;
   max-width: 100%;
   border: 1.5px solid var(--mochi-border);
-  border-radius: 16px;
+  border-radius: 15px;
   overflow: visible;
   background-color: var(--mochi-gridline);
 }
@@ -1132,14 +1304,14 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   background-color: var(--mochi-paper-blush);
   border-bottom: 1.5px solid var(--mochi-border);
-  border-radius: 14.5px 14.5px 0 0;
+  border-radius: 13.5px 13.5px 0 0;
   overflow: hidden;
 }
 
 .mochi-cal-weekday {
-  padding: 0.52rem 0.25rem;
+  padding: 0.34rem 0.2rem;
   text-align: center;
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 700;
   color: var(--mochi-ink-soft);
   letter-spacing: 0.02em;
@@ -1154,7 +1326,7 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 1px;
   background-color: var(--mochi-gridline);
-  border-radius: 0 0 14.5px 14.5px;
+  border-radius: 0 0 13.5px 13.5px;
 }
 
 .mochi-cal-cell {
@@ -1162,15 +1334,16 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 0.3rem;
+  gap: 0.2rem;
   min-width: 0;
-  min-height: 152px;
-  padding: 0.45rem 0.5rem;
+  min-height: 78px;
+  padding: 0.28rem 0.32rem;
   background-color: var(--mochi-paper);
   text-align: left;
   cursor: pointer;
   transition: background-color 0.14s ease, box-shadow 0.14s ease;
   overflow: hidden;
+  touch-action: manipulation;
 }
 
 .mochi-cal-cell:hover {
@@ -1228,11 +1401,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 0.3rem;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 0.24rem;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.77rem;
   font-weight: 700;
   color: var(--mochi-ink);
   font-variant-numeric: tabular-nums;
@@ -1331,21 +1504,21 @@
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 0.22rem;
+  gap: 0.16rem;
   min-width: 0;
   width: 100%;
-  margin-top: 0.08rem;
+  margin-top: 0.04rem;
 }
 
 .mochi-cal-pills .mochi-pill {
   white-space: normal;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  line-height: 1.32;
-  font-size: 0.72rem;
-  padding: 0.18rem 0.48rem;
+  line-height: 1.25;
+  font-size: 0.68rem;
+  padding: 0.12rem 0.38rem;
 }
 
 .mochi-cal-cashflow-chip {
@@ -1411,6 +1584,8 @@
   cursor: grab;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   border-radius: 12px;
   padding: 2px;
   transition: filter 0.14s ease;
@@ -1475,6 +1650,8 @@
   box-shadow: 0 2px 7px rgba(90, 66, 62, 0.3);
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   padding: 0;
   z-index: 10;
   transition: background-color 0.12s ease;
@@ -1598,16 +1775,34 @@
   pointer-events: none;
 }
 
+/* Responsive Calendar Cell Heights: Mobile <768px (78px), iPad Portrait 768-1023px (92px), Laptop & iPad Landscape 1024-1499px (106px), Wide Desktop >=1500px (118px) */
 @media (min-width: 768px) {
   .mochi-cal-cell {
-    padding: 0.5rem 0.55rem;
-    gap: 0.3rem;
+    min-height: 92px;
+    padding: 0.36rem 0.42rem;
+    gap: 0.2rem;
   }
 
   .mochi-cal-day-num {
-    min-width: 26px;
-    height: 26px;
-    font-size: 0.84rem;
+    min-width: 23px;
+    height: 23px;
+    font-size: 0.78rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .mochi-cal-cell {
+    min-height: 106px;
+    padding: 0.38rem 0.44rem;
+    gap: 0.22rem;
+  }
+}
+
+@media (min-width: 1500px) {
+  .mochi-cal-cell {
+    min-height: 118px;
+    padding: 0.44rem 0.5rem;
+    gap: 0.24rem;
   }
 }
 
@@ -1863,8 +2058,11 @@
 /* 12. Signature "daily deco sticker pack" Folder Sheet */
 .mochi-sticker-sheet {
   container-type: inline-size;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   max-width: 100%;
+  max-height: min(560px, calc(100vh - 170px));
   border-radius: 18px;
   overflow: hidden;
   border: 1.5px solid var(--mochi-border-strong);
@@ -1872,15 +2070,20 @@
   box-shadow: var(--mochi-shadow-card);
 }
 
+.mochi-expanded-day-grid .mochi-sticker-sheet {
+  max-height: 440px;
+}
+
 .mochi-sticker-sheet-header {
   position: relative;
+  flex-shrink: 0;
   background: linear-gradient(
     180deg,
     var(--mochi-blue) 0%,
     var(--mochi-blue-deep) 100%
   );
   color: #ffffff;
-  padding: 1.45rem 1rem 0.82rem 1rem;
+  padding: 1.2rem 0.85rem 0.65rem 0.85rem;
   border-bottom: 2px dashed rgba(255, 255, 255, 0.45);
 }
 
@@ -1977,17 +2180,75 @@
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.55);
 }
 
+.mochi-sticker-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, transform 0.12s ease;
+  touch-action: manipulation;
+}
+
+.mochi-sticker-close-btn:hover {
+  background-color: rgba(255, 255, 255, 0.36);
+  transform: scale(1.06);
+}
+
+.mochi-sticker-close-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.55);
+}
+
 .mochi-sticker-sheet-body {
-  padding: 0.85rem;
+  padding: 0.65rem 0.72rem;
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  gap: 0.52rem;
 }
 
 .mochi-sticker-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  flex-shrink: 0;
+  gap: 0.3rem;
+}
+
+.mochi-sticker-scroll-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding-right: 0.22rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--mochi-pink-accent) transparent;
+}
+
+.mochi-sticker-scroll-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.mochi-sticker-scroll-body::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 999px;
+}
+
+.mochi-sticker-scroll-body::-webkit-scrollbar-thumb {
+  background-color: var(--mochi-pink);
+  border-radius: 999px;
+}
+
+.mochi-sticker-scroll-body::-webkit-scrollbar-thumb:hover {
+  background-color: var(--mochi-pink-accent);
 }
 
 .mochi-sticker-filter-pill {
@@ -2083,6 +2344,12 @@
   cursor: grabbing;
 }
 
+.mochi-sticker-tile.is-pointer-draggable {
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .mochi-sticker-tile.is-limit-reached {
   opacity: 0.54;
 }
@@ -2123,28 +2390,74 @@
 
 .mochi-sticker-hint {
   margin: 0;
-  font-size: 0.72rem;
+  flex-shrink: 0;
+  font-size: 0.69rem;
   color: var(--mochi-ink-muted);
   text-align: center;
 }
 
-/* 13. Mobile Touch Polish */
+/* 13. Mobile & iPad Touch Polish */
+@media (pointer: coarse) {
+  .mochi-sticker-handle {
+    width: 32px;
+    height: 32px;
+  }
+
+  .mochi-sticker-rotate-stem {
+    top: -20px;
+    height: 18px;
+  }
+
+  .mochi-sticker-handle-rotate {
+    top: -38px;
+  }
+
+  .mochi-sticker-handle-delete {
+    top: -16px;
+    right: -16px;
+  }
+
+  .mochi-sticker-handle-resize {
+    bottom: -16px;
+    right: -16px;
+  }
+
+  .mochi-cal-quick-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  .mochi-cal-cell,
+  .mochi-view-tab,
+  .mochi-month-tab,
+  .mochi-btn {
+    touch-action: manipulation;
+  }
+}
+
+@media (hover: none) {
+  .mochi-cal-cell.is-selected .mochi-cal-cell-actions {
+    opacity: 1;
+  }
+}
+
 @media (max-width: 639px) {
   .mochi-planner-toolbar {
-    padding: 0.6rem 0.65rem;
-    border-radius: 15px;
+    padding: 0.5rem 0.6rem;
+    border-radius: 14px;
   }
 
   .mochi-spread-left,
   .mochi-spread-right,
   .mochi-weekly-spread,
   .mochi-daily-spread {
-    padding: 0.75rem;
+    padding: 0.65rem;
   }
 
   .mochi-cal-cell {
-    min-height: 96px;
-    padding: 0.28rem;
+    min-height: 78px;
+    padding: 0.24rem;
   }
 
   .mochi-cal-cell-actions {
@@ -2152,8 +2465,8 @@
   }
 
   .mochi-cal-quick-btn {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
   }
 
   .mochi-cal-day-num {
