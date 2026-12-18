@@ -68,6 +68,8 @@ describe('CashflowPlannerEngine', () => {
       id: 'debt-car',
       name: 'ค่างวดรถยนต์',
       debtType: 'auto_loan',
+      paymentMode: 'fixed',
+      monthlySchedule: [],
       totalAmount: 400000,
       remainingBalance: 200000,
       interestRateAPR: 4,
@@ -82,6 +84,8 @@ describe('CashflowPlannerEngine', () => {
       id: 'debt-phone',
       name: 'ผ่อนมือถือ 0%',
       debtType: 'installment_0',
+      paymentMode: 'fixed',
+      monthlySchedule: [],
       totalAmount: 30000,
       remainingBalance: 15000,
       interestRateAPR: 0,
@@ -285,5 +289,94 @@ describe('CashflowPlannerEngine', () => {
     const monGrid = getCalendarGridCells(calendar, true);
     expect(monGrid.length % 7).toBe(0);
     expect(monGrid.filter((c) => c.inCurrentMonth)).toHaveLength(31);
+  });
+
+  it('plots variable BNPL monthly schedules accurately, marks paid months, skips unscheduled months, and handles baseSalary=0 safely', () => {
+    const variableDebt: DebtItem = {
+      id: 'debt-spay',
+      name: 'Shopee SPayLater',
+      debtType: 'bnpl',
+      provider: 'Shopee SPayLater',
+      paymentMode: 'variable',
+      monthlySchedule: [
+        { month: '2026-12', amount: 3450, isPaid: true, paidAt: '2026-12-08', note: 'จ่ายแล้ว 3 บิล' },
+        { month: '2027-01', amount: 1850, isPaid: false, note: 'งวด ม.ค.' },
+        { month: '2027-02', amount: 950, isPaid: false },
+      ],
+      totalAmount: 6250,
+      remainingBalance: 2800,
+      interestRateAPR: 0,
+      monthlyPayment: 1850,
+      dueDayOfMonth: 31, // Should clamp to 28 in Feb 2027
+      isZeroPercent: true,
+      isActive: true,
+      notes: 'บิลช้อปปี้',
+      createdAt: '2026-11-01T00:00:00Z',
+      updatedAt: '2026-12-08T00:00:00Z',
+    };
+
+    const zeroSalaryPlan: SalaryPlanSettings = {
+      baseSalary: 0,
+      preset: '50_30_20',
+      needsPercentage: 50,
+      debtPercentage: 0,
+      wantsPercentage: 30,
+      savingsPercentage: 20,
+    };
+
+    // Dec 2026: plotted as 'paid' (not counted in upcomingDebtPayments)
+    const decCal = buildMonthlyCashflowCalendar('2026-12', {
+      transactions: [],
+      recurringTransactions: [],
+      debts: [variableDebt],
+      salaryPlan: zeroSalaryPlan,
+      todayStr: '2026-12-15',
+    });
+    const decItem = decCal.items.find((i) => i.sourceId === 'debt-spay');
+    expect(decItem).toBeDefined();
+    expect(decItem?.amount).toBe(3450);
+    expect(decItem?.status).toBe('paid');
+    expect(decItem?.notes).toContain('จ่ายแล้ว 3 บิล');
+    expect(decCal.safeToSpend.upcomingDebtPayments).toBe(0);
+    expect(Number.isFinite(decCal.safeToSpend.safeToSpendPerDay)).toBe(true);
+
+    // Feb 2027: dueDay 31 clamped to 2027-02-28 with exact amount 950
+    const febCal = buildMonthlyCashflowCalendar('2027-02', {
+      transactions: [],
+      recurringTransactions: [],
+      debts: [variableDebt],
+      todayStr: '2027-02-10',
+    });
+    const febItem = febCal.items.find((i) => i.sourceId === 'debt-spay');
+    expect(febItem?.date).toBe('2027-02-28');
+    expect(febItem?.amount).toBe(950);
+    expect(febItem?.status).toBe('upcoming');
+    expect(febCal.safeToSpend.upcomingDebtPayments).toBe(950);
+
+    // Mar 2027: not in schedule -> skipped completely!
+    const marCal = buildMonthlyCashflowCalendar('2027-03', {
+      transactions: [],
+      recurringTransactions: [],
+      debts: [variableDebt],
+      todayStr: '2027-03-01',
+    });
+    expect(marCal.items.find((i) => i.sourceId === 'debt-spay')).toBeUndefined();
+
+    // Cross-year getUpcomingCommitments from 2026-12-28 with 10 days ahead:
+    // Dec is paid (excluded), Jan (due day 5) included with exact Jan amount
+    const crossYearDebt: DebtItem = {
+      ...variableDebt,
+      id: 'debt-spay-5',
+      dueDayOfMonth: 5,
+    };
+    const upcoming = getUpcomingCommitments(10, {
+      transactions: [],
+      recurringTransactions: [],
+      debts: [crossYearDebt],
+      todayStr: '2026-12-28',
+    });
+    expect(upcoming).toHaveLength(1);
+    expect(upcoming[0].date).toBe('2027-01-05');
+    expect(upcoming[0].amount).toBe(1850);
   });
 });

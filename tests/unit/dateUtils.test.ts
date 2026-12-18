@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   addDays,
   clampDayOfMonth,
+  formatDateDDMMYYYY,
   formatLocalDate,
   formatRelativeThaiDate,
   formatThaiDateAD,
@@ -12,6 +13,7 @@ import {
   getTodayDateString,
   isValidCalendarDate,
   isValidMonthString,
+  parseDDMMYYYYToISO,
   parseLocalDate,
   round2,
   stepMonth,
@@ -84,6 +86,29 @@ describe('dateUtils', () => {
     expect(addDays('2024-02-28', 1)).toBe('2024-02-29');
     expect(addDays('2026-02-28', 1)).toBe('2026-03-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  });
+
+  it('formatDateDDMMYYYY and parseDDMMYYYYToISO convert dd/mm/yyyy strictly and reject invalid dates', () => {
+    expect(formatDateDDMMYYYY('2026-12-18')).toBe('18/12/2026');
+    expect(formatDateDDMMYYYY('2026-01-05')).toBe('05/01/2026');
+    expect(formatDateDDMMYYYY('2024-02-29')).toBe('29/02/2024');
+    // Invalid ISO dates returned unchanged
+    expect(formatDateDDMMYYYY('2026-02-29')).toBe('2026-02-29');
+    expect(formatDateDDMMYYYY('not-a-date')).toBe('not-a-date');
+    expect(formatDateDDMMYYYY('')).toBe('');
+
+    expect(parseDDMMYYYYToISO('18/12/2026')).toBe('2026-12-18');
+    expect(parseDDMMYYYYToISO('8/1/2026')).toBe('2026-01-08');
+    expect(parseDDMMYYYYToISO('  05/04/2026  ')).toBe('2026-04-05');
+    expect(parseDDMMYYYYToISO('29/02/2024')).toBe('2024-02-29');
+
+    // Invalid calendar dates & malformed formats return null
+    expect(parseDDMMYYYYToISO('29/02/2026')).toBeNull();
+    expect(parseDDMMYYYYToISO('31/04/2026')).toBeNull();
+    expect(parseDDMMYYYYToISO('18/13/2026')).toBeNull();
+    expect(parseDDMMYYYYToISO('00/12/2026')).toBeNull();
+    expect(parseDDMMYYYYToISO('2026-12-18')).toBeNull();
+    expect(parseDDMMYYYYToISO('')).toBeNull();
   });
 
   it('Thai AD formatters format dates, months, and relative labels cleanly', () => {

@@ -163,6 +163,8 @@ describe('HealthScoreEngine', () => {
       id: `d-${monthlyPayment}`,
       name: 'สินเชื่อ',
       debtType: 'personal_loan',
+      paymentMode: 'fixed',
+      monthlySchedule: [],
       totalAmount: 200000,
       remainingBalance: 150000,
       interestRateAPR: 15,
@@ -274,6 +276,88 @@ describe('HealthScoreEngine', () => {
     expect(r45.pillars.find((p) => p.key === 'debt_service_ratio')?.score).toBe(6);
     expect(r45.recurringBurdenPct).toBe(50.83);
     expect(r45.pillars.find((p) => p.key === 'recurring_burden')?.score).toBe(10);
+  });
+
+  it('should compute DSR using current month scheduled payment for variable BNPL debts and handle baseSalary=0 cleanly', () => {
+    const decIncome: Transaction = {
+      id: 'inc-dec',
+      type: 'income',
+      amount: 40000,
+      date: '2026-12-01',
+      categoryId: 'cat-inc-salary',
+      description: 'เงินเดือน ธ.ค.',
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:00:00Z',
+    };
+    const janIncome: Transaction = {
+      ...decIncome,
+      id: 'inc-jan',
+      date: '2027-01-01',
+      description: 'เงินเดือน ม.ค.',
+    };
+
+    const variableBnpl: DebtItem = {
+      id: 'bnpl-dsr',
+      name: 'Shopee SPayLater',
+      debtType: 'bnpl',
+      provider: 'Shopee SPayLater',
+      paymentMode: 'variable',
+      monthlySchedule: [
+        { month: '2026-12', amount: 14000, isPaid: false }, // 35% DSR -> 12 pts
+        { month: '2027-01', amount: 4000, isPaid: false },  // 10% DSR -> 25 pts
+      ],
+      totalAmount: 18000,
+      remainingBalance: 18000,
+      interestRateAPR: 0,
+      monthlyPayment: 14000,
+      dueDayOfMonth: 10,
+      isZeroPercent: true,
+      isActive: true,
+      createdAt: '2026-11-01T00:00:00Z',
+      updatedAt: '2026-11-01T00:00:00Z',
+    };
+
+    const decReport = calculateFinancialHealth({
+      transactions: [decIncome],
+      categories: DEFAULT_CATEGORIES,
+      debts: [variableBnpl],
+      savingsGoals: [],
+      recurringTransactions: [],
+      month: '2026-12',
+    });
+    expect(decReport.debtServiceRatioPct).toBe(35);
+    expect(decReport.pillars.find((p) => p.key === 'debt_service_ratio')?.score).toBe(12);
+
+    const janReport = calculateFinancialHealth({
+      transactions: [janIncome],
+      categories: DEFAULT_CATEGORIES,
+      debts: [variableBnpl],
+      savingsGoals: [],
+      recurringTransactions: [],
+      month: '2027-01',
+    });
+    expect(janReport.debtServiceRatioPct).toBe(10);
+    expect(janReport.pillars.find((p) => p.key === 'debt_service_ratio')?.score).toBe(25);
+
+    // baseSalary === 0 with no transactions -> no NaN or divide-by-zero
+    const emptyReport = calculateFinancialHealth({
+      transactions: [],
+      categories: DEFAULT_CATEGORIES,
+      debts: [],
+      savingsGoals: [],
+      recurringTransactions: [],
+      salaryPlan: {
+        baseSalary: 0,
+        preset: '50_30_20',
+        needsPercentage: 50,
+        debtPercentage: 0,
+        wantsPercentage: 30,
+        savingsPercentage: 20,
+      },
+      month: '2026-12',
+    });
+    expect(Number.isFinite(emptyReport.overallScore)).toBe(true);
+    expect(emptyReport.debtServiceRatioPct).toBe(0);
   });
 
   describe('analyzeGoalFeasibility', () => {

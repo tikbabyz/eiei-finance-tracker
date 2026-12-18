@@ -184,7 +184,8 @@ export interface FinanceContextType {
   recordDebtPayment: (
     id: string,
     amount: number,
-    alsoLogExpense?: boolean
+    alsoLogExpense?: boolean,
+    targetMonth?: string
   ) => Promise<boolean>;
 
   // Planner Task Actions
@@ -220,6 +221,18 @@ export interface FinanceContextType {
     instanceId: string,
     nextPos?: { x: number; y: number }
   ) => boolean;
+  addMonthSticker: (
+    month: string,
+    stickerId: MochiStickerId,
+    initial?: Partial<Pick<PlacedSticker, 'x' | 'y' | 'scale' | 'rotation'>>
+  ) => boolean;
+  updateMonthSticker: (
+    month: string,
+    instanceId: string,
+    patch: Partial<Pick<PlacedSticker, 'x' | 'y' | 'scale' | 'rotation'>>
+  ) => boolean;
+  removeMonthSticker: (month: string, instanceId: string) => boolean;
+  clearMonthStickers: (month: string) => boolean;
 
   // Salary Plan Actions
   saveSalaryPlan: (settings: SalaryPlanSettingsInput) => Promise<boolean>;
@@ -336,7 +349,8 @@ function hasLocalUserData(): boolean {
   if (
     Object.keys(journal.monthlyNotes).length > 0 ||
     Object.keys(journal.dayStickers).length > 0 ||
-    Object.keys(journal.placedStickers).length > 0
+    Object.keys(journal.placedStickers).length > 0 ||
+    Object.keys(journal.monthStickers ?? {}).length > 0
   ) {
     return true;
   }
@@ -1070,9 +1084,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const recordDebtPayment = useCallback(
-    async (id: string, amount: number, alsoLogExpense = true): Promise<boolean> => {
+    async (
+      id: string,
+      amount: number,
+      alsoLogExpense = true,
+      targetMonth?: string
+    ): Promise<boolean> => {
       const existingDebt = DebtRepository.getById(id);
-      const result = DebtRepository.recordPayment(id, amount);
+      const result = DebtRepository.recordPayment(id, amount, targetMonth);
       if (!result.success) {
         addToast(result.error.message, 'error', 5000);
         return false;
@@ -1432,6 +1451,70 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         return true;
       }
       addToast(result.error.message, 'warning', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const addMonthSticker = useCallback(
+    (
+      month: string,
+      stickerId: MochiStickerId,
+      initial?: Partial<Pick<PlacedSticker, 'x' | 'y' | 'scale' | 'rotation'>>
+    ): boolean => {
+      const result = PlannerJournalRepository.addMonthSticker(month, stickerId, initial);
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'warning', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const updateMonthSticker = useCallback(
+    (
+      month: string,
+      instanceId: string,
+      patch: Partial<Pick<PlacedSticker, 'x' | 'y' | 'scale' | 'rotation'>>
+    ): boolean => {
+      const result = PlannerJournalRepository.updateMonthSticker(month, instanceId, patch);
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const removeMonthSticker = useCallback(
+    (month: string, instanceId: string): boolean => {
+      const result = PlannerJournalRepository.removeMonthSticker(month, instanceId);
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const clearMonthStickers = useCallback(
+    (month: string): boolean => {
+      const result = PlannerJournalRepository.clearMonthStickers(month);
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 4000);
       return false;
     },
     [addToast, scheduleCloudPush]
@@ -1914,6 +1997,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         updatePlacedSticker,
         removePlacedSticker,
         movePlacedStickerToDate,
+        addMonthSticker,
+        updateMonthSticker,
+        removeMonthSticker,
+        clearMonthStickers,
         saveSalaryPlan,
         applySalaryAdviceToBudget,
         calculateAverageMonthlyIncome,

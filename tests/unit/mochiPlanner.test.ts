@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   DEFAULT_PLANNER_JOURNAL_STATE,
+  MAX_MONTH_STICKERS,
   MAX_PLACED_STICKERS_PER_DAY,
   MOCHI_STICKER_IDS,
+  MochiStickerIdSchema,
   PLACED_STICKER_BOUNDS,
   PlannedCashflowItem,
   PlannerTask,
@@ -24,7 +26,7 @@ describe('Mochi Planner Data Layer — PlannerJournalRepository', () => {
 
   it('should return default state when empty or corrupted in localStorage', () => {
     expect(PlannerJournalRepository.getState()).toEqual(DEFAULT_PLANNER_JOURNAL_STATE);
-    expect(MOCHI_STICKER_IDS).toHaveLength(24);
+    expect(MOCHI_STICKER_IDS).toHaveLength(34);
 
     // Corrupted JSON
     StorageService.setRawItem(STORAGE_KEYS.PLANNER_JOURNAL, '{not-valid-json');
@@ -239,9 +241,9 @@ describe('Mochi Planner Data Layer — PlannerJournalRepository', () => {
     if (!res2.success) return;
     const second = res2.data.placedStickers[date][1];
     expect(second.instanceId).not.toBe(first.instanceId);
-    expect(second.x).toBe(0);
-    expect(second.y).toBe(100);
-    expect(second.scale).toBe(2.8);
+    expect(second.x).toBe(-5);
+    expect(second.y).toBe(105);
+    expect(second.scale).toBe(5);
     expect(second.rotation).toBe(-180);
     // Legacy dayStickers stays unique
     expect(res2.data.dayStickers[date]).toEqual(['mochi_bear']);
@@ -316,9 +318,9 @@ describe('Mochi Planner Data Layer — PlannerJournalRepository', () => {
     expect(minRes.success).toBe(true);
     if (minRes.success) {
       expect(minRes.data.placedStickers[date][0]).toMatchObject({
-        x: 0,
-        y: 0,
-        scale: 0.45,
+        x: -5,
+        y: -5,
+        scale: 0.35,
         rotation: -180,
       });
     }
@@ -327,15 +329,15 @@ describe('Mochi Planner Data Layer — PlannerJournalRepository', () => {
     const maxRes = PlannerJournalRepository.updatePlacedSticker(date, id, {
       x: 250,
       y: 999,
-      scale: 4.5,
+      scale: 8.5,
       rotation: 540,
     });
     expect(maxRes.success).toBe(true);
     if (maxRes.success) {
       expect(maxRes.data.placedStickers[date][0]).toMatchObject({
-        x: 100,
-        y: 100,
-        scale: 2.8,
+        x: 105,
+        y: 105,
+        scale: 5,
         rotation: 180,
       });
     }
@@ -348,8 +350,8 @@ describe('Mochi Planner Data Layer — PlannerJournalRepository', () => {
     expect(nanRes.success).toBe(true);
     if (nanRes.success) {
       expect(nanRes.data.placedStickers[date][0]).toMatchObject({
-        x: 100,
-        scale: 2.8,
+        x: 105,
+        scale: 5,
       });
     }
 
@@ -422,7 +424,7 @@ describe('Mochi Planner Data Layer — PlannerJournalRepository', () => {
     // Move to another date with nextPos (clamped)
     const moved = PlannerJournalRepository.movePlacedStickerToDate(fromDate, toDate, stickerId, {
       x: 120,
-      y: -5,
+      y: -15,
     });
     expect(moved.success).toBe(true);
     if (!moved.success) return;
@@ -433,8 +435,8 @@ describe('Mochi Planner Data Layer — PlannerJournalRepository', () => {
       {
         instanceId: stickerId,
         stickerId: 'mochi_coffee',
-        x: 100,
-        y: 0,
+        x: 105,
+        y: -5,
         scale: 1.65,
         rotation: -28,
       },
@@ -529,6 +531,91 @@ describe('Mochi Planner Data Layer — PlannerJournalRepository', () => {
     expect(PlannerJournalRepository.removePlacedSticker(legacyDate, migratedId1).success).toBe(true);
     expect(PlannerJournalRepository.getState().placedStickers[legacyDate]).toBeUndefined();
     expect(PlannerJournalRepository.getState().dayStickers[legacyDate]).toBeUndefined();
+  });
+
+  it('should accept all 10 Christmas sticker IDs and support page-wide monthStickers CRUD (scale 5.0, -5..105 bounds, max 24)', () => {
+    const christmasIds = [
+      'xmas_tree',
+      'xmas_santa',
+      'xmas_snowman',
+      'xmas_reindeer',
+      'xmas_stocking',
+      'xmas_gingerbread',
+      'xmas_wreath',
+      'xmas_snowflake',
+      'xmas_candy_cane',
+      'xmas_ornament',
+    ] as const;
+
+    for (const id of christmasIds) {
+      expect(MochiStickerIdSchema.safeParse(id).success).toBe(true);
+    }
+
+    const month = '2026-12';
+    // Add a giant page-wide Christmas tree with scale 5.0 and negative edge bleed (-5..105)
+    const addRes = PlannerJournalRepository.addMonthSticker(month, 'xmas_tree', {
+      x: -5,
+      y: 105,
+      scale: 5.0,
+      rotation: -12,
+    });
+    expect(addRes.success).toBe(true);
+    if (!addRes.success) return;
+    const tree = addRes.data.monthStickers[month][0];
+    expect(tree).toMatchObject({
+      stickerId: 'xmas_tree',
+      x: -5,
+      y: 105,
+      scale: 5,
+      rotation: -12,
+    });
+
+    // Update scale/pos with clamping
+    const updateRes = PlannerJournalRepository.updateMonthSticker(month, tree.instanceId, {
+      x: 50,
+      y: 50,
+      scale: 9.9,
+      rotation: 200,
+    });
+    expect(updateRes.success).toBe(true);
+    if (updateRes.success) {
+      expect(updateRes.data.monthStickers[month][0]).toMatchObject({
+        x: 50,
+        y: 50,
+        scale: 5,
+        rotation: 180,
+      });
+    }
+
+    // Invalid month rejected
+    expect(PlannerJournalRepository.addMonthSticker('2026-13', 'xmas_santa').success).toBe(false);
+    expect(
+      PlannerJournalRepository.updateMonthSticker(month, 'missing-id', { scale: 2 }).success
+    ).toBe(false);
+
+    // Fill up to MAX_MONTH_STICKERS = 24
+    for (let i = 1; i < MAX_MONTH_STICKERS; i++) {
+      const id = christmasIds[i % christmasIds.length];
+      expect(PlannerJournalRepository.addMonthSticker(month, id).success).toBe(true);
+    }
+    expect(PlannerJournalRepository.getState().monthStickers[month]).toHaveLength(
+      MAX_MONTH_STICKERS
+    );
+
+    // 25th rejected cleanly
+    expect(PlannerJournalRepository.addMonthSticker(month, 'xmas_ornament').success).toBe(false);
+
+    // Remove single month sticker
+    const removeRes = PlannerJournalRepository.removeMonthSticker(month, tree.instanceId);
+    expect(removeRes.success).toBe(true);
+    expect(PlannerJournalRepository.getState().monthStickers[month]).toHaveLength(
+      MAX_MONTH_STICKERS - 1
+    );
+
+    // Clear month stickers
+    const clearRes = PlannerJournalRepository.clearMonthStickers(month);
+    expect(clearRes.success).toBe(true);
+    expect(PlannerJournalRepository.getState().monthStickers[month]).toBeUndefined();
   });
 });
 
@@ -642,9 +729,9 @@ describe('Mochi Planner — IcsExportService (RFC-5545)', () => {
     // Valid VCALENDAR headers
     expect(ics).toContain('BEGIN:VCALENDAR\r\n');
     expect(ics).toContain('VERSION:2.0\r\n');
-    expect(ics).toContain('PRODID:-//CPK Finance//Mochi Planner//TH\r\n');
+    expect(ics).toContain('PRODID:-//CPK Finance//Planner//TH\r\n');
     expect(ics).toContain('CALSCALE:GREGORIAN\r\n');
-    expect(ics).toContain('X-WR-CALNAME:CPK Finance Mochi Planner - ธันวาคม 2026\r\n');
+    expect(ics).toContain('X-WR-CALNAME:CPK Finance Planner - ธันวาคม 2026\r\n');
     expect(ics).toContain('END:VCALENDAR\r\n');
 
     // Exactly 3 tasks + 3 financial commitments = 6 VEVENTs (daily_task & actual_transaction skipped)
@@ -682,7 +769,8 @@ describe('Mochi Planner — IcsExportService (RFC-5545)', () => {
 
   it('should emit exact default calendar name when monthLabel is omitted', () => {
     const ics = IcsExportService.generatePlannerIcs({ tasks: [] });
-    expect(ics).toContain('X-WR-CALNAME:CPK Finance Mochi Planner\r\n');
+    expect(ics).toContain('X-WR-CALNAME:CPK Finance Planner\r\n');
+    expect(ics).not.toContain('Mochi');
     expect(ics).not.toContain('BEGIN:VEVENT');
   });
 });
@@ -713,6 +801,12 @@ describe('Mochi Planner — Backup v2 Round-Trip, Rollback & Cloud Sync Schema',
       y: 42.25,
       scale: 1.75,
       rotation: -24.5,
+    });
+    PlannerJournalRepository.addMonthSticker('2026-12', 'xmas_santa', {
+      x: 88,
+      y: 12,
+      scale: 3.5,
+      rotation: 8,
     });
 
     const expectedJournal = PlannerJournalRepository.getState();
@@ -767,6 +861,7 @@ describe('Mochi Planner — Backup v2 Round-Trip, Rollback & Cloud Sync Schema',
           monthlyNotes: {},
           dayStickers: { '2026-12-25': ['cake'] },
           placedStickers: {},
+          monthStickers: {},
         },
       }
     );
@@ -846,9 +941,10 @@ describe('Mochi Planner — Backup v2 Round-Trip, Rollback & Cloud Sync Schema',
     expect(withJournal.success).toBe(true);
     if (withJournal.success) {
       expect(withJournal.data.plannerJournal?.placedStickers).toEqual({});
+      expect(withJournal.data.plannerJournal?.monthStickers).toEqual({});
     }
 
-    // With placedStickers preserving exact x/y/scale/rotation
+    // With placedStickers and page-wide monthStickers preserving exact x/y/scale/rotation
     const withPlaced = WorkspaceSnapshotSchema.safeParse({
       ...baseSnapshot,
       plannerJournal: {
@@ -867,6 +963,18 @@ describe('Mochi Planner — Backup v2 Round-Trip, Rollback & Cloud Sync Schema',
             },
           ],
         },
+        monthStickers: {
+          '2026-12': [
+            {
+              instanceId: 'mstk-1',
+              stickerId: 'xmas_wreath',
+              x: -5,
+              y: 105,
+              scale: 5,
+              rotation: 15,
+            },
+          ],
+        },
       },
     });
     expect(withPlaced.success).toBe(true);
@@ -878,6 +986,14 @@ describe('Mochi Planner — Backup v2 Round-Trip, Rollback & Cloud Sync Schema',
         y: 33.25,
         scale: 1.85,
         rotation: -14.5,
+      });
+      expect(withPlaced.data.plannerJournal?.monthStickers['2026-12'][0]).toEqual({
+        instanceId: 'mstk-1',
+        stickerId: 'xmas_wreath',
+        x: -5,
+        y: 105,
+        scale: 5,
+        rotation: 15,
       });
     }
 
@@ -895,7 +1011,7 @@ describe('Mochi Planner — Backup v2 Round-Trip, Rollback & Cloud Sync Schema',
               stickerId: 'mochi_bear',
               x: 150,
               y: 50,
-              scale: 5,
+              scale: 6.5,
               rotation: 360,
             },
           ],

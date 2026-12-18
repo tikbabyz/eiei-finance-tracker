@@ -7,7 +7,7 @@ export type AllocationPreset = z.infer<typeof AllocationPresetSchema>;
 
 export const SalaryPlanSettingsSchema = z
   .object({
-    baseSalary: z.number().nonnegative('ฐานเงินเดือนต้องไม่ติดลบ').max(999999999.99).default(30000),
+    baseSalary: z.number().nonnegative('ฐานเงินเดือนต้องไม่ติดลบ').max(999999999.99).default(0),
     preset: AllocationPresetSchema.default('50_30_20'),
     needsPercentage: z.number().min(0).max(100).default(50),
     debtPercentage: z.number().min(0).max(100).default(0),

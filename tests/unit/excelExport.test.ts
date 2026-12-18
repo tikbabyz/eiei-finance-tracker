@@ -116,6 +116,8 @@ describe('ExcelExportService (US-10 Multi-Sheet 6-Sheet Export & Styling)', () =
           id: 'debt-1',
           name: 'บัตรเครดิตธนาคาร A',
           debtType: 'credit_card',
+          paymentMode: 'fixed',
+          monthlySchedule: [],
           totalAmount: 50000,
           remainingBalance: 25000,
           interestRateAPR: 16,
@@ -124,6 +126,26 @@ describe('ExcelExportService (US-10 Multi-Sheet 6-Sheet Export & Styling)', () =
           isZeroPercent: false,
           isActive: true,
           createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-10-01T00:00:00Z',
+        },
+        {
+          id: 'debt-bnpl',
+          name: 'SPayLater ปลายปี',
+          debtType: 'bnpl',
+          provider: 'Shopee SPayLater',
+          paymentMode: 'variable',
+          monthlySchedule: [
+            { month: '2026-12', amount: 3450, isPaid: false },
+            { month: '2027-01', amount: 1850, isPaid: false },
+          ],
+          totalAmount: 5300,
+          remainingBalance: 5300,
+          interestRateAPR: 0,
+          monthlyPayment: 3450,
+          dueDayOfMonth: 10,
+          isZeroPercent: true,
+          isActive: true,
+          createdAt: '2026-10-01T00:00:00Z',
           updatedAt: '2026-10-01T00:00:00Z',
         },
       ],
@@ -154,6 +176,11 @@ describe('ExcelExportService (US-10 Multi-Sheet 6-Sheet Export & Styling)', () =
       'หนี้สินและผ่อนชำระ',
       'แผนชีวิตประจำวัน',
     ]);
+
+    const debtSheet = wb.getWorksheet('หนี้สินและผ่อนชำระ')!;
+    expect(debtSheet.getRow(5).getCell(3).value).toBe('Shopee / TikTok PayLater');
+    expect(String(debtSheet.getRow(5).getCell(10).value)).toContain('Shopee SPayLater');
+    expect(String(debtSheet.getRow(5).getCell(10).value)).toContain('2026-12');
   });
 
   it('should style negative netBalance in red on both Summary and Transactions sheets', async () => {

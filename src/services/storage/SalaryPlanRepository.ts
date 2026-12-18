@@ -14,7 +14,7 @@ export class SalaryPlanRepository {
    */
   public static getDefaultSettings(): SalaryPlanSettings {
     return {
-      baseSalary: 30000,
+      baseSalary: 0,
       preset: '50_30_20',
       needsPercentage: 50,
       debtPercentage: 0,

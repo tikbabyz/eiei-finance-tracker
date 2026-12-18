@@ -50,6 +50,8 @@ describe('BackupRestoreService v2 & v1 Compatibility (US-12)', () => {
       id: 'debt-1',
       name: 'ผ่อนมือถือ 0%',
       debtType: 'installment_0',
+      paymentMode: 'fixed',
+      monthlySchedule: [],
       totalAmount: 30000,
       remainingBalance: 15000,
       interestRateAPR: 0,
@@ -61,6 +63,28 @@ describe('BackupRestoreService v2 & v1 Compatibility (US-12)', () => {
       isActive: true,
       createdAt: '2026-05-01T00:00:00.000Z',
       updatedAt: '2026-10-01T00:00:00.000Z',
+    },
+    {
+      id: 'debt-bnpl-1',
+      name: 'SPayLater ธ.ค.-ก.พ.',
+      debtType: 'bnpl',
+      provider: 'Shopee SPayLater',
+      paymentMode: 'variable',
+      monthlySchedule: [
+        { month: '2026-12', amount: 3450, isPaid: false, note: 'รวม 4 บิล' },
+        { month: '2027-01', amount: 1850, isPaid: false },
+      ],
+      totalAmount: 5300,
+      remainingBalance: 5300,
+      interestRateAPR: 0,
+      monthlyPayment: 3450,
+      dueDayOfMonth: 10,
+      remainingMonths: 2,
+      totalMonths: 2,
+      isZeroPercent: true,
+      isActive: true,
+      createdAt: '2026-11-01T00:00:00.000Z',
+      updatedAt: '2026-11-01T00:00:00.000Z',
     },
   ];
 
@@ -119,7 +143,7 @@ describe('BackupRestoreService v2 & v1 Compatibility (US-12)', () => {
     expect(backup.exportedAt).toBeDefined();
     expect(backup.transactions).toHaveLength(1);
     expect(backup.categories).toHaveLength(1);
-    expect(backup.debts).toHaveLength(1);
+    expect(backup.debts).toHaveLength(2);
     expect(backup.plannerTasks).toHaveLength(1);
     expect(backup.recurringTransactions).toHaveLength(1);
     expect(backup.salaryPlan?.preset).toBe('40_30_20_10');
@@ -159,7 +183,7 @@ describe('BackupRestoreService v2 & v1 Compatibility (US-12)', () => {
     if (restoreResult.success) {
       expect(restoreResult.data.transactions).toBe(1);
       expect(restoreResult.data.categories).toBe(1);
-      expect(restoreResult.data.debts).toBe(1);
+      expect(restoreResult.data.debts).toBe(2);
       expect(restoreResult.data.plannerTasks).toBe(1);
       expect(restoreResult.data.recurringTransactions).toBe(1);
       expect(restoreResult.data.hasSalaryPlan).toBe(true);
@@ -167,7 +191,12 @@ describe('BackupRestoreService v2 & v1 Compatibility (US-12)', () => {
     }
 
     expect(TransactionRepository.getAll()).toHaveLength(1);
-    expect(DebtRepository.getAll()).toHaveLength(1);
+    expect(DebtRepository.getAll()).toHaveLength(2);
+    const restoredBnpl = DebtRepository.getAll().find((d) => d.id === 'debt-bnpl-1');
+    expect(restoredBnpl?.debtType).toBe('bnpl');
+    expect(restoredBnpl?.provider).toBe('Shopee SPayLater');
+    expect(restoredBnpl?.paymentMode).toBe('variable');
+    expect(restoredBnpl?.monthlySchedule).toHaveLength(2);
     expect(PlannerTaskRepository.getAll()).toHaveLength(1);
     expect(RecurringRepository.getAll()).toHaveLength(1);
     expect(SalaryPlanRepository.getSettings().baseSalary).toBe(50000);

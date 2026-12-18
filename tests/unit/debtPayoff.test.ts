@@ -9,6 +9,8 @@ import { DebtItem } from '../../src/types/debt';
 function makeDebt(overrides: Partial<DebtItem> & Pick<DebtItem, 'id' | 'name'>): DebtItem {
   return {
     debtType: 'credit_card',
+    paymentMode: 'fixed',
+    monthlySchedule: [],
     totalAmount: 50000,
     remainingBalance: 50000,
     interestRateAPR: 16,
@@ -211,5 +213,69 @@ describe('DebtPayoffEngine', () => {
       const zeroIncomeAlert = analyzeZeroPercentInstallments(zeroDebts, 0, '2026-10');
       expect(zeroIncomeAlert.severity).toBe('danger');
     });
+
+    it('should use current month scheduled amount for variable 0% PayLater debts', () => {
+      const spayLater = makeDebt({
+        id: 'bnpl-0',
+        name: 'Shopee SPayLater 0%',
+        debtType: 'bnpl',
+        provider: 'Shopee SPayLater',
+        paymentMode: 'variable',
+        monthlySchedule: [
+          { month: '2026-12', amount: 8000, isPaid: false },
+          { month: '2027-01', amount: 2000, isPaid: false },
+        ],
+        totalAmount: 10000,
+        remainingBalance: 10000,
+        interestRateAPR: 0,
+        monthlyPayment: 8000,
+        isZeroPercent: true,
+      });
+
+      // Dec: 8,000 / 40,000 = 20% -> warning
+      const decAlert = analyzeZeroPercentInstallments([spayLater], 40000, '2026-12');
+      expect(decAlert.totalMonthlyCommitment).toBe(8000);
+      expect(decAlert.shareOfMonthlyIncomePct).toBe(20);
+      expect(decAlert.severity).toBe('warning');
+
+      // Jan: 2,000 / 40,000 = 5% -> safe
+      const janAlert = analyzeZeroPercentInstallments([spayLater], 40000, '2027-01');
+      expect(janAlert.totalMonthlyCommitment).toBe(2000);
+      expect(janAlert.shareOfMonthlyIncomePct).toBe(5);
+      expect(janAlert.severity).toBe('safe');
+    });
+  });
+
+  it('should simulate variable monthly installment schedules and accelerate with extraMonthlyPayment', () => {
+    const variableBnpl = makeDebt({
+      id: 'tiktok-paylater',
+      name: 'TikTok PayLater',
+      debtType: 'bnpl',
+      provider: 'TikTok PayLater',
+      paymentMode: 'variable',
+      monthlySchedule: [
+        { month: '2026-12', amount: 4000, isPaid: false },
+        { month: '2027-01', amount: 2500, isPaid: false },
+        { month: '2027-02', amount: 1500, isPaid: false },
+      ],
+      totalAmount: 8000,
+      remainingBalance: 8000,
+      interestRateAPR: 0,
+      monthlyPayment: 4000,
+      isZeroPercent: true,
+    });
+
+    const base = DebtPayoffEngine.simulateStrategy([variableBnpl], 'avalanche', 0, '2026-12');
+    expect(base.isPayoffAchievable).toBe(true);
+    expect(base.totalMonthsToDebtFree).toBe(3);
+    expect(base.totalInterestPaid).toBe(0);
+    expect(base.totalAmountPaid).toBe(8000);
+    expect(base.projectedDebtFreeMonth).toBe('2027-03');
+
+    // Adding 2,000 extra/month clears 8,000 in 2 months (Dec: 4000+2000=6000, Jan: 2000)
+    const boosted = DebtPayoffEngine.simulateStrategy([variableBnpl], 'avalanche', 2000, '2026-12');
+    expect(boosted.isPayoffAchievable).toBe(true);
+    expect(boosted.totalMonthsToDebtFree).toBe(2);
+    expect(boosted.totalAmountPaid).toBe(8000);
   });
 });

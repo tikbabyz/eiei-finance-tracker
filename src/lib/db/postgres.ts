@@ -4,6 +4,8 @@ import {
   DEFAULT_SYNC_SENSORY_SETTINGS,
   DEFAULT_SYNC_THEME,
   SyncCategoryBucketSchema,
+  SyncDebtMonthlyScheduleItemSchema,
+  SyncDebtPaymentModeSchema,
   SyncDebtTypeSchema,
   SyncLifeCategorySchema,
   SyncPlannerJournalSchema,
@@ -16,6 +18,7 @@ import {
   type SyncBudget,
   type SyncCategory,
   type SyncDebt,
+  type SyncDebtMonthlyScheduleItem,
   type SyncPlannerTask,
   type SyncRecurringTransaction,
   type SyncSalaryPlan,
@@ -101,6 +104,9 @@ const SCHEMA_STATEMENTS: readonly string[] = [
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     debt_type TEXT NOT NULL,
+    provider TEXT,
+    payment_mode TEXT NOT NULL DEFAULT 'fixed',
+    monthly_schedule JSONB NOT NULL DEFAULT '[]'::jsonb,
     total_amount NUMERIC(14, 2) NOT NULL,
     remaining_balance NUMERIC(14, 2) NOT NULL,
     interest_rate_apr NUMERIC(6, 3) NOT NULL DEFAULT 0,
@@ -114,6 +120,9 @@ const SCHEMA_STATEMENTS: readonly string[] = [
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
+  `ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS provider TEXT`,
+  `ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS payment_mode TEXT NOT NULL DEFAULT 'fixed'`,
+  `ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS monthly_schedule JSONB NOT NULL DEFAULT '[]'::jsonb`,
   `CREATE TABLE IF NOT EXISTS cpk_planner_tasks (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
@@ -326,6 +335,9 @@ interface RawDebtRow {
   id: string;
   name: string;
   debt_type: string;
+  provider: string | null;
+  payment_mode: string | null;
+  monthly_schedule: unknown;
   total_amount: string | number;
   remaining_balance: string | number;
   interest_rate_apr: string | number;
@@ -420,6 +432,19 @@ function safeJsonParse(input: string): unknown {
   }
 }
 
+function parseMonthlySchedule(raw: unknown): SyncDebtMonthlyScheduleItem[] {
+  const parsedValue = typeof raw === 'string' ? safeJsonParse(raw) : raw;
+  if (!Array.isArray(parsedValue)) return [];
+  const items: SyncDebtMonthlyScheduleItem[] = [];
+  for (const item of parsedValue) {
+    const validated = SyncDebtMonthlyScheduleItemSchema.safeParse(item);
+    if (validated.success) {
+      items.push(validated.data);
+    }
+  }
+  return items;
+}
+
 /**
  * Reads the complete workspace snapshot from PostgreSQL.
  * Returns `data: null` when `revision === 0` (brand-new database) so the client
@@ -470,7 +495,7 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
         'SELECT id, name, target_amount, current_amount, deadline, color, icon, notes, created_at, updated_at FROM cpk_savings_goals ORDER BY created_at ASC, id ASC'
       ),
       client.query<RawDebtRow>(
-        'SELECT id, name, debt_type, total_amount, remaining_balance, interest_rate_apr, monthly_payment, due_day_of_month, remaining_months, total_months, is_zero_percent, is_active, notes, created_at, updated_at FROM cpk_debts ORDER BY is_active DESC, created_at ASC, id ASC'
+        'SELECT id, name, debt_type, provider, payment_mode, monthly_schedule, total_amount, remaining_balance, interest_rate_apr, monthly_payment, due_day_of_month, remaining_months, total_months, is_zero_percent, is_active, notes, created_at, updated_at FROM cpk_debts ORDER BY is_active DESC, created_at ASC, id ASC'
       ),
       client.query<RawPlannerTaskRow>(
         'SELECT id, title, date, time, life_category, priority, is_completed, estimated_cost, linked_category_id, linked_transaction_id, notes, created_at, updated_at FROM cpk_planner_tasks ORDER BY date ASC, time ASC NULLS LAST, created_at ASC, id ASC'
@@ -532,10 +557,14 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
 
     const debts: SyncDebt[] = debtRes.rows.map((row) => {
       const parsedType = SyncDebtTypeSchema.safeParse(row.debt_type);
+      const parsedMode = SyncDebtPaymentModeSchema.safeParse(row.payment_mode);
       return {
         id: row.id,
         name: row.name,
         debtType: parsedType.success ? parsedType.data : 'other',
+        ...(row.provider ? { provider: row.provider } : {}),
+        paymentMode: parsedMode.success ? parsedMode.data : 'fixed',
+        monthlySchedule: parseMonthlySchedule(row.monthly_schedule),
         totalAmount: Number(row.total_amount),
         remainingBalance: Number(row.remaining_balance),
         interestRateAPR: Number(row.interest_rate_apr),
@@ -778,6 +807,9 @@ export async function writeWorkspaceToDb(data: WorkspaceSnapshot): Promise<Works
         'id',
         'name',
         'debt_type',
+        'provider',
+        'payment_mode',
+        'monthly_schedule',
         'total_amount',
         'remaining_balance',
         'interest_rate_apr',
@@ -795,6 +827,9 @@ export async function writeWorkspaceToDb(data: WorkspaceSnapshot): Promise<Works
         d.id,
         d.name,
         d.debtType,
+        d.provider ?? null,
+        d.paymentMode,
+        JSON.stringify(d.monthlySchedule),
         d.totalAmount,
         d.remainingBalance,
         d.interestRateAPR,
@@ -807,7 +842,8 @@ export async function writeWorkspaceToDb(data: WorkspaceSnapshot): Promise<Works
         d.notes ?? null,
         d.createdAt,
         d.updatedAt,
-      ])
+      ]),
+      new Set([5])
     );
 
     await batchInsert(

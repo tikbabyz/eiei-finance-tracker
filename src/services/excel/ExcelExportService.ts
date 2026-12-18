@@ -23,8 +23,9 @@ const BORDER_STYLE: Partial<ExcelJS.Borders> = {
 };
 
 const DEBT_TYPE_LABELS: Record<DebtType, string> = {
-  credit_card: 'บัตรเครดิต',
+  bnpl: 'Shopee / TikTok PayLater',
   installment_0: 'ผ่อน 0%',
+  credit_card: 'บัตรเครดิต',
   personal_loan: 'สินเชื่อส่วนบุคคล',
   auto_loan: 'สินเชื่อรถยนต์',
   mortgage: 'สินเชื่อบ้าน',
@@ -672,6 +673,20 @@ export class ExcelExportService {
 
       payload.debts.forEach((debt, idx) => {
         const row = debtSheet.getRow(4 + idx);
+        const scheduleSummary =
+          debt.paymentMode === 'variable' && (debt.monthlySchedule?.length ?? 0) > 0
+            ? `ตารางรายเดือน: ${debt.monthlySchedule
+                .map(
+                  (entry) =>
+                    `${entry.month}: ${round2(entry.amount).toLocaleString('th-TH')}฿ (${entry.isPaid ? 'จ่ายแล้ว' : 'รอจ่าย'})`
+                )
+                .join(', ')}`
+            : '';
+        const providerPart = debt.provider ? `[${debt.provider}]` : '';
+        const combinedNotes = [providerPart, debt.notes?.trim() || '', scheduleSummary]
+          .filter(Boolean)
+          .join(' | ');
+
         row.values = [
           idx + 1,
           sanitizeForExcel(debt.name),
@@ -682,7 +697,7 @@ export class ExcelExportService {
           round2(debt.monthlyPayment),
           `ทุกวันที่ ${debt.dueDayOfMonth}`,
           debt.isActive ? 'กำลังผ่อนชำระ' : 'ปิดยอดแล้ว',
-          sanitizeForExcel(debt.notes || '-'),
+          sanitizeForExcel(combinedNotes || '-'),
         ];
 
         row.getCell(1).alignment = { horizontal: 'center' };

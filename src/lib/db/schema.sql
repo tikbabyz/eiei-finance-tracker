@@ -60,6 +60,9 @@ CREATE TABLE IF NOT EXISTS cpk_debts (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   debt_type TEXT NOT NULL,
+  provider TEXT,
+  payment_mode TEXT NOT NULL DEFAULT 'fixed',
+  monthly_schedule JSONB NOT NULL DEFAULT '[]'::jsonb,
   total_amount NUMERIC(14, 2) NOT NULL,
   remaining_balance NUMERIC(14, 2) NOT NULL,
   interest_rate_apr NUMERIC(6, 3) NOT NULL DEFAULT 0,
@@ -73,6 +76,10 @@ CREATE TABLE IF NOT EXISTS cpk_debts (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS provider TEXT;
+ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS payment_mode TEXT NOT NULL DEFAULT 'fixed';
+ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS monthly_schedule JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 CREATE TABLE IF NOT EXISTS cpk_planner_tasks (
   id TEXT PRIMARY KEY,

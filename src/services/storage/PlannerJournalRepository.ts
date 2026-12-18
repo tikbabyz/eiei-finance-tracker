@@ -1,5 +1,6 @@
 import {
   DEFAULT_PLANNER_JOURNAL_STATE,
+  MAX_MONTH_STICKERS,
   MAX_PLACED_STICKERS_PER_DAY,
   MAX_STICKERS_PER_DAY,
   MochiPriorityItemSchema,
@@ -23,6 +24,7 @@ function cloneDefaultState(): PlannerJournalState {
     monthlyNotes: {},
     dayStickers: {},
     placedStickers: {},
+    monthStickers: {},
   };
 }
 
@@ -758,6 +760,223 @@ export class PlannerJournalRepository {
       ...current,
       dayStickers: nextDayStickers,
       placedStickers: nextPlacedStickers,
+    });
+  }
+
+  public static addMonthSticker(
+    month: string,
+    stickerId: MochiStickerId,
+    initial?: Partial<Pick<PlacedSticker, 'x' | 'y' | 'scale' | 'rotation'>>
+  ): StorageResult<PlannerJournalState> {
+    if (!isValidMonthString(month)) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'รูปแบบเดือนไม่ถูกต้อง (ต้องเป็น YYYY-MM)',
+        },
+      };
+    }
+
+    const stickerValidation = MochiStickerIdSchema.safeParse(stickerId);
+    if (!stickerValidation.success) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'ไม่พบรหัสสติกเกอร์ที่ระบุ',
+          details: stickerValidation.error.issues,
+        },
+      };
+    }
+
+    const current = this.getState();
+    const existing = current.monthStickers[month] ?? [];
+    if (existing.length >= MAX_MONTH_STICKERS) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: `ติดสติกเกอร์บนหน้าปฏิทินได้สูงสุด ${MAX_MONTH_STICKERS} ชิ้นต่อเดือน`,
+        },
+      };
+    }
+
+    const slot = getDefaultStickerSlot(existing.length);
+    const created: PlacedSticker = {
+      instanceId: generateId(),
+      stickerId: stickerValidation.data,
+      x: clampPlacedNumber(
+        initial?.x,
+        slot.x,
+        PLACED_STICKER_BOUNDS.MIN_X,
+        PLACED_STICKER_BOUNDS.MAX_X
+      ),
+      y: clampPlacedNumber(
+        initial?.y,
+        slot.y,
+        PLACED_STICKER_BOUNDS.MIN_Y,
+        PLACED_STICKER_BOUNDS.MAX_Y
+      ),
+      scale: clampPlacedNumber(
+        initial?.scale,
+        slot.scale,
+        PLACED_STICKER_BOUNDS.MIN_SCALE,
+        PLACED_STICKER_BOUNDS.MAX_SCALE
+      ),
+      rotation: clampPlacedNumber(
+        initial?.rotation,
+        slot.rotation,
+        PLACED_STICKER_BOUNDS.MIN_ROTATION,
+        PLACED_STICKER_BOUNDS.MAX_ROTATION
+      ),
+    };
+
+    return this.saveState({
+      ...current,
+      monthStickers: {
+        ...current.monthStickers,
+        [month]: [...existing, created],
+      },
+    });
+  }
+
+  public static updateMonthSticker(
+    month: string,
+    instanceId: string,
+    patch: Partial<Pick<PlacedSticker, 'x' | 'y' | 'scale' | 'rotation'>>
+  ): StorageResult<PlannerJournalState> {
+    if (!isValidMonthString(month)) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'รูปแบบเดือนไม่ถูกต้อง (ต้องเป็น YYYY-MM)',
+        },
+      };
+    }
+
+    if (!instanceId || !instanceId.trim()) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'ไม่พบรหัสสติกเกอร์ที่ต้องการแก้ไข',
+        },
+      };
+    }
+
+    const current = this.getState();
+    const existing = current.monthStickers[month] ?? [];
+    const targetIndex = existing.findIndex((item) => item.instanceId === instanceId);
+    if (targetIndex === -1) {
+      return {
+        success: false,
+        error: {
+          code: 'NOT_FOUND',
+          message: 'ไม่พบสติกเกอร์ที่ต้องการแก้ไข',
+        },
+      };
+    }
+
+    const target = existing[targetIndex];
+    const updated: PlacedSticker = {
+      ...target,
+      x: clampPlacedNumber(
+        patch.x,
+        target.x,
+        PLACED_STICKER_BOUNDS.MIN_X,
+        PLACED_STICKER_BOUNDS.MAX_X
+      ),
+      y: clampPlacedNumber(
+        patch.y,
+        target.y,
+        PLACED_STICKER_BOUNDS.MIN_Y,
+        PLACED_STICKER_BOUNDS.MAX_Y
+      ),
+      scale: clampPlacedNumber(
+        patch.scale,
+        target.scale,
+        PLACED_STICKER_BOUNDS.MIN_SCALE,
+        PLACED_STICKER_BOUNDS.MAX_SCALE
+      ),
+      rotation: clampPlacedNumber(
+        patch.rotation,
+        target.rotation,
+        PLACED_STICKER_BOUNDS.MIN_ROTATION,
+        PLACED_STICKER_BOUNDS.MAX_ROTATION
+      ),
+    };
+
+    const nextForMonth = existing.map((item, idx) => (idx === targetIndex ? updated : item));
+    return this.saveState({
+      ...current,
+      monthStickers: {
+        ...current.monthStickers,
+        [month]: nextForMonth,
+      },
+    });
+  }
+
+  public static removeMonthSticker(
+    month: string,
+    instanceId: string
+  ): StorageResult<PlannerJournalState> {
+    if (!isValidMonthString(month)) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'รูปแบบเดือนไม่ถูกต้อง (ต้องเป็น YYYY-MM)',
+        },
+      };
+    }
+
+    const current = this.getState();
+    const existing = current.monthStickers[month] ?? [];
+    const remaining = existing.filter((item) => item.instanceId !== instanceId);
+
+    if (remaining.length === existing.length) {
+      return {
+        success: false,
+        error: {
+          code: 'NOT_FOUND',
+          message: 'ไม่พบสติกเกอร์ที่ต้องการลบ',
+        },
+      };
+    }
+
+    const nextMonthStickers = { ...current.monthStickers };
+    if (remaining.length === 0) {
+      delete nextMonthStickers[month];
+    } else {
+      nextMonthStickers[month] = remaining;
+    }
+
+    return this.saveState({
+      ...current,
+      monthStickers: nextMonthStickers,
+    });
+  }
+
+  public static clearMonthStickers(month: string): StorageResult<PlannerJournalState> {
+    if (!isValidMonthString(month)) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'รูปแบบเดือนไม่ถูกต้อง (ต้องเป็น YYYY-MM)',
+        },
+      };
+    }
+
+    const current = this.getState();
+    const nextMonthStickers = { ...current.monthStickers };
+    delete nextMonthStickers[month];
+
+    return this.saveState({
+      ...current,
+      monthStickers: nextMonthStickers,
     });
   }
 

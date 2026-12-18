@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import {
+  DebtMonthlyScheduleItemSchema,
+  DebtPaymentModeSchema,
+  type DebtMonthlyScheduleItem,
+  type DebtPaymentMode,
+} from '../../types/debt';
+import {
   DEFAULT_PLANNER_JOURNAL_STATE,
   PlacedStickerSchema,
   PlannerJournalStateSchema,
@@ -72,8 +78,9 @@ export const SyncSavingsGoalSchema = z.object({
 export type SyncSavingsGoal = z.infer<typeof SyncSavingsGoalSchema>;
 
 export const SyncDebtTypeSchema = z.enum([
-  'credit_card',
+  'bnpl',
   'installment_0',
+  'credit_card',
   'personal_loan',
   'auto_loan',
   'mortgage',
@@ -82,10 +89,19 @@ export const SyncDebtTypeSchema = z.enum([
 ]);
 export type SyncDebtType = z.infer<typeof SyncDebtTypeSchema>;
 
+export const SyncDebtPaymentModeSchema = DebtPaymentModeSchema;
+export type SyncDebtPaymentMode = DebtPaymentMode;
+
+export const SyncDebtMonthlyScheduleItemSchema = DebtMonthlyScheduleItemSchema;
+export type SyncDebtMonthlyScheduleItem = DebtMonthlyScheduleItem;
+
 export const SyncDebtSchema = z.object({
   id: z.string().min(1).max(128),
   name: z.string().min(1).max(100),
   debtType: SyncDebtTypeSchema,
+  provider: z.string().trim().max(60).optional(),
+  paymentMode: SyncDebtPaymentModeSchema.default('fixed'),
+  monthlySchedule: z.array(SyncDebtMonthlyScheduleItemSchema).default([]),
   totalAmount: z.number().finite().positive().max(999999999.99),
   remainingBalance: z.number().finite().nonnegative().max(999999999.99),
   interestRateAPR: z.number().finite().min(0).max(100),
@@ -222,7 +238,7 @@ export const WorkspaceSnapshotSchema = z.object({
 export type WorkspaceSnapshot = z.infer<typeof WorkspaceSnapshotSchema>;
 
 export const DEFAULT_SYNC_SALARY_PLAN: SyncSalaryPlan = {
-  baseSalary: 30000,
+  baseSalary: 0,
   preset: '50_30_20',
   needsPercentage: 50,
   debtPercentage: 0,
