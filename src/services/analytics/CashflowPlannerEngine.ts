@@ -8,7 +8,7 @@ import {
 } from '../../types/planner';
 import { Transaction } from '../../types/transaction';
 import { RecurringTransaction } from '../../types/recurringTransaction';
-import { DebtItem } from '../../types/debt';
+import { DebtItem, getDebtPaymentForMonth } from '../../types/debt';
 import { Category } from '../../types/category';
 import { SalaryPlanSettings } from '../../types/salaryPlan';
 import { MonthlyBudget } from '../../types/budget';
@@ -167,7 +167,14 @@ function buildReconciledCommitmentsForMonth(
 
   // 2. Reconcile active debt / installment due dates in monthStr
   for (const debt of debts) {
-    if (!debt.isActive || debt.remainingBalance <= 0 || debt.monthlyPayment <= 0) continue;
+    const paymentInfo = getDebtPaymentForMonth(debt, monthStr);
+
+    if (debt.paymentMode === 'variable') {
+      if (!paymentInfo.scheduled || paymentInfo.amount <= 0) continue;
+      if (!debt.isActive && !paymentInfo.isPaid) continue;
+    } else {
+      if (!paymentInfo.scheduled || paymentInfo.amount <= 0) continue;
+    }
 
     const effectiveDay = clampDayOfMonth(year, monthNum, debt.dueDayOfMonth);
     const dueDate = `${pad4(year)}-${pad2(monthNum)}-${pad2(effectiveDay)}`;
@@ -182,7 +189,13 @@ function buildReconciledCommitmentsForMonth(
     let status: PlannedItemStatus;
     let linkedTransactionId: string | undefined;
 
-    if (matchedTx) {
+    if (paymentInfo.isPaid) {
+      status = 'paid';
+      if (matchedTx) {
+        matchedTxIds.add(matchedTx.id);
+        linkedTransactionId = matchedTx.id;
+      }
+    } else if (matchedTx) {
       matchedTxIds.add(matchedTx.id);
       status = 'paid';
       linkedTransactionId = matchedTx.id;
@@ -190,18 +203,21 @@ function buildReconciledCommitmentsForMonth(
       status = resolveScheduledStatus(dueDate, asOfDate);
     }
 
+    const combinedNotes =
+      [debt.notes?.trim(), paymentInfo.note?.trim()].filter(Boolean).join(' • ') || undefined;
+
     debtItems.push({
       id: `debt:${debt.id}:${dueDate}`,
       sourceId: debt.id,
       kind: 'debt_due',
       title: debt.name,
       date: dueDate,
-      amount: round2(debt.monthlyPayment),
+      amount: round2(paymentInfo.amount),
       direction: 'outflow',
       status,
       color: '#e11d48',
       icon: 'CreditCard',
-      notes: debt.notes,
+      notes: combinedNotes,
       linkedTransactionId,
     });
   }

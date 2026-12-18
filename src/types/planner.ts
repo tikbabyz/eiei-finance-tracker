@@ -193,6 +193,16 @@ export const MOCHI_STICKER_IDS = [
   'moon',
   'gift',
   'paw',
+  'xmas_tree',
+  'xmas_santa',
+  'xmas_snowman',
+  'xmas_reindeer',
+  'xmas_stocking',
+  'xmas_gingerbread',
+  'xmas_wreath',
+  'xmas_snowflake',
+  'xmas_candy_cane',
+  'xmas_ornament',
 ] as const;
 
 export const MochiStickerIdSchema = z.enum(MOCHI_STICKER_IDS);
@@ -200,14 +210,15 @@ export type MochiStickerId = z.infer<typeof MochiStickerIdSchema>;
 
 export const MAX_STICKERS_PER_DAY = 4;
 export const MAX_PLACED_STICKERS_PER_DAY = 8;
+export const MAX_MONTH_STICKERS = 24;
 
 export const PLACED_STICKER_BOUNDS = {
-  MIN_X: 0,
-  MAX_X: 100,
-  MIN_Y: 0,
-  MAX_Y: 100,
-  MIN_SCALE: 0.45,
-  MAX_SCALE: 2.8,
+  MIN_X: -5,
+  MAX_X: 105,
+  MIN_Y: -5,
+  MAX_Y: 105,
+  MIN_SCALE: 0.35,
+  MAX_SCALE: 5.0,
   MIN_ROTATION: -180,
   MAX_ROTATION: 180,
 } as const;
@@ -291,6 +302,9 @@ export const PlannerJournalStateSchema = z.object({
   placedStickers: z
     .record(CalendarDateSchema, z.array(PlacedStickerSchema).max(MAX_PLACED_STICKERS_PER_DAY))
     .default({}),
+  monthStickers: z
+    .record(MonthStringSchema, z.array(PlacedStickerSchema).max(MAX_MONTH_STICKERS))
+    .default({}),
 });
 export type PlannerJournalState = z.infer<typeof PlannerJournalStateSchema>;
 
@@ -299,4 +313,5 @@ export const DEFAULT_PLANNER_JOURNAL_STATE: PlannerJournalState = {
   monthlyNotes: {},
   dayStickers: {},
   placedStickers: {},
+  monthStickers: {},
 };

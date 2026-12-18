@@ -30,6 +30,7 @@ const THAI_MONTHS_FULL = [
 
 const DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MONTH_REGEX = /^(\d{4})-(\d{2})$/;
+const DDMMYYYY_REGEX = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
 
 function pad2(value: number): string {
   return String(value).padStart(2, '0');
@@ -146,6 +147,38 @@ export function addDays(dateStr: string, days: number): string {
   const date = parseLocalDate(dateStr);
   date.setDate(date.getDate() + Math.trunc(days));
   return formatLocalDate(date);
+}
+
+/**
+ * Format YYYY-MM-DD as dd/mm/yyyy, e.g. "2026-12-18" -> "18/12/2026".
+ * Returns the original string unchanged if it is not a valid calendar date.
+ */
+export function formatDateDDMMYYYY(isoDate: string): string {
+  if (!isValidCalendarDate(isoDate)) {
+    return isoDate;
+  }
+  const [year, month, day] = isoDate.split('-');
+  return `${day}/${month}/${year}`;
+}
+
+/**
+ * Parse dd/mm/yyyy (or d/m/yyyy) into a strict YYYY-MM-DD calendar date string, or null if invalid.
+ */
+export function parseDDMMYYYYToISO(input: string): string | null {
+  const trimmed = input.trim();
+  const match = DDMMYYYY_REGEX.exec(trimmed);
+  if (!match) return null;
+
+  const day = Number.parseInt(match[1], 10);
+  const month = Number.parseInt(match[2], 10);
+  const year = Number.parseInt(match[3], 10);
+
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+
+  const iso = `${pad4(year)}-${pad2(month)}-${pad2(day)}`;
+  return isValidCalendarDate(iso) ? iso : null;
 }
 
 /**

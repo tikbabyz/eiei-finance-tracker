@@ -212,14 +212,14 @@ function buildCommitmentEventLines(item: PlannedCashflowItem, dtStamp: string): 
  */
 export function generatePlannerIcs(options: GeneratePlannerIcsOptions): string {
   const dtStamp = formatUtcTimestamp();
-  const baseCalName = 'CPK Finance Mochi Planner';
+  const baseCalName = 'CPK Finance Planner';
   const trimmedMonthLabel = options.monthLabel?.trim();
   const calName = trimmedMonthLabel ? `${baseCalName} - ${trimmedMonthLabel}` : baseCalName;
 
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//CPK Finance//Mochi Planner//TH',
+    'PRODID:-//CPK Finance//Planner//TH',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeIcsText(calName)}`,
@@ -249,7 +249,7 @@ export function downloadPlannerIcs(icsContent: string, filename?: string): void 
   }
 
   const dateStr = getTodayDateString();
-  const resolvedFilename = filename?.trim() || `CPK_Mochi_Planner_${dateStr}.ics`;
+  const resolvedFilename = filename?.trim() || `CPK_Finance_Planner_${dateStr}.ics`;
   const finalFilename = resolvedFilename.toLowerCase().endsWith('.ics')
     ? resolvedFilename
     : `${resolvedFilename}.ics`;

@@ -246,6 +246,8 @@ describe('SalaryAdvisorEngine & SalaryPlanRepository (US-19, US-20, 4-Bucket Upg
           id: 'd1',
           name: 'สินเชื่อรถ',
           debtType: 'auto_loan',
+          paymentMode: 'fixed',
+          monthlySchedule: [],
           totalAmount: 300000,
           remainingBalance: 200000,
           interestRateAPR: 4.5,
@@ -342,9 +344,9 @@ describe('SalaryAdvisorEngine & SalaryPlanRepository (US-19, US-20, 4-Bucket Upg
   });
 
   describe('SalaryPlanRepository', () => {
-    it('should return default settings with debtPercentage=0 if nothing saved', () => {
+    it('should return default settings with baseSalary=0 and debtPercentage=0 if nothing saved', () => {
       const settings = SalaryPlanRepository.getSettings();
-      expect(settings.baseSalary).toBe(30000);
+      expect(settings.baseSalary).toBe(0);
       expect(settings.preset).toBe('50_30_20');
       expect(settings.needsPercentage).toBe(50);
       expect(settings.debtPercentage).toBe(0);

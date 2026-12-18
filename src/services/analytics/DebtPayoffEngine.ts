@@ -5,7 +5,11 @@ import {
   PayoffStrategyResult,
   ZeroPercentInstallmentAlert,
 } from '../../types/advisor';
-import { DebtItem } from '../../types/debt';
+import {
+  DebtItem,
+  getDebtPaymentForMonth,
+  getNextUnpaidScheduleItem,
+} from '../../types/debt';
 import {
   formatThaiMonthAD,
   getCurrentMonthString,
@@ -22,6 +26,9 @@ interface SimDebtState {
   balance: number;
   effectiveApr: number;
   minPayment: number;
+  isVariable: boolean;
+  unpaidSchedule: Array<{ month: string; amount: number }>;
+  lastScheduledMonth: string | null;
   interestPaid: number;
   totalPaid: number;
   payoffMonth: number | null;
@@ -97,26 +104,85 @@ export class DebtPayoffEngine {
       };
     }
 
-    const states: SimDebtState[] = activeDebts.map((debt) => ({
-      debt,
-      startingBalance: round2(debt.remainingBalance),
-      balance: round2(debt.remainingBalance),
-      effectiveApr: getEffectiveApr(debt),
-      minPayment: Math.max(0, round2(debt.monthlyPayment)),
-      interestPaid: 0,
-      totalPaid: 0,
-      payoffMonth: null,
-    }));
+    const states: SimDebtState[] = activeDebts.map((debt) => {
+      const isVariable =
+        debt.paymentMode === 'variable' && (debt.monthlySchedule?.length ?? 0) > 0;
+      const unpaidSchedule = isVariable
+        ? [...debt.monthlySchedule]
+            .filter((item) => !item.isPaid && item.amount > 0)
+            .sort((a, b) => a.month.localeCompare(b.month))
+            .map((item) => ({ month: item.month, amount: round2(item.amount) }))
+        : [];
+      const lastScheduledMonth =
+        unpaidSchedule.length > 0 ? unpaidSchedule[unpaidSchedule.length - 1].month : null;
+
+      let minPayment = Math.max(0, round2(debt.monthlyPayment));
+      if (isVariable) {
+        const refEntry = getDebtPaymentForMonth(debt, safeRefMonth);
+        if (refEntry.scheduled && !refEntry.isPaid && refEntry.amount > 0) {
+          minPayment = refEntry.amount;
+        } else {
+          const nextUnpaid =
+            getNextUnpaidScheduleItem(debt, safeRefMonth) ?? getNextUnpaidScheduleItem(debt);
+          minPayment = nextUnpaid ? round2(nextUnpaid.amount) : minPayment;
+        }
+      }
+
+      return {
+        debt,
+        startingBalance: round2(debt.remainingBalance),
+        balance: round2(debt.remainingBalance),
+        effectiveApr: getEffectiveApr(debt),
+        minPayment,
+        isVariable,
+        unpaidSchedule,
+        lastScheduledMonth,
+        interestPaid: 0,
+        totalPaid: 0,
+        payoffMonth: null,
+      };
+    });
 
     const totalStartingDebt = round2(states.reduce((sum, s) => sum + s.startingBalance, 0));
     const totalMonthlyMinimum = round2(states.reduce((sum, s) => sum + s.minPayment, 0));
-    const totalMonthlyBudget = round2(totalMonthlyMinimum + safeExtra);
+    const fixedMonthlyMinimum = round2(
+      states.filter((s) => !s.isVariable).reduce((sum, s) => sum + s.minPayment, 0)
+    );
+    const hasAnyVariableSchedule = states.some(
+      (s) => s.isVariable && s.unpaidSchedule.length > 0
+    );
+
+    const resolveScheduledPaymentForSimMonth = (
+      state: SimDebtState,
+      simMonth: string,
+      monthIndex: number
+    ): number => {
+      if (state.balance <= 0) return 0;
+      if (!state.isVariable) return state.minPayment;
+
+      if (monthIndex === 1) {
+        const dueNow = state.unpaidSchedule
+          .filter((item) => item.month <= simMonth)
+          .reduce((sum, item) => sum + item.amount, 0);
+        if (dueNow > 0) return round2(dueNow);
+      } else {
+        const exact = state.unpaidSchedule.find((item) => item.month === simMonth);
+        if (exact) return exact.amount;
+      }
+
+      // If we're past the last scheduled month and balance still remains (e.g. accrued interest),
+      // fall back to minPayment so the remaining balance can finish cleanly.
+      if (state.lastScheduledMonth && simMonth > state.lastScheduledMonth) {
+        return state.minPayment;
+      }
+      return 0;
+    };
 
     let isPayoffAchievable = true;
     let warning: string | undefined;
     let monthsElapsed = 0;
 
-    if (totalMonthlyBudget <= 0) {
+    if (fixedMonthlyMinimum + safeExtra <= 0 && !hasAnyVariableSchedule) {
       isPayoffAchievable = false;
       warning =
         'ยอดผ่อนชำระรวมต่อเดือนเป็น 0 บาท ไม่สามารถปิดหนี้ได้ กรุณาระบุยอดผ่อนขั้นต่ำหรือเพิ่มยอดโปะต่อเดือน';
@@ -126,6 +192,7 @@ export class DebtPayoffEngine {
 
       for (let month = 1; month <= MAX_SIMULATION_MONTHS; month++) {
         monthsElapsed = month;
+        const simMonth = stepMonth(safeRefMonth, month - 1);
 
         // 1. คิดดอกเบี้ยรายเดือนของทุกก้อนที่ยังมียอดคงเหลือ
         for (const state of states) {
@@ -136,11 +203,23 @@ export class DebtPayoffEngine {
           state.interestPaid = round2(state.interestPaid + monthlyInterest);
         }
 
-        // 2. จ่ายขั้นต่ำให้ทุกก้อนที่ยังไม่ปิดยอด
-        let remainingPool = totalMonthlyBudget;
+        // Compute scheduled variable payments due in this simMonth
+        let variableScheduledThisMonth = 0;
+        const scheduledByState = new Map<SimDebtState, number>();
+        for (const state of states) {
+          const required = resolveScheduledPaymentForSimMonth(state, simMonth, month);
+          scheduledByState.set(state, required);
+          if (state.isVariable) {
+            variableScheduledThisMonth = round2(variableScheduledThisMonth + required);
+          }
+        }
+
+        // 2. จ่ายขั้นต่ำ / ตามตารางงวดเดือนนี้ให้ทุกก้อนที่ยังไม่ปิดยอด
+        let remainingPool = round2(fixedMonthlyMinimum + variableScheduledThisMonth + safeExtra);
         for (const state of states) {
           if (state.balance <= 0 || remainingPool <= 0) continue;
-          const payment = round2(Math.min(state.balance, state.minPayment, remainingPool));
+          const scheduledPay = scheduledByState.get(state) ?? 0;
+          const payment = round2(Math.min(state.balance, scheduledPay, remainingPool));
           if (payment <= 0) continue;
 
           state.balance = round2(state.balance - payment);
@@ -180,7 +259,16 @@ export class DebtPayoffEngine {
         }
 
         // 5. ตรวจจับกรณีดอกเบี้ย >= ยอดชำระต่อเดือน (หนี้ไม่ลดลงหรือเพิ่มขึ้น)
-        if (endTotalBalance >= prevTotalBalance) {
+        // Skip negative-amortization warning during a gap month if a variable debt still has future scheduled bills
+        const hasPendingFutureVariableBill = states.some(
+          (s) =>
+            s.balance > 0 &&
+            s.isVariable &&
+            s.lastScheduledMonth !== null &&
+            simMonth < s.lastScheduledMonth
+        );
+
+        if (endTotalBalance >= prevTotalBalance && !hasPendingFutureVariableBill) {
           consecutiveNoProgressMonths += 1;
           if (consecutiveNoProgressMonths >= 3) {
             isPayoffAchievable = false;
@@ -270,25 +358,33 @@ export class DebtPayoffEngine {
     );
 
     const activeCount = zeroPercentDebts.length;
+    const resolveMonthCommitment = (d: DebtItem): number =>
+      d.paymentMode === 'variable'
+        ? getDebtPaymentForMonth(d, safeRefMonth).amount
+        : Math.max(0, round2(d.monthlyPayment));
+
     const totalMonthlyCommitment = round2(
-      zeroPercentDebts.reduce((sum, d) => sum + Math.max(0, d.monthlyPayment), 0)
+      zeroPercentDebts.reduce((sum, d) => sum + resolveMonthCommitment(d), 0)
     );
     const totalRemainingBalance = round2(
       zeroPercentDebts.reduce((sum, d) => sum + Math.max(0, d.remainingBalance), 0)
     );
 
     const items = zeroPercentDebts.map((d) => {
+      const monthPayment = resolveMonthCommitment(d);
       const remainingMonths =
         d.remainingMonths !== undefined
           ? d.remainingMonths
-          : d.monthlyPayment > 0
-            ? Math.ceil(d.remainingBalance / d.monthlyPayment)
-            : undefined;
+          : d.paymentMode === 'variable' && (d.monthlySchedule?.length ?? 0) > 0
+            ? d.monthlySchedule.filter((entry) => !entry.isPaid && entry.amount > 0).length
+            : monthPayment > 0
+              ? Math.ceil(d.remainingBalance / monthPayment)
+              : undefined;
 
       return {
         debtId: d.id,
         name: d.name,
-        monthlyPayment: round2(d.monthlyPayment),
+        monthlyPayment: round2(monthPayment),
         remainingBalance: round2(d.remainingBalance),
         remainingMonths,
       };

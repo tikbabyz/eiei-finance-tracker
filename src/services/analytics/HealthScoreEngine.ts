@@ -9,7 +9,7 @@ import {
 } from '../../types/advisor';
 import { Transaction } from '../../types/transaction';
 import { Category } from '../../types/category';
-import { DebtItem } from '../../types/debt';
+import { DebtItem, getDebtPaymentForMonth } from '../../types/debt';
 import { SavingsGoal } from '../../types/savingsGoal';
 import { RecurringTransaction } from '../../types/recurringTransaction';
 import { MonthlyBudget } from '../../types/budget';
@@ -328,7 +328,13 @@ export class HealthScoreEngine {
     // -------------------------------------------------------------------------
     const activeDebts = input.debts.filter((d) => d.isActive && d.remainingBalance > 0);
     const totalMonthlyDebtPayment = round2(
-      activeDebts.reduce((sum, d) => sum + Math.max(0, d.monthlyPayment), 0)
+      activeDebts.reduce((sum, d) => {
+        const payment =
+          d.paymentMode === 'variable'
+            ? getDebtPaymentForMonth(d, targetMonth).amount
+            : Math.max(0, d.monthlyPayment);
+        return sum + Math.max(0, payment);
+      }, 0)
     );
 
     let debtServiceRatioPct = 0;
