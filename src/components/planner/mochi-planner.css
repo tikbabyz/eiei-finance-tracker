@@ -1,0 +1,1793 @@
+/* ==========================================================================
+   CPK Finance — Mochi Digital Planner Stationery Stylesheet
+   GoodNotes / Kawaii 2026 Mochi Planner Aesthetic (Light & Dark Cocoa Theme)
+   ========================================================================== */
+
+/* 1. Mochi Stationery Design Tokens */
+:root,
+[data-theme='light'] {
+  /* Paper & Desk Surfaces */
+  --mochi-desk: #fcf2f6;
+  --mochi-paper: #fffdf9;
+  --mochi-paper-warm: #fdf6ec;
+  --mochi-paper-blush: #fff0f6;
+  --mochi-paper-tile: #fffaf3;
+  --mochi-paper-elevated: #ffffff;
+  --mochi-cell-weekend: #fff8fa;
+  --mochi-cell-outside: #f9f3ef;
+
+  /* Warm Cocoa Ink & Typography (WCAG AA+ contrast on cream paper) */
+  --mochi-ink: #5a423e;
+  --mochi-ink-strong: #432e2b;
+  --mochi-ink-soft: #7c615b;
+  --mochi-ink-muted: #987b74;
+
+  /* Hairline Cocoa / Blush Borders */
+  --mochi-border: #efdbe2;
+  --mochi-border-strong: #e3bfd0;
+  --mochi-gridline: #f1dfe5;
+  --mochi-ruled-line: rgba(214, 152, 178, 0.34);
+
+  /* Signature Pastels */
+  --mochi-pink: #f6b8d0;
+  --mochi-pink-soft: #f9d5e5;
+  --mochi-pink-mist: #fff0f6;
+  --mochi-pink-accent: #d96b96;
+  --mochi-accent-fill: #c95684;
+  --mochi-pink-deep: #9e3962;
+
+  --mochi-blue: #6c8cc4;
+  --mochi-blue-deep: #5878b2;
+  --mochi-blue-soft: #e7f0fd;
+  --mochi-blue-ink: #2f4f85;
+
+  --mochi-lavender: #dfd3f8;
+  --mochi-lavender-soft: #f2ecfe;
+  --mochi-lavender-ink: #563f85;
+
+  --mochi-butter: #fef3c7;
+  --mochi-butter-soft: #fff9df;
+  --mochi-butter-ink: #755312;
+
+  --mochi-mint: #d1f2dc;
+  --mochi-mint-soft: #e8faee;
+  --mochi-mint-ink: #225e3d;
+
+  --mochi-sky: #dbeeff;
+  --mochi-sky-soft: #eef7ff;
+  --mochi-sky-ink: #25527d;
+
+  /* Financial Semantics in Warm Stationery Tones */
+  --mochi-income: #1f7a4d;
+  --mochi-income-bg: #dff6e8;
+  --mochi-expense: #c23e66;
+  --mochi-expense-bg: #fde4ec;
+  --mochi-warning: #a16207;
+  --mochi-warning-bg: #fef3c7;
+
+  /* Shadows & Spine Crease */
+  --mochi-shadow-book: 0 12px 30px -10px rgba(124, 83, 94, 0.16),
+    0 3px 10px -2px rgba(124, 83, 94, 0.08);
+  --mochi-shadow-card: 0 4px 12px -4px rgba(124, 83, 94, 0.12),
+    0 1px 3px rgba(124, 83, 94, 0.06);
+  --mochi-shadow-tile: 0 2px 6px rgba(124, 83, 94, 0.09);
+  --mochi-spine-gradient: linear-gradient(
+    90deg,
+    rgba(130, 92, 86, 0) 0%,
+    rgba(130, 92, 86, 0.07) 100%
+  );
+  --mochi-focus-ring: 0 0 0 3px rgba(217, 107, 150, 0.32);
+
+  /* 12 Month Tab Pastels (Light) */
+  --mochi-m1: #fbd6e5;
+  --mochi-m2: #f8c6db;
+  --mochi-m3: #fde2cc;
+  --mochi-m4: #fef0c1;
+  --mochi-m5: #d4f2dd;
+  --mochi-m6: #cceee6;
+  --mochi-m7: #d4eafc;
+  --mochi-m8: #d8e0fb;
+  --mochi-m9: #e4d8fa;
+  --mochi-m10: #f0d5f4;
+  --mochi-m11: #f4dfd0;
+  --mochi-m12: #f9d8e7;
+}
+
+.dark,
+[data-theme='dark'] {
+  /* Cozy Dark Cocoa Mochi Paper & Surfaces */
+  --mochi-desk: #181316;
+  --mochi-paper: #1f191c;
+  --mochi-paper-warm: #292125;
+  --mochi-paper-blush: #31242b;
+  --mochi-paper-tile: #2c2328;
+  --mochi-paper-elevated: #32282d;
+  --mochi-cell-weekend: #261e23;
+  --mochi-cell-outside: #1a1518;
+
+  /* Warm Cream Text on Cocoa Paper */
+  --mochi-ink: #f7ede8;
+  --mochi-ink-strong: #fff8f4;
+  --mochi-ink-soft: #d6c3bc;
+  --mochi-ink-muted: #aa938c;
+
+  /* Muted Cocoa Borders */
+  --mochi-border: #43353b;
+  --mochi-border-strong: #5d4852;
+  --mochi-gridline: #3a2e33;
+  --mochi-ruled-line: rgba(212, 140, 168, 0.22);
+
+  /* Cozy Dusty Rose & Muted Pastels */
+  --mochi-pink: #d48ca8;
+  --mochi-pink-soft: #4e313e;
+  --mochi-pink-mist: #38252e;
+  --mochi-pink-accent: #e59ab7;
+  --mochi-accent-fill: #b85c82;
+  --mochi-pink-deep: #f7bfd4;
+
+  --mochi-blue: #607eb5;
+  --mochi-blue-deep: #4e6b9f;
+  --mochi-blue-soft: #283449;
+  --mochi-blue-ink: #c6dcff;
+
+  --mochi-lavender: #3c3252;
+  --mochi-lavender-soft: #312944;
+  --mochi-lavender-ink: #e4d9ff;
+
+  --mochi-butter: #463a20;
+  --mochi-butter-soft: #382f1b;
+  --mochi-butter-ink: #fde9a2;
+
+  --mochi-mint: #213f30;
+  --mochi-mint-soft: #1b3327;
+  --mochi-mint-ink: #b9f0cc;
+
+  --mochi-sky: #21374d;
+  --mochi-sky-soft: #1b2e40;
+  --mochi-sky-ink: #c2e2ff;
+
+  /* Financial Semantics (High Contrast in Dark Cocoa) */
+  --mochi-income: #6ee7b7;
+  --mochi-income-bg: rgba(52, 211, 153, 0.16);
+  --mochi-expense: #fda4af;
+  --mochi-expense-bg: rgba(251, 113, 133, 0.17);
+  --mochi-warning: #fcd34d;
+  --mochi-warning-bg: rgba(251, 191, 36, 0.16);
+
+  /* Shadows & Spine */
+  --mochi-shadow-book: 0 18px 36px -10px rgba(0, 0, 0, 0.55),
+    0 4px 12px -2px rgba(0, 0, 0, 0.35);
+  --mochi-shadow-card: 0 6px 16px -4px rgba(0, 0, 0, 0.42);
+  --mochi-shadow-tile: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --mochi-spine-gradient: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.28) 100%
+  );
+  --mochi-focus-ring: 0 0 0 3px rgba(212, 140, 168, 0.42);
+
+  /* 12 Month Tab Pastels (Dark Cocoa Dusty Tones) */
+  --mochi-m1: #5a3746;
+  --mochi-m2: #62394b;
+  --mochi-m3: #5b4135;
+  --mochi-m4: #564a2d;
+  --mochi-m5: #2c4a3a;
+  --mochi-m6: #294946;
+  --mochi-m7: #2c445c;
+  --mochi-m8: #333e60;
+  --mochi-m9: #41375b;
+  --mochi-m10: #513858;
+  --mochi-m11: #534038;
+  --mochi-m12: #5b3849;
+}
+
+/* 2. Planner Scope & Stationery Base */
+.mochi-planner-scope {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  color: var(--mochi-ink);
+  font-family: var(--font-family-body);
+}
+
+.mochi-planner-scope *,
+.mochi-planner-scope *::before,
+.mochi-planner-scope *::after {
+  box-sizing: border-box;
+}
+
+.mochi-planner-scope h1,
+.mochi-planner-scope h2,
+.mochi-planner-scope h3,
+.mochi-planner-scope h4 {
+  color: var(--mochi-ink-strong);
+}
+
+.mochi-sticker-svg {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+  filter: drop-shadow(0 1.5px 2px rgba(90, 66, 62, 0.14));
+  user-select: none;
+}
+
+.dark .mochi-sticker-svg,
+[data-theme='dark'] .mochi-sticker-svg {
+  filter: drop-shadow(0 0 1.25px rgba(255, 246, 240, 0.48))
+    drop-shadow(0 2px 4px rgba(0, 0, 0, 0.38));
+}
+
+/* 3. Top Stationery Toolbar & Safe-to-Spend Pill */
+.mochi-planner-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 0.85rem;
+  background-color: var(--mochi-paper);
+  border: 1.5px solid var(--mochi-border);
+  border-radius: 18px;
+  box-shadow: var(--mochi-shadow-card);
+}
+
+.mochi-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.mochi-view-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.22rem;
+  background-color: var(--mochi-paper-warm);
+  border: 1px solid var(--mochi-border);
+  border-radius: 999px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.mochi-view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--mochi-ink-soft);
+  background: transparent;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
+}
+
+.mochi-view-tab:hover {
+  color: var(--mochi-ink-strong);
+  background-color: var(--mochi-paper-blush);
+}
+
+.mochi-view-tab.is-active {
+  background-color: var(--mochi-pink-soft);
+  color: var(--mochi-ink-strong);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(124, 83, 94, 0.14);
+}
+
+.mochi-view-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--mochi-focus-ring);
+}
+
+/* Safe-to-Spend Mochi Pill */
+.mochi-safe-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.36rem 0.82rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background-color: var(--mochi-mint-soft);
+  border: 1.5px solid var(--mochi-mint);
+  color: var(--mochi-mint-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.mochi-safe-pill.is-healthy {
+  background-color: var(--mochi-mint-soft);
+  border-color: var(--mochi-mint);
+  color: var(--mochi-mint-ink);
+}
+
+.mochi-safe-pill.is-caution {
+  background-color: var(--mochi-butter-soft);
+  border-color: var(--mochi-butter);
+  color: var(--mochi-butter-ink);
+}
+
+.mochi-safe-pill.is-tight {
+  background-color: var(--mochi-expense-bg);
+  border-color: var(--mochi-pink);
+  color: var(--mochi-expense);
+}
+
+.mochi-safe-pill-label {
+  font-weight: 500;
+  opacity: 0.88;
+}
+
+/* Mochi Stationery Buttons */
+.mochi-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  padding: 0.42rem 0.82rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.15;
+  border: 1.5px solid var(--mochi-border);
+  background-color: var(--mochi-paper-elevated);
+  color: var(--mochi-ink);
+  transition: background-color 0.16s ease, border-color 0.16s ease,
+    transform 0.14s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.mochi-btn:hover:not(:disabled) {
+  background-color: var(--mochi-paper-blush);
+  border-color: var(--mochi-border-strong);
+}
+
+.mochi-btn:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.mochi-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--mochi-focus-ring);
+}
+
+.mochi-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mochi-btn-sm {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.75rem;
+}
+
+.mochi-btn-primary {
+  background-color: var(--mochi-accent-fill);
+  border-color: var(--mochi-accent-fill);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(217, 107, 150, 0.25);
+}
+
+.mochi-btn-primary:hover:not(:disabled) {
+  background-color: #b44774;
+  border-color: #b44774;
+  color: #ffffff;
+}
+
+.dark .mochi-btn-primary,
+[data-theme='dark'] .mochi-btn-primary {
+  background-color: var(--mochi-accent-fill);
+  border-color: var(--mochi-pink);
+  color: #fff8f4;
+}
+
+.dark .mochi-btn-primary:hover:not(:disabled),
+[data-theme='dark'] .mochi-btn-primary:hover:not(:disabled) {
+  background-color: #c86a90;
+}
+
+.mochi-btn-soft {
+  background-color: var(--mochi-pink-soft);
+  border-color: var(--mochi-pink);
+  color: var(--mochi-ink-strong);
+}
+
+.mochi-btn-soft:hover:not(:disabled) {
+  background-color: var(--mochi-pink);
+}
+
+.mochi-btn-blue {
+  background-color: var(--mochi-blue);
+  border-color: var(--mochi-blue-deep);
+  color: #ffffff;
+}
+
+.mochi-btn-blue:hover:not(:disabled) {
+  background-color: var(--mochi-blue-deep);
+  color: #ffffff;
+}
+
+.mochi-btn-ghost {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--mochi-ink-soft);
+}
+
+.mochi-btn-ghost:hover:not(:disabled) {
+  background-color: var(--mochi-paper-blush);
+  color: var(--mochi-ink-strong);
+}
+
+.mochi-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background-color: var(--mochi-paper-warm);
+  border: 1.25px solid var(--mochi-border);
+  color: var(--mochi-ink);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  flex-shrink: 0;
+}
+
+.mochi-icon-btn:hover:not(:disabled) {
+  background-color: var(--mochi-pink-soft);
+  border-color: var(--mochi-border-strong);
+}
+
+.mochi-icon-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--mochi-focus-ring);
+}
+
+/* 4. 12 Pastel Month Index Tabs (Top Edge of Notebook Spread) */
+.mochi-month-tabs-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.45rem 0.65rem 0 0.65rem;
+  margin-bottom: -1.5px;
+  position: relative;
+  z-index: 3;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.mochi-month-tabs-wrap::-webkit-scrollbar {
+  display: none;
+}
+
+.mochi-month-tabs {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(52px, 1fr));
+  gap: 0.25rem;
+  min-width: 660px;
+  align-items: end;
+}
+
+.mochi-month-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  height: 34px;
+  padding: 0 0.45rem;
+  border-radius: 12px 12px 0 0;
+  border: 1.5px solid var(--mochi-border);
+  border-bottom: 1.5px solid var(--mochi-border-strong);
+  background-color: var(--mochi-tab-bg, var(--mochi-m1));
+  color: var(--mochi-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.18s ease, box-shadow 0.18s ease, background-color 0.16s ease;
+  user-select: none;
+}
+
+.mochi-month-tab:nth-child(12n + 1),
+.mochi-month-tab[data-month='1'] {
+  --mochi-tab-bg: var(--mochi-m1);
+}
+.mochi-month-tab:nth-child(12n + 2),
+.mochi-month-tab[data-month='2'] {
+  --mochi-tab-bg: var(--mochi-m2);
+}
+.mochi-month-tab:nth-child(12n + 3),
+.mochi-month-tab[data-month='3'] {
+  --mochi-tab-bg: var(--mochi-m3);
+}
+.mochi-month-tab:nth-child(12n + 4),
+.mochi-month-tab[data-month='4'] {
+  --mochi-tab-bg: var(--mochi-m4);
+}
+.mochi-month-tab:nth-child(12n + 5),
+.mochi-month-tab[data-month='5'] {
+  --mochi-tab-bg: var(--mochi-m5);
+}
+.mochi-month-tab:nth-child(12n + 6),
+.mochi-month-tab[data-month='6'] {
+  --mochi-tab-bg: var(--mochi-m6);
+}
+.mochi-month-tab:nth-child(12n + 7),
+.mochi-month-tab[data-month='7'] {
+  --mochi-tab-bg: var(--mochi-m7);
+}
+.mochi-month-tab:nth-child(12n + 8),
+.mochi-month-tab[data-month='8'] {
+  --mochi-tab-bg: var(--mochi-m8);
+}
+.mochi-month-tab:nth-child(12n + 9),
+.mochi-month-tab[data-month='9'] {
+  --mochi-tab-bg: var(--mochi-m9);
+}
+.mochi-month-tab:nth-child(12n + 10),
+.mochi-month-tab[data-month='10'] {
+  --mochi-tab-bg: var(--mochi-m10);
+}
+.mochi-month-tab:nth-child(12n + 11),
+.mochi-month-tab[data-month='11'] {
+  --mochi-tab-bg: var(--mochi-m11);
+}
+.mochi-month-tab:nth-child(12n + 12),
+.mochi-month-tab[data-month='12'] {
+  --mochi-tab-bg: var(--mochi-m12);
+}
+
+.mochi-month-tab:hover:not(.is-active) {
+  transform: translateY(-2px);
+  color: var(--mochi-ink-strong);
+}
+
+.mochi-month-tab.is-active {
+  height: 41px;
+  transform: translateY(0);
+  background: linear-gradient(
+    180deg,
+    var(--mochi-tab-bg, var(--mochi-pink-soft)) 0%,
+    var(--mochi-paper) 78%
+  );
+  border-color: var(--mochi-border-strong);
+  border-bottom-color: var(--mochi-paper);
+  color: var(--mochi-ink-strong);
+  font-weight: 700;
+  z-index: 4;
+  box-shadow: 0 -3px 10px -4px rgba(124, 83, 94, 0.18);
+}
+
+.mochi-month-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--mochi-focus-ring);
+  z-index: 5;
+}
+
+.mochi-month-tab-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background-color: var(--mochi-pink-accent);
+  flex-shrink: 0;
+}
+
+/* 5. Open Digital Notebook Frame & 2-Page Spread */
+.mochi-notebook {
+  position: relative;
+  background-color: var(--mochi-paper);
+  border: 1.5px solid var(--mochi-border-strong);
+  border-radius: 20px;
+  box-shadow: var(--mochi-shadow-book);
+  overflow: hidden;
+}
+
+.mochi-notebook-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.mochi-spread-left {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  background-color: var(--mochi-paper-warm);
+  border-bottom: 1.5px dashed var(--mochi-border-strong);
+  min-width: 0;
+  position: relative;
+}
+
+.mochi-spread-right {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem;
+  background-color: var(--mochi-paper);
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .mochi-month-tabs {
+    min-width: 0;
+  }
+
+  .mochi-notebook-spread {
+    grid-template-columns: 276px minmax(0, 1fr);
+  }
+
+  .mochi-spread-left {
+    padding: 1.15rem 1.05rem;
+    border-bottom: none;
+    border-right: 1.5px solid var(--mochi-border);
+  }
+
+  /* Authentic subtle open-book spine crease shadow */
+  .mochi-spread-left::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 18px;
+    background: var(--mochi-spine-gradient);
+    pointer-events: none;
+  }
+
+  .mochi-spread-right {
+    padding: 1.2rem 1.25rem;
+  }
+}
+
+.mochi-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1.5px dashed var(--mochi-border);
+}
+
+.mochi-page-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.mochi-page-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--mochi-ink-strong);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.mochi-page-year-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background-color: var(--mochi-pink-soft);
+  color: var(--mochi-ink-strong);
+}
+
+/* 6. CSS Plaid / Gingham Washi Tape Strips */
+.mochi-washi {
+  position: absolute;
+  width: 82px;
+  height: 20px;
+  border-radius: 3px;
+  opacity: 0.88;
+  pointer-events: none;
+  box-shadow: 0 2px 5px rgba(90, 66, 62, 0.12);
+  border-left: 2px dotted rgba(255, 255, 255, 0.65);
+  border-right: 2px dotted rgba(255, 255, 255, 0.65);
+  z-index: 2;
+}
+
+.mochi-washi-pink {
+  background-color: #fff6fa;
+  background-image: repeating-linear-gradient(
+      90deg,
+      rgba(244, 158, 192, 0.45) 0px,
+      rgba(244, 158, 192, 0.45) 6px,
+      transparent 6px,
+      transparent 12px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(244, 158, 192, 0.45) 0px,
+      rgba(244, 158, 192, 0.45) 6px,
+      transparent 6px,
+      transparent 12px
+    );
+}
+
+.mochi-washi-cream {
+  background-color: #fffdf4;
+  background-image: repeating-linear-gradient(
+      90deg,
+      rgba(232, 196, 138, 0.44) 0px,
+      rgba(232, 196, 138, 0.44) 6px,
+      transparent 6px,
+      transparent 12px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(232, 196, 138, 0.44) 0px,
+      rgba(232, 196, 138, 0.44) 6px,
+      transparent 6px,
+      transparent 12px
+    );
+}
+
+.mochi-washi-blue {
+  background-color: #f4f8ff;
+  background-image: repeating-linear-gradient(
+      90deg,
+      rgba(108, 140, 196, 0.44) 0px,
+      rgba(108, 140, 196, 0.44) 6px,
+      transparent 6px,
+      transparent 12px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(108, 140, 196, 0.44) 0px,
+      rgba(108, 140, 196, 0.44) 6px,
+      transparent 6px,
+      transparent 12px
+    );
+}
+
+.dark .mochi-washi-pink,
+[data-theme='dark'] .mochi-washi-pink {
+  background-color: #462a37;
+  border-color: rgba(255, 240, 246, 0.25);
+}
+
+.dark .mochi-washi-cream,
+[data-theme='dark'] .mochi-washi-cream {
+  background-color: #443929;
+  border-color: rgba(255, 248, 232, 0.25);
+}
+
+.dark .mochi-washi-blue,
+[data-theme='dark'] .mochi-washi-blue {
+  background-color: #2c3a54;
+  border-color: rgba(230, 240, 255, 0.25);
+}
+
+.mochi-washi-left {
+  top: -9px;
+  left: 14px;
+  transform: rotate(-6deg);
+}
+
+.mochi-washi-right {
+  top: -9px;
+  right: 14px;
+  transform: rotate(5deg);
+}
+
+.mochi-washi-center {
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+}
+
+/* 7. Sidebar Stationery Cards: Mini Cal, Priorities, Lined Memo, Quote Box */
+.mochi-sidebar-card {
+  position: relative;
+  background-color: var(--mochi-paper);
+  border: 1.5px solid var(--mochi-border);
+  border-radius: 16px;
+  padding: 0.85rem;
+  box-shadow: var(--mochi-shadow-card);
+  min-width: 0;
+}
+
+.mochi-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--mochi-ink-strong);
+  margin-bottom: 0.55rem;
+  letter-spacing: 0.01em;
+}
+
+/* Mini Calendar */
+.mochi-mini-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  text-align: center;
+}
+
+.mochi-mini-cal-dow {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--mochi-ink-muted);
+  padding: 0.15rem 0;
+}
+
+.mochi-mini-cal-day {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: 28px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--mochi-ink);
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.mochi-mini-cal-day:hover {
+  background-color: var(--mochi-pink-soft);
+}
+
+.mochi-mini-cal-day.is-outside {
+  opacity: 0.36;
+}
+
+.mochi-mini-cal-day.is-today {
+  background-color: var(--mochi-accent-fill);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.mochi-mini-cal-day.is-selected:not(.is-today) {
+  background-color: var(--mochi-blue-soft);
+  color: var(--mochi-blue-ink);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1.5px var(--mochi-blue);
+}
+
+.mochi-mini-cal-day.has-activity::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background-color: var(--mochi-pink-accent);
+}
+
+.mochi-mini-cal-day.is-today.has-activity::after {
+  background-color: #ffffff;
+}
+
+/* Monthly Priorities Checklist Card */
+.mochi-priorities-card {
+  position: relative;
+  background-color: var(--mochi-paper);
+  border: 1.5px solid var(--mochi-border);
+  border-radius: 16px;
+  padding: 0.85rem;
+  box-shadow: var(--mochi-shadow-card);
+}
+
+.mochi-priority-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 0.55rem;
+}
+
+.mochi-priority-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.32rem 0.42rem;
+  border-radius: 10px;
+  background-color: var(--mochi-paper-warm);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--mochi-ink);
+  transition: background-color 0.14s ease;
+}
+
+.mochi-priority-item:hover {
+  background-color: var(--mochi-paper-blush);
+}
+
+.mochi-priority-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 6px;
+  border: 1.5px solid var(--mochi-pink-accent);
+  background-color: var(--mochi-paper);
+  color: #ffffff;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.mochi-priority-item.is-done .mochi-priority-check {
+  background-color: var(--mochi-accent-fill);
+  border-color: var(--mochi-accent-fill);
+}
+
+.mochi-priority-text {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.mochi-priority-item.is-done .mochi-priority-text {
+  text-decoration: line-through;
+  opacity: 0.58;
+}
+
+.mochi-priority-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  color: var(--mochi-ink-muted);
+  opacity: 0.7;
+  flex-shrink: 0;
+  transition: opacity 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.mochi-priority-delete:hover {
+  opacity: 1;
+  color: var(--mochi-expense);
+  background-color: var(--mochi-expense-bg);
+}
+
+.mochi-priority-form {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.mochi-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.42rem 0.68rem;
+  font-size: 0.8125rem;
+  color: var(--mochi-ink);
+  background-color: var(--mochi-paper-elevated);
+  border: 1.5px solid var(--mochi-border);
+  border-radius: 10px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mochi-input::placeholder {
+  color: var(--mochi-ink-muted);
+}
+
+.mochi-input:focus {
+  border-color: var(--mochi-pink-accent);
+  box-shadow: var(--mochi-focus-ring);
+}
+
+/* Signature Lined Sticky Memo Card */
+.mochi-memo-card {
+  position: relative;
+  background-color: var(--mochi-paper-blush);
+  border: 1.5px solid var(--mochi-pink);
+  border-radius: 16px;
+  padding: 0.9rem 0.9rem 0.85rem 0.9rem;
+  box-shadow: var(--mochi-shadow-card);
+  margin-top: 0.25rem;
+}
+
+.mochi-memo-bow {
+  position: absolute;
+  top: -13px;
+  right: 12px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(90, 66, 62, 0.14));
+  z-index: 2;
+}
+
+.mochi-memo-textarea {
+  width: 100%;
+  min-height: 104px;
+  resize: vertical;
+  border: none;
+  outline: none;
+  background-color: transparent;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 25px,
+    var(--mochi-ruled-line) 25px,
+    var(--mochi-ruled-line) 26px
+  );
+  line-height: 26px;
+  font-size: 0.82rem;
+  color: var(--mochi-ink);
+  padding: 0 2px;
+}
+
+.mochi-memo-textarea::placeholder {
+  color: var(--mochi-ink-muted);
+}
+
+/* Signature Gratitude / Quote Box with Washi Tape */
+.mochi-quote-card {
+  position: relative;
+  background: linear-gradient(
+    145deg,
+    var(--mochi-paper) 0%,
+    var(--mochi-paper-blush) 100%
+  );
+  border: 1.5px dashed var(--mochi-border-strong);
+  border-radius: 16px;
+  padding: 1.05rem 0.9rem 0.85rem 0.9rem;
+  box-shadow: var(--mochi-shadow-card);
+  margin-top: 0.35rem;
+}
+
+.mochi-quote-input {
+  width: 100%;
+  min-height: 54px;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 0.82rem;
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--mochi-ink);
+}
+
+.mochi-quote-input::placeholder {
+  color: var(--mochi-ink-muted);
+}
+
+/* 8. Pastel Monthly Calendar Grid */
+.mochi-cal-wrap {
+  width: 100%;
+  max-width: 100%;
+  border: 1.5px solid var(--mochi-border);
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: var(--mochi-gridline);
+}
+
+.mochi-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background-color: var(--mochi-paper-blush);
+  border-bottom: 1.5px solid var(--mochi-border);
+}
+
+.mochi-cal-weekday {
+  padding: 0.45rem 0.25rem;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--mochi-ink-soft);
+  letter-spacing: 0.02em;
+}
+
+.mochi-cal-weekday.is-weekend {
+  color: var(--mochi-pink-deep);
+}
+
+.mochi-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  background-color: var(--mochi-gridline);
+}
+
+.mochi-cal-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.24rem;
+  min-width: 0;
+  min-height: 76px;
+  padding: 0.32rem;
+  background-color: var(--mochi-paper);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.mochi-cal-cell:hover {
+  background-color: var(--mochi-paper-blush);
+}
+
+.mochi-cal-cell:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--mochi-pink-accent);
+  z-index: 2;
+}
+
+.mochi-cal-cell.is-weekend {
+  background-color: var(--mochi-cell-weekend);
+}
+
+.mochi-cal-cell.is-outside {
+  background-color: var(--mochi-cell-outside);
+  opacity: 0.52;
+}
+
+.mochi-cal-cell.is-today {
+  background-color: var(--mochi-pink-mist);
+  box-shadow: inset 0 0 0 1.5px var(--mochi-pink-accent);
+}
+
+.mochi-cal-cell.is-selected {
+  box-shadow: inset 0 0 0 2px var(--mochi-blue);
+  z-index: 2;
+}
+
+.mochi-cal-cell-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.mochi-cal-day-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--mochi-ink);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.mochi-cal-cell.is-today .mochi-cal-day-num {
+  background-color: var(--mochi-accent-fill);
+  color: #ffffff;
+}
+
+.mochi-cal-stickers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 1px;
+  max-width: 68%;
+  line-height: 1;
+}
+
+.mochi-cal-pills {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 0;
+  width: 100%;
+  margin-top: 0.08rem;
+}
+
+.mochi-cal-cashflow-chip {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  max-width: 100%;
+  padding: 0.08rem 0.35rem;
+  border-radius: 6px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mochi-cal-cashflow-chip.is-income {
+  background-color: var(--mochi-income-bg);
+  color: var(--mochi-income);
+}
+
+.mochi-cal-cashflow-chip.is-expense {
+  background-color: var(--mochi-expense-bg);
+  color: var(--mochi-expense);
+}
+
+.mochi-cal-cashflow-chip.is-due {
+  background-color: var(--mochi-warning-bg);
+  color: var(--mochi-warning);
+}
+
+@media (min-width: 768px) {
+  .mochi-cal-cell {
+    min-height: 98px;
+    padding: 0.42rem 0.45rem;
+    gap: 0.28rem;
+  }
+
+  .mochi-cal-day-num {
+    min-width: 24px;
+    height: 24px;
+    font-size: 0.78rem;
+  }
+}
+
+@media (min-width: 1200px) {
+  .mochi-cal-cell {
+    min-height: 112px;
+    padding: 0.48rem 0.5rem;
+  }
+}
+
+/* 9. Soft Pastel Highlight Pills */
+.mochi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.14rem 0.44rem;
+  border-radius: 7px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background-color: var(--mochi-pink-soft);
+  color: var(--mochi-ink-strong);
+}
+
+.mochi-pill-pink {
+  background-color: var(--mochi-pink-soft);
+  color: var(--mochi-pink-deep);
+}
+
+.mochi-pill-lavender {
+  background-color: var(--mochi-lavender);
+  color: var(--mochi-lavender-ink);
+}
+
+.mochi-pill-butter {
+  background-color: var(--mochi-butter);
+  color: var(--mochi-butter-ink);
+}
+
+.mochi-pill-mint {
+  background-color: var(--mochi-mint);
+  color: var(--mochi-mint-ink);
+}
+
+.mochi-pill-sky {
+  background-color: var(--mochi-sky);
+  color: var(--mochi-sky-ink);
+}
+
+.mochi-pill-done {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+/* 10. Weekly Spread */
+.mochi-weekly-spread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1rem;
+  background-color: var(--mochi-paper);
+}
+
+.mochi-weekly-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+}
+
+@media (min-width: 640px) {
+  .mochi-weekly-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .mochi-weekly-spread {
+    padding: 1.2rem;
+  }
+
+  .mochi-weekly-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+}
+
+.mochi-weekly-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 220px;
+  background-color: var(--mochi-paper-warm);
+  border: 1.5px solid var(--mochi-border);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mochi-weekly-col.is-today {
+  border-color: var(--mochi-pink-accent);
+  background-color: var(--mochi-paper-blush);
+  box-shadow: 0 4px 12px -4px rgba(217, 107, 150, 0.22);
+}
+
+.mochi-weekly-col.is-selected {
+  box-shadow: 0 0 0 2px var(--mochi-blue);
+}
+
+.mochi-weekly-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.55rem 0.65rem;
+  background-color: var(--mochi-paper);
+  border-bottom: 1px dashed var(--mochi-border);
+}
+
+.mochi-weekly-col.is-today .mochi-weekly-col-head {
+  background-color: var(--mochi-pink-soft);
+}
+
+.mochi-weekly-col-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  padding: 0.6rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.mochi-weekly-col-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  padding: 0.45rem 0.6rem;
+  border-top: 1px dashed var(--mochi-border);
+  background-color: var(--mochi-paper);
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 11. Daily Spread */
+.mochi-daily-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1rem;
+  background-color: var(--mochi-paper);
+}
+
+@media (min-width: 1024px) {
+  .mochi-daily-spread {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
+    gap: 1.25rem;
+    padding: 1.25rem;
+  }
+}
+
+.mochi-daily-main,
+.mochi-daily-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.mochi-daily-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
+  border-radius: 16px;
+  background: linear-gradient(
+    135deg,
+    var(--mochi-paper-blush) 0%,
+    var(--mochi-paper-warm) 100%
+  );
+  border: 1.5px solid var(--mochi-border);
+}
+
+.mochi-daily-sticker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 14px;
+  background-color: var(--mochi-paper-warm);
+  border: 1.5px dashed var(--mochi-border-strong);
+}
+
+.mochi-daily-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+@media (min-width: 640px) {
+  .mochi-daily-summary-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.mochi-daily-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.72rem 0.8rem;
+  border-radius: 14px;
+  background-color: var(--mochi-paper-warm);
+  border: 1.5px solid var(--mochi-border);
+  min-width: 0;
+}
+
+.mochi-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mochi-timeline-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.72rem 0.85rem;
+  border-radius: 14px;
+  background-color: var(--mochi-paper-warm);
+  border: 1.5px solid var(--mochi-border);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+  min-width: 0;
+}
+
+.mochi-timeline-item:hover {
+  border-color: var(--mochi-border-strong);
+  background-color: var(--mochi-paper-blush);
+}
+
+.mochi-timeline-time {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--mochi-blue-ink);
+  background-color: var(--mochi-blue-soft);
+  padding: 0.18rem 0.5rem;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 12. Signature "daily deco sticker pack" Folder Sheet */
+.mochi-sticker-sheet {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1.5px solid var(--mochi-border-strong);
+  background-color: var(--mochi-paper-warm);
+  box-shadow: var(--mochi-shadow-card);
+}
+
+.mochi-sticker-sheet-header {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    var(--mochi-blue) 0%,
+    var(--mochi-blue-deep) 100%
+  );
+  color: #ffffff;
+  padding: 1.45rem 1rem 0.82rem 1rem;
+  border-bottom: 2px dashed rgba(255, 255, 255, 0.45);
+}
+
+/* Cute retail sticker-pack hanger cutout hole */
+.mochi-sticker-hanger-hole {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 10px;
+  border-radius: 999px;
+  background-color: var(--mochi-paper);
+  box-shadow: inset 0 1.5px 3px rgba(40, 56, 86, 0.35);
+}
+
+.mochi-sticker-sheet-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.mochi-sticker-sheet-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.mochi-sticker-sheet-sub {
+  margin: 0.18rem 0 0 0;
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.9);
+  line-height: 1.3;
+}
+
+.mochi-sticker-sheet-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.mochi-sticker-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mochi-sticker-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.22rem 0.58rem;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.92);
+  color: #466196;
+  font-size: 0.72rem;
+  font-weight: 700;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.mochi-sticker-clear-btn:hover {
+  background-color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.mochi-sticker-clear-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.55);
+}
+
+.mochi-sticker-sheet-body {
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.mochi-sticker-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.mochi-sticker-filter-pill {
+  padding: 0.3rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--mochi-ink-soft);
+  background-color: var(--mochi-paper);
+  border: 1.25px solid var(--mochi-border);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.mochi-sticker-filter-pill:hover {
+  color: var(--mochi-ink-strong);
+  background-color: var(--mochi-paper-blush);
+}
+
+.mochi-sticker-filter-pill.is-active {
+  background-color: var(--mochi-pink-soft);
+  border-color: var(--mochi-pink-accent);
+  color: var(--mochi-ink-strong);
+}
+
+.mochi-sticker-filter-pill:focus-visible {
+  outline: none;
+  box-shadow: var(--mochi-focus-ring);
+}
+
+.mochi-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.48rem;
+}
+
+@container (min-width: 340px) {
+  .mochi-sticker-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 520px) {
+  .mochi-sticker-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.mochi-sticker-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.52rem 0.3rem 0.42rem 0.3rem;
+  min-width: 0;
+  border-radius: 14px;
+  background-color: var(--mochi-paper-tile);
+  border: 1.5px solid var(--mochi-border);
+  box-shadow: var(--mochi-shadow-tile);
+  color: var(--mochi-ink);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  user-select: none;
+}
+
+.mochi-sticker-tile:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.03);
+  border-color: var(--mochi-pink-accent);
+  background-color: var(--mochi-paper);
+}
+
+.mochi-sticker-tile:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.mochi-sticker-tile:focus-visible {
+  outline: none;
+  box-shadow: var(--mochi-focus-ring);
+}
+
+.mochi-sticker-tile.is-selected {
+  background-color: var(--mochi-paper-blush);
+  border-color: var(--mochi-pink-accent);
+  box-shadow: 0 0 0 2px rgba(217, 107, 150, 0.26), var(--mochi-shadow-tile);
+}
+
+.mochi-sticker-tile.is-limit-reached {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+
+.mochi-sticker-tile-label {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--mochi-ink-soft);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.mochi-sticker-tile.is-selected .mochi-sticker-tile-label {
+  color: var(--mochi-ink-strong);
+}
+
+.mochi-sticker-check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background-color: var(--mochi-accent-fill);
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(124, 83, 94, 0.25);
+}
+
+.mochi-sticker-hint {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--mochi-ink-muted);
+  text-align: center;
+}
+
+/* 13. Mobile Touch Polish */
+@media (max-width: 639px) {
+  .mochi-planner-toolbar {
+    padding: 0.6rem 0.65rem;
+    border-radius: 15px;
+  }
+
+  .mochi-spread-left,
+  .mochi-spread-right,
+  .mochi-weekly-spread,
+  .mochi-daily-spread {
+    padding: 0.75rem;
+  }
+
+  .mochi-cal-cell {
+    min-height: 68px;
+    padding: 0.24rem;
+  }
+
+  .mochi-cal-day-num {
+    min-width: 20px;
+    height: 20px;
+    font-size: 0.68rem;
+  }
+
+  .mochi-pill {
+    font-size: 0.62rem;
+    padding: 0.1rem 0.28rem;
+  }
+
+  .mochi-input,
+  .mochi-memo-textarea,
+  .mochi-quote-input {
+    font-size: 16px;
+  }
+}
+
+/* 14. Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .mochi-planner-scope *,
+  .mochi-planner-scope *::before,
+  .mochi-planner-scope *::after,
+  .mochi-sticker-sheet *,
+  .mochi-sticker-tile,
+  .mochi-month-tab,
+  .mochi-btn {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .mochi-sticker-tile:hover:not(:disabled),
+  .mochi-month-tab:hover:not(.is-active),
+  .mochi-sticker-clear-btn:hover {
+    transform: none !important;
+  }
+}
