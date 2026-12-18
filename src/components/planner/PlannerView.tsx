@@ -149,7 +149,7 @@ export function PlannerView() {
   }> = [
     {
       key: 'monthly',
-      label: 'รายเดือน (Monthly)',
+      label: 'รายเดือน',
       icon: <CalendarDays size={15} />,
       group: 'notebook',
       badge: overdueCommitmentsCount > 0 ? overdueCommitmentsCount : undefined,
@@ -157,13 +157,13 @@ export function PlannerView() {
     },
     {
       key: 'weekly',
-      label: 'รายสัปดาห์ (Weekly)',
+      label: 'รายสัปดาห์',
       icon: <CalendarRange size={15} />,
       group: 'notebook',
     },
     {
       key: 'daily',
-      label: 'รายวัน (Daily)',
+      label: 'รายวัน',
       icon: <CalendarCheck2 size={15} />,
       group: 'notebook',
       badge: pendingTodayCount > 0 ? pendingTodayCount : undefined,

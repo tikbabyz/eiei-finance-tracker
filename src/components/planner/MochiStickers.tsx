@@ -885,6 +885,14 @@ export function MochiSticker({
   );
 }
 
+export const MOCHI_STICKER_DND_MIME = 'application/x-mochi-sticker';
+
+export const MOCHI_STICKER_SET: ReadonlySet<string> = new Set<string>(MOCHI_STICKER_LIST);
+
+export function isMochiStickerKey(value: string): value is MochiStickerKey {
+  return MOCHI_STICKER_SET.has(value);
+}
+
 type FilterGroup = 'all' | MochiStickerGroup;
 
 const STICKER_FILTER_TABS: ReadonlyArray<{ key: FilterGroup; label: string }> = [
@@ -896,24 +904,36 @@ const STICKER_FILTER_TABS: ReadonlyArray<{ key: FilterGroup; label: string }> = 
 
 export interface MochiStickerPackSheetProps {
   selectedStickers: ReadonlyArray<MochiStickerKey>;
-  onToggleSticker: (stickerId: MochiStickerKey) => void;
+  onAddSticker?: (stickerId: MochiStickerKey) => void;
+  onToggleSticker?: (stickerId: MochiStickerKey) => void;
   selectedDateLabel?: string;
   onClearDay?: () => void;
   maxPerDay?: number;
   className?: string;
+  enableDrag?: boolean;
 }
 
 export function MochiStickerPackSheet({
   selectedStickers,
+  onAddSticker,
   onToggleSticker,
   selectedDateLabel,
   onClearDay,
-  maxPerDay = 4,
+  maxPerDay = 8,
   className = '',
+  enableDrag = true,
 }: MochiStickerPackSheetProps) {
   const [activeGroup, setActiveGroup] = useState<FilterGroup>('all');
 
-  const selectedSet = useMemo(() => new Set(selectedStickers), [selectedStickers]);
+  const isMultiInstanceMode = Boolean(onAddSticker);
+
+  const countBySticker = useMemo(() => {
+    const counts = new Map<MochiStickerKey, number>();
+    for (const id of selectedStickers) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return counts;
+  }, [selectedStickers]);
 
   const filteredStickers = useMemo(() => {
     if (activeGroup === 'all') {
@@ -923,6 +943,27 @@ export function MochiStickerPackSheet({
   }, [activeGroup]);
 
   const atLimit = selectedStickers.length >= maxPerDay;
+
+  const handleTileClick = (stickerId: MochiStickerKey) => {
+    if (onAddSticker) {
+      onAddSticker(stickerId);
+    } else if (onToggleSticker) {
+      onToggleSticker(stickerId);
+    }
+  };
+
+  const handleTileDragStart = (
+    e: React.DragEvent<HTMLButtonElement>,
+    stickerId: MochiStickerKey
+  ) => {
+    if (!enableDrag) {
+      e.preventDefault();
+      return;
+    }
+    e.dataTransfer.effectAllowed = 'copy';
+    e.dataTransfer.setData(MOCHI_STICKER_DND_MIME, stickerId);
+    e.dataTransfer.setData('text/plain', stickerId);
+  };
 
   return (
     <section
@@ -936,8 +977,11 @@ export function MochiStickerPackSheet({
             <h3 className="mochi-sticker-sheet-title">daily deco sticker pack</h3>
             <p className="mochi-sticker-sheet-sub">
               {selectedDateLabel
-                ? `เลือกสติกเกอร์แปะวันที่ ${selectedDateLabel}`
+                ? `กำลังตกแต่งวันที่ ${selectedDateLabel}`
                 : 'เลือกสติกเกอร์แปะตกแต่งปฏิทินของคุณ'}
+            </p>
+            <p className="mochi-sticker-sheet-dnd-hint">
+              แตะเพื่อแปะ หรือลากไปวางบนช่องวันที่ได้เลย ✨
             </p>
           </div>
           <div className="mochi-sticker-sheet-meta">
@@ -985,25 +1029,34 @@ export function MochiStickerPackSheet({
         <div className="mochi-sticker-grid" role="group" aria-label="รายการสติกเกอร์">
           {filteredStickers.map((stickerId) => {
             const meta = MOCHI_STICKER_META[stickerId];
-            const isSelected = selectedSet.has(stickerId);
-            const isDisabled = atLimit && !isSelected;
+            const count = countBySticker.get(stickerId) ?? 0;
+            const isSelected = count > 0;
+            const isClickDisabled = isMultiInstanceMode ? atLimit : atLimit && !isSelected;
 
             return (
               <button
                 key={stickerId}
                 type="button"
+                draggable={enableDrag}
+                onDragStart={(e) => handleTileDragStart(e, stickerId)}
                 className={`mochi-sticker-tile ${isSelected ? 'is-selected' : ''} ${
-                  isDisabled ? 'is-limit-reached' : ''
-                }`.trim()}
-                onClick={() => onToggleSticker(stickerId)}
-                disabled={isDisabled}
+                  isClickDisabled ? 'is-limit-reached' : ''
+                } ${enableDrag ? 'is-draggable' : ''}`.trim()}
+                onClick={() => {
+                  if (!isClickDisabled) {
+                    handleTileClick(stickerId);
+                  }
+                }}
+                aria-disabled={isClickDisabled}
                 aria-pressed={isSelected}
-                aria-label={`${meta.label}${isSelected ? ' (เลือกอยู่ แตะเพื่อเอาออก)' : ''}`}
-                title={meta.label}
+                aria-label={`${meta.label}${
+                  count > 0 ? ` (แปะแล้ว ${count} ชิ้น)` : ''
+                } — แตะเพื่อแปะหรือลากไปวางบนปฏิทิน`}
+                title={`${meta.label} · แตะเพื่อแปะ หรือลากไปวางบนช่องวันที่`}
               >
-                {isSelected && (
+                {count > 0 && (
                   <span className="mochi-sticker-check" aria-hidden="true">
-                    <Check size={11} strokeWidth={3} />
+                    {count > 1 ? `×${count}` : <Check size={11} strokeWidth={3} />}
                   </span>
                 )}
                 <MochiSticker id={stickerId} size={38} decorative />
@@ -1015,8 +1068,8 @@ export function MochiStickerPackSheet({
 
         <p className="mochi-sticker-hint">
           {atLimit
-            ? `แปะครบ ${maxPerDay} ชิ้นแล้ว แตะสติกเกอร์ที่มีเครื่องหมายถูกเพื่อเอาออก`
-            : `แตะเพื่อแปะหรือเอาสติกเกอร์ออก (สูงสุด ${maxPerDay} ชิ้นต่อวัน)`}
+            ? `วันที่เลือกแปะครบ ${maxPerDay} ชิ้นแล้ว — ลากไปวางวันอื่น หรือแตะสติกเกอร์บนปฏิทินเพื่อลบได้นะ`
+            : `แตะเพื่อแปะลงวันที่เลือก หรือลากไปวางวันไหนก็ได้ (สูงสุด ${maxPerDay} ชิ้นต่อวัน)`}
         </p>
       </div>
     </section>

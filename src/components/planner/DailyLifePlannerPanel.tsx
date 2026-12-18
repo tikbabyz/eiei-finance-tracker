@@ -23,7 +23,7 @@ import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import {
   LifeCategory,
-  MAX_STICKERS_PER_DAY,
+  MAX_PLACED_STICKERS_PER_DAY,
   MochiStickerId,
   PlannerTask,
   SafeToSpendBreakdown,
@@ -35,7 +35,16 @@ import {
   PlannerTaskModal,
   TASK_PRIORITY_META,
 } from './PlannerTaskModal';
-import { MochiSticker, MochiStickerPackSheet } from './MochiStickers';
+import {
+  isMochiStickerKey,
+  MOCHI_STICKER_DND_MIME,
+  MochiSticker,
+  MochiStickerPackSheet,
+} from './MochiStickers';
+import {
+  getPlacedStickersForDate,
+  InteractiveStickerLayer,
+} from './InteractiveStickerLayer';
 import {
   addDays,
   formatRelativeThaiDate,
@@ -113,7 +122,9 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
     plannerTasks,
     plannerJournal,
     updateMonthJournal,
-    toggleDaySticker,
+    addPlacedSticker,
+    updatePlacedSticker,
+    removePlacedSticker,
     clearDayStickers,
     addPlannerTask,
     togglePlannerTask,
@@ -140,6 +151,8 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
   const [editingTask, setEditingTask] = useState<PlannerTask | null>(null);
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [isStickerModalOpen, setIsStickerModalOpen] = useState(false);
+  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null);
+  const [isStageDropTarget, setIsStageDropTarget] = useState(false);
   const [deletingTask, setDeletingTask] = useState<PlannerTask | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
@@ -167,7 +180,10 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
   const stickerTargetDate = scopeMode === 'week' ? todayStr : activeTargetDate;
   const activeMonth = stickerTargetDate.slice(0, 7);
 
-  const dayStickers = plannerJournal.dayStickers[stickerTargetDate] ?? [];
+  const dayPlacedStickers = useMemo(
+    () => getPlacedStickersForDate(plannerJournal, stickerTargetDate),
+    [plannerJournal, stickerTargetDate]
+  );
   const monthNote = plannerJournal.monthlyNotes[activeMonth];
   const memoValue =
     memoDraft && memoDraft.month === activeMonth
@@ -284,13 +300,17 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
     }
   };
 
-  const handleToggleSticker = (stickerId: MochiStickerId) => {
+  const handleAddSticker = (
+    stickerId: MochiStickerId,
+    initial?: { x: number; y: number; scale?: number; rotation?: number }
+  ) => {
     SoundSynthesizer.playClickSound();
-    toggleDaySticker(stickerTargetDate, stickerId);
+    addPlacedSticker(stickerTargetDate, stickerId, initial);
   };
 
   const handleClearStickers = () => {
     SoundSynthesizer.playClickSound();
+    setSelectedStickerId(null);
     clearDayStickers(stickerTargetDate);
   };
 
@@ -649,14 +669,17 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               สติกเกอร์ประจำวัน ({formatThaiDateAD(stickerTargetDate)}):
             </span>
 
-            {dayStickers.length > 0 ? (
+            {dayPlacedStickers.length > 0 ? (
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
-                {dayStickers.map((sid) => (
+                {dayPlacedStickers.map((st) => (
                   <button
-                    key={sid}
+                    key={st.instanceId}
                     type="button"
-                    onClick={() => setIsStickerModalOpen(true)}
-                    title="แตะเพื่อปรับสติกเกอร์วันนี้"
+                    onClick={() => {
+                      setSelectedStickerId(st.instanceId);
+                      setIsStickerModalOpen(true);
+                    }}
+                    title="แตะเพื่อจัดวาง / ย่อ-ขยาย / หมุนสติกเกอร์วันนี้"
                     style={{
                       background: 'var(--mochi-paper)',
                       border: '1px solid var(--mochi-border)',
@@ -664,9 +687,10 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                       padding: '0.18rem',
                       cursor: 'pointer',
                       lineHeight: 1,
+                      transform: `rotate(${Math.max(-18, Math.min(18, st.rotation))}deg)`,
                     }}
                   >
-                    <MochiSticker id={sid} size={28} decorative />
+                    <MochiSticker id={st.stickerId} size={28} decorative />
                   </button>
                 ))}
               </div>
@@ -686,7 +710,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               }}
             >
               <SmilePlus size={14} />
-              <span>แปะสติกเกอร์</span>
+              <span>ตกแต่งสติกเกอร์ ({dayPlacedStickers.length}/{MAX_PLACED_STICKERS_PER_DAY})</span>
             </button>
           </div>
 
@@ -1046,25 +1070,78 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
         </aside>
       </div>
 
-      {/* Sticker Pack Modal */}
+      {/* Interactive Sticker Studio Modal */}
       <Modal
         isOpen={isStickerModalOpen}
-        onClose={() => setIsStickerModalOpen(false)}
-        maxWidth="540px"
+        onClose={() => {
+          setIsStickerModalOpen(false);
+          setSelectedStickerId(null);
+          setIsStageDropTarget(false);
+        }}
+        maxWidth="760px"
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <MochiSticker id="sparkle" size={24} decorative />
-            <span>แปะสติกเกอร์วันที่ {formatThaiDateAD(stickerTargetDate)}</span>
+            <span>ตกแต่งสติกเกอร์วันที่ {formatThaiDateAD(stickerTargetDate)}</span>
           </div>
         }
       >
-        <MochiStickerPackSheet
-          selectedStickers={dayStickers}
-          selectedDateLabel={formatThaiDateAD(stickerTargetDate)}
-          maxPerDay={MAX_STICKERS_PER_DAY}
-          onToggleSticker={handleToggleSticker}
-          onClearDay={handleClearStickers}
-        />
+        <div className="mochi-planner-scope" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <div
+            className={`mochi-day-stage ${isStageDropTarget ? 'is-drop-target' : ''}`.trim()}
+            style={{ minHeight: '200px' }}
+            onClick={() => setSelectedStickerId(null)}
+            onDragOver={(e) => {
+              const types = Array.from(e.dataTransfer.types);
+              if (!types.includes(MOCHI_STICKER_DND_MIME) && !types.includes('text/plain')) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'copy';
+              setIsStageDropTarget(true);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setIsStageDropTarget(false);
+              }
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsStageDropTarget(false);
+              const raw = (
+                e.dataTransfer.getData(MOCHI_STICKER_DND_MIME) ||
+                e.dataTransfer.getData('text/plain')
+              ).trim();
+              if (!isMochiStickerKey(raw)) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = Math.min(94, Math.max(6, Math.round(((e.clientX - rect.left) / rect.width) * 1000) / 10));
+              const y = Math.min(90, Math.max(12, Math.round(((e.clientY - rect.top) / rect.height) * 1000) / 10));
+              handleAddSticker(raw, { x, y, scale: 1, rotation: 0 });
+            }}
+          >
+            {dayPlacedStickers.length === 0 && (
+              <div className="mochi-day-stage-empty">
+                <MochiSticker id="sparkle" size={30} decorative />
+                <span>แตะหรือลากสติกเกอร์ด้านล่างมาวางบนกระดานนี้ได้เลย ✨</span>
+              </div>
+            )}
+            <InteractiveStickerLayer
+              date={stickerTargetDate}
+              stickers={dayPlacedStickers}
+              baseSize={52}
+              selectedInstanceId={selectedStickerId}
+              onSelectInstance={setSelectedStickerId}
+              onUpdateSticker={updatePlacedSticker}
+              onRemoveSticker={removePlacedSticker}
+            />
+          </div>
+
+          <MochiStickerPackSheet
+            selectedStickers={dayPlacedStickers.map((s) => s.stickerId)}
+            selectedDateLabel={formatThaiDateAD(stickerTargetDate)}
+            maxPerDay={MAX_PLACED_STICKERS_PER_DAY}
+            onAddSticker={(sid) => handleAddSticker(sid)}
+            onClearDay={handleClearStickers}
+          />
+        </div>
       </Modal>
 
       {/* Create/Edit Task Modal */}
