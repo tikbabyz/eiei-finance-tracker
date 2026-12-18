@@ -15,8 +15,6 @@ import {
   Clock,
   CreditCard,
   Maximize2,
-  Minimize2,
-  Minus,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -46,9 +44,11 @@ import { LIFE_CATEGORY_META, PlannerTaskModal } from './PlannerTaskModal';
 import {
   CalendarDayCell,
   LifeCategory,
+  MAX_MONTH_STICKERS,
   MAX_PLACED_STICKERS_PER_DAY,
   MochiStickerId,
   MonthlyCashflowCalendar,
+  PLACED_STICKER_BOUNDS,
   PlannedCashflowItem,
   PlannedItemStatus,
 } from '../../types/planner';
@@ -79,29 +79,13 @@ const MONTH_TABS = [
 const WEEKDAYS_MON = ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'] as const;
 const WEEKDAYS_SUN = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'] as const;
 
-const CELL_HEIGHT_STORAGE_KEY = 'cpk_mochi_cal_cell_height_v1';
 const FULL_WIDTH_STORAGE_KEY = 'cpk_mochi_cal_full_width_v1';
-const DEFAULT_CELL_HEIGHT = 176;
-const MIN_CELL_HEIGHT = 110;
-const MAX_CELL_HEIGHT = 340;
-const CELL_HEIGHT_STEP = 24;
-
-const CELL_HEIGHT_PRESETS = [
-  { label: 'ปกติ', height: 140 },
-  { label: 'ใหญ่', height: 184 },
-  { label: 'ใหญ่มาก', height: 240 },
-  { label: 'ยักษ์', height: 300 },
-] as const;
+const MAX_VISIBLE_PILLS = 4;
 
 // ============================================================================
-// SSR-Safe External Store for Calendar Layout Preferences (cellHeight & fullWidth)
+// SSR-Safe External Store for Calendar Full-Width Preference
 // ============================================================================
 const prefListeners = new Set<() => void>();
-
-function clampCellHeight(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_CELL_HEIGHT;
-  return Math.min(MAX_CELL_HEIGHT, Math.max(MIN_CELL_HEIGHT, Math.round(value)));
-}
 
 function emitPrefChange(): void {
   prefListeners.forEach((listener) => listener());
@@ -115,7 +99,7 @@ function subscribeCalendarPrefs(listener: () => void): () => void {
     };
   }
   const handleStorage = (e: StorageEvent) => {
-    if (e.key === CELL_HEIGHT_STORAGE_KEY || e.key === FULL_WIDTH_STORAGE_KEY) {
+    if (e.key === FULL_WIDTH_STORAGE_KEY) {
       listener();
     }
   };
@@ -124,30 +108,6 @@ function subscribeCalendarPrefs(listener: () => void): () => void {
     prefListeners.delete(listener);
     window.removeEventListener('storage', handleStorage);
   };
-}
-
-function getStoredCellHeight(): number {
-  if (typeof window === 'undefined') return DEFAULT_CELL_HEIGHT;
-  try {
-    const raw = window.localStorage.getItem(CELL_HEIGHT_STORAGE_KEY);
-    if (!raw) return DEFAULT_CELL_HEIGHT;
-    const parsed = Number.parseInt(raw, 10);
-    return Number.isFinite(parsed) ? clampCellHeight(parsed) : DEFAULT_CELL_HEIGHT;
-  } catch {
-    return DEFAULT_CELL_HEIGHT;
-  }
-}
-
-function setStoredCellHeight(nextHeight: number): void {
-  const clamped = clampCellHeight(nextHeight);
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(CELL_HEIGHT_STORAGE_KEY, String(clamped));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }
-  emitPrefChange();
 }
 
 function getStoredFullWidth(): boolean {
@@ -168,19 +128,6 @@ function setStoredFullWidth(nextValue: boolean): void {
     }
   }
   emitPrefChange();
-}
-
-function getMaxPillsForHeight(height: number): number {
-  if (height < 150) return 3;
-  if (height < 210) return 4;
-  if (height < 270) return 6;
-  return 8;
-}
-
-function getStickerBaseSizeForHeight(height: number): number {
-  if (height < 150) return 34;
-  if (height < 220) return 42;
-  return 50;
 }
 
 function getCommitmentStatusMeta(status: PlannedItemStatus) {
@@ -243,6 +190,11 @@ type StickerSelectionState =
   | { kind: 'latest'; date: string; prevCount: number }
   | null;
 
+type MonthStickerSelectionState =
+  | { kind: 'id'; month: string; instanceId: string }
+  | { kind: 'latest'; month: string; prevCount: number }
+  | null;
+
 export interface CashflowCalendarPanelProps {
   selectedMonth: string;
   onChangeMonth: (month: string) => void;
@@ -269,6 +221,10 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     updatePlacedSticker,
     removePlacedSticker,
     clearDayStickers,
+    addMonthSticker,
+    updateMonthSticker,
+    removeMonthSticker,
+    clearMonthStickers,
     addTransaction,
     recordDebtPayment,
     addPlannerTask,
@@ -277,11 +233,6 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     openQuickAdd,
   } = useFinance();
 
-  const storedCellHeight = useSyncExternalStore(
-    subscribeCalendarPrefs,
-    getStoredCellHeight,
-    () => DEFAULT_CELL_HEIGHT
-  );
   const isFullWidth = useSyncExternalStore(
     subscribeCalendarPrefs,
     getStoredFullWidth,
@@ -296,20 +247,12 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
   const [showStickerPack, setShowStickerPack] = useState<boolean>(true);
   const [showSafeBreakdown, setShowSafeBreakdown] = useState<boolean>(false);
 
-  // Free-form sticker selection & drag-and-drop target highlight
+  // Page-wide free-form month stickers + legacy per-day sticker selection
+  const [monthStickerSelection, setMonthStickerSelection] =
+    useState<MonthStickerSelectionState>(null);
   const [stickerSelection, setStickerSelection] = useState<StickerSelectionState>(null);
-  const [dropTargetDate, setDropTargetDate] = useState<string | null>(null);
+  const [isNotebookDropTarget, setIsNotebookDropTarget] = useState<boolean>(false);
   const [isModalStageDropTarget, setIsModalStageDropTarget] = useState<boolean>(false);
-
-  // Live smooth height during bottom handle drag-resize
-  const [liveDragHeight, setLiveDragHeight] = useState<number | null>(null);
-  const resizeDragRef = useRef<{
-    pointerId: number;
-    startY: number;
-    startHeight: number;
-    rowCount: number;
-  } | null>(null);
-  const liveDragHeightRef = useRef<number | null>(null);
 
   // Inline quick task add inside a specific calendar cell
   const [inlineQuickAddDate, setInlineQuickAddDate] = useState<string | null>(null);
@@ -337,15 +280,16 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     };
   }, []);
 
-  const cellHeight = liveDragHeight ?? storedCellHeight;
-  const maxVisiblePills = getMaxPillsForHeight(cellHeight);
-  const stickerBaseSize = getStickerBaseSizeForHeight(cellHeight);
-
   const selectedYear = Number.parseInt(selectedMonth.slice(0, 4), 10);
   const selectedMonthNum = Number.parseInt(selectedMonth.slice(5, 7), 10);
   const activeMonthMeta = MONTH_TABS[selectedMonthNum - 1] ?? MONTH_TABS[0];
   const weekStartsOnMonday = plannerJournal.weekStartsOnMonday;
   const weekdayHeaders = weekStartsOnMonday ? WEEKDAYS_MON : WEEKDAYS_SUN;
+
+  const monthStickers = useMemo(
+    () => plannerJournal.monthStickers?.[selectedMonth] ?? [],
+    [plannerJournal.monthStickers, selectedMonth]
+  );
 
   const monthJournal = plannerJournal.monthlyNotes[selectedMonth];
   const monthPriorities = monthJournal?.priorities ?? [];
@@ -381,6 +325,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
   const navigateToMonth = (nextMonth: string) => {
     if (nextMonth !== selectedMonth) {
       flushDraftsForMonth(selectedMonth);
+      setMonthStickerSelection(null);
       setStickerSelection(null);
       setInlineQuickAddDate(null);
       onChangeMonth(nextMonth);
@@ -398,7 +343,21 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     return `${selectedMonth}-01`;
   }, [selectedDateState, selectedMonth, todayStr]);
 
-  // Resolve currently selected sticker instanceId cleanly without useEffect
+  // Resolve currently selected page-wide month sticker cleanly without useEffect
+  const resolvedSelectedMonthStickerId = useMemo<string | null>(() => {
+    if (!monthStickerSelection || monthStickerSelection.month !== selectedMonth) return null;
+    if (monthStickerSelection.kind === 'id') {
+      return monthStickers.some((s) => s.instanceId === monthStickerSelection.instanceId)
+        ? monthStickerSelection.instanceId
+        : null;
+    }
+    if (monthStickers.length > monthStickerSelection.prevCount) {
+      return monthStickers[monthStickers.length - 1]?.instanceId ?? null;
+    }
+    return null;
+  }, [monthStickerSelection, selectedMonth, monthStickers]);
+
+  // Resolve currently selected legacy/modal day sticker cleanly without useEffect
   const resolvedSelectedSticker = useMemo<{ date: string; instanceId: string } | null>(() => {
     if (!stickerSelection) return null;
     const list = getPlacedStickersForDate(plannerJournal, stickerSelection.date);
@@ -418,8 +377,6 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     [calendar, weekStartsOnMonday]
   );
 
-  const rowCount = Math.max(4, Math.ceil(gridCells.length / 7));
-
   // Track which months in the selected year have tasks, notes, or stickers for tab dots
   const activeMonthsInYear = useMemo(() => {
     const yearPrefix = `${selectedYear}-`;
@@ -434,6 +391,11 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
         mKey.startsWith(yearPrefix) &&
         (note.priorities.length > 0 || note.memo.trim().length > 0 || note.quote.trim().length > 0)
       ) {
+        set.add(Number.parseInt(mKey.slice(5, 7), 10));
+      }
+    }
+    for (const [mKey, list] of Object.entries(plannerJournal.monthStickers ?? {})) {
+      if (mKey.startsWith(yearPrefix) && list.length > 0) {
         set.add(Number.parseInt(mKey.slice(5, 7), 10));
       }
     }
@@ -452,6 +414,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     selectedYear,
     plannerTasks,
     plannerJournal.monthlyNotes,
+    plannerJournal.monthStickers,
     plannerJournal.dayStickers,
     plannerJournal.placedStickers,
   ]);
@@ -584,7 +547,8 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
 
     try {
       if (item.kind === 'debt_due') {
-        await recordDebtPayment(item.sourceId, item.amount, true);
+        const targetMonth = item.date.length >= 7 ? item.date.slice(0, 7) : selectedMonth;
+        await recordDebtPayment(item.sourceId, item.amount, true, targetMonth);
       } else if (item.kind === 'recurring_expense' || item.kind === 'recurring_income') {
         const txType = item.kind === 'recurring_income' ? 'income' : 'expense';
         const fallbackCat =
@@ -609,12 +573,35 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
 
   const handleSelectCell = (cell: CalendarDayCell) => {
     SoundSynthesizer.playClickSound();
+    setMonthStickerSelection(null);
     setStickerSelection(null);
     if (!cell.inCurrentMonth) {
       const cellMonth = cell.date.slice(0, 7);
       navigateToMonth(cellMonth);
     }
     setSelectedDateState(cell.date);
+  };
+
+  const handlePlaceMonthSticker = useCallback(
+    (
+      stickerId: MochiStickerId,
+      initial?: { x?: number; y?: number; scale?: number; rotation?: number }
+    ) => {
+      const prevCount = monthStickers.length;
+      SoundSynthesizer.playClickSound();
+      const ok = addMonthSticker(selectedMonth, stickerId, initial);
+      if (ok) {
+        setStickerSelection(null);
+        setMonthStickerSelection({ kind: 'latest', month: selectedMonth, prevCount });
+      }
+    },
+    [monthStickers.length, selectedMonth, addMonthSticker]
+  );
+
+  const handleClearCurrentMonthStickers = () => {
+    SoundSynthesizer.playClickSound();
+    setMonthStickerSelection(null);
+    clearMonthStickers(selectedMonth);
   };
 
   const handlePlaceStickerOnDate = useCallback(
@@ -655,7 +642,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     });
   };
 
-  // Drag-and-Drop Handlers for Calendar Cells & Expanded Day Stage
+  // Drag-and-Drop Handlers for the Entire Page-Wide Notebook & Expanded Day Stage
   const hasStickerDragPayload = (e: React.DragEvent): boolean => {
     const types = Array.from(e.dataTransfer.types);
     return types.includes(MOCHI_STICKER_DND_MIME) || types.includes('text/plain');
@@ -669,26 +656,25 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     return isMochiStickerKey(trimmed) ? trimmed : null;
   };
 
-  const handleCellDragOver = (e: React.DragEvent<HTMLDivElement>, dateStr: string) => {
+  const handleNotebookDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     if (!hasStickerDragPayload(e)) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
-    if (dropTargetDate !== dateStr) {
-      setDropTargetDate(dateStr);
+    if (!isNotebookDropTarget) {
+      setIsNotebookDropTarget(true);
     }
   };
 
-  const handleCellDragLeave = (e: React.DragEvent<HTMLDivElement>, dateStr: string) => {
+  const handleNotebookDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
     if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-    if (dropTargetDate === dateStr) {
-      setDropTargetDate(null);
-    }
+    setIsNotebookDropTarget(false);
   };
 
-  const handleCellDrop = (e: React.DragEvent<HTMLDivElement>, cell: CalendarDayCell) => {
+  const handleNotebookDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!hasStickerDragPayload(e)) return;
     e.preventDefault();
     e.stopPropagation();
-    setDropTargetDate(null);
+    setIsNotebookDropTarget(false);
 
     const stickerId = extractDroppedStickerId(e);
     if (!stickerId) return;
@@ -696,14 +682,16 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     const rect = e.currentTarget.getBoundingClientRect();
     const rawX = rect.width > 0 ? ((e.clientX - rect.left) / rect.width) * 100 : 50;
     const rawY = rect.height > 0 ? ((e.clientY - rect.top) / rect.height) * 100 : 50;
-    const x = Math.min(94, Math.max(6, Math.round(rawX * 10) / 10));
-    const y = Math.min(90, Math.max(12, Math.round(rawY * 10) / 10));
+    const x = Math.min(
+      PLACED_STICKER_BOUNDS.MAX_X,
+      Math.max(PLACED_STICKER_BOUNDS.MIN_X, Math.round(rawX * 10) / 10)
+    );
+    const y = Math.min(
+      PLACED_STICKER_BOUNDS.MAX_Y,
+      Math.max(PLACED_STICKER_BOUNDS.MIN_Y, Math.round(rawY * 10) / 10)
+    );
 
-    if (!cell.inCurrentMonth) {
-      navigateToMonth(cell.date.slice(0, 7));
-    }
-    setSelectedDateState(cell.date);
-    handlePlaceStickerOnDate(cell.date, stickerId, { x, y, scale: 1, rotation: 0 });
+    handlePlaceMonthSticker(stickerId, { x, y, scale: 1.2, rotation: 0 });
   };
 
   const handleModalStageDrop = (e: React.DragEvent<HTMLDivElement>, targetDate: string) => {
@@ -721,53 +709,6 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     const y = Math.min(90, Math.max(12, Math.round(rawY * 10) / 10));
 
     handlePlaceStickerOnDate(targetDate, stickerId, { x, y, scale: 1, rotation: 0 });
-  };
-
-  // Bottom Drag-Resize Handle Pointer Events
-  const handleResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    e.preventDefault();
-    resizeDragRef.current = {
-      pointerId: e.pointerId,
-      startY: e.clientY,
-      startHeight: cellHeight,
-      rowCount,
-    };
-    liveDragHeightRef.current = cellHeight;
-    setLiveDragHeight(cellHeight);
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore
-    }
-  };
-
-  const handleResizePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const drag = resizeDragRef.current;
-    if (!drag || drag.pointerId !== e.pointerId) return;
-    const deltaPerRow = (e.clientY - drag.startY) / drag.rowCount;
-    const next = clampCellHeight(drag.startHeight + deltaPerRow);
-    liveDragHeightRef.current = next;
-    setLiveDragHeight(next);
-  };
-
-  const handleResizePointerEnd = (e: React.PointerEvent<HTMLDivElement>, commit: boolean) => {
-    const drag = resizeDragRef.current;
-    if (!drag || drag.pointerId !== e.pointerId) return;
-    try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-    } catch {
-      // Ignore
-    }
-    const finalHeight = liveDragHeightRef.current;
-    resizeDragRef.current = null;
-    liveDragHeightRef.current = null;
-    setLiveDragHeight(null);
-    if (commit && finalHeight !== null) {
-      setStoredCellHeight(finalHeight);
-    }
   };
 
   // Reusable renderer for Day Tasks / Commitments / Actual Transactions
@@ -1188,7 +1129,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
           >
             <SmilePlus size={14} />
             <span>สติกเกอร์</span>
-            {selectedPlacedStickers.length > 0 && (
+            {monthStickers.length > 0 && (
               <span
                 style={{
                   fontSize: '0.68rem',
@@ -1197,46 +1138,56 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                   backgroundColor: 'rgba(255,255,255,0.28)',
                 }}
               >
-                {selectedPlacedStickers.length}
+                {monthStickers.length}
               </span>
             )}
           </button>
         </div>
       </div>
 
-      {/* Notebook + 12 Pastel Month Index Tabs */}
-      <div>
-        <div className="mochi-month-tabs-wrap">
-          <div className="mochi-month-tabs" role="tablist" aria-label="แถบดัชนี 12 เดือน">
-            {MONTH_TABS.map((m) => {
-              const isActive = m.num === selectedMonthNum;
-              const targetMonthKey = `${selectedYear}-${String(m.num).padStart(2, '0')}`;
-              const hasActivity = activeMonthsInYear.has(m.num);
-              return (
-                <button
-                  key={m.num}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  data-month={String(m.num)}
-                  className={`mochi-month-tab ${isActive ? 'is-active' : ''}`.trim()}
-                  onClick={() => {
-                    SoundSynthesizer.playClickSound();
-                    navigateToMonth(targetMonthKey);
-                  }}
-                  title={`${m.full} ${selectedYear}`}
-                >
-                  <span>{m.short}</span>
-                  {hasActivity && <span className="mochi-month-tab-dot" aria-hidden="true" />}
-                </button>
-              );
-            })}
+      {/* Notebook + 12 Pastel Month Index Tabs alongside Docked Sticker Sheet */}
+      <div className={`mochi-cal-workspace ${showStickerPack ? 'has-sticker-dock' : ''}`.trim()}>
+        <div style={{ minWidth: 0 }}>
+          <div className="mochi-month-tabs-wrap">
+            <div className="mochi-month-tabs" role="tablist" aria-label="แถบดัชนี 12 เดือน">
+              {MONTH_TABS.map((m) => {
+                const isActive = m.num === selectedMonthNum;
+                const targetMonthKey = `${selectedYear}-${String(m.num).padStart(2, '0')}`;
+                const hasActivity = activeMonthsInYear.has(m.num);
+                return (
+                  <button
+                    key={m.num}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    data-month={String(m.num)}
+                    className={`mochi-month-tab ${isActive ? 'is-active' : ''}`.trim()}
+                    onClick={() => {
+                      SoundSynthesizer.playClickSound();
+                      navigateToMonth(targetMonthKey);
+                    }}
+                    title={`${m.full} ${selectedYear}`}
+                  >
+                    <span>{m.short}</span>
+                    {hasActivity && <span className="mochi-month-tab-dot" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
 
-        {/* Open 2-Page Digital Notebook Frame */}
-        <div className="mochi-notebook">
-          <div className={`mochi-notebook-spread ${isFullWidth ? 'is-full-width' : ''}`.trim()}>
+          {/* Open 2-Page Digital Notebook Frame (Entire Notebook = Free-Form Sticker Drop Canvas!) */}
+          <div
+            className={`mochi-notebook ${isNotebookDropTarget ? 'is-drop-target' : ''}`.trim()}
+            onClick={() => {
+              if (monthStickerSelection) setMonthStickerSelection(null);
+              if (stickerSelection) setStickerSelection(null);
+            }}
+            onDragOver={handleNotebookDragOver}
+            onDragLeave={handleNotebookDragLeave}
+            onDrop={handleNotebookDrop}
+          >
+            <div className={`mochi-notebook-spread ${isFullWidth ? 'is-full-width' : ''}`.trim()}>
             {/* LEFT PAGE SIDEBAR */}
             <aside className="mochi-spread-left" aria-label="แถบข้างสมุดโน้ตประจำเดือน">
               {/* 1. Cute Month Title + Mini Reference Calendar */}
@@ -1628,371 +1579,258 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                 )}
               </div>
 
-              {/* Easy Calendar Zoom & Size Control Bar */}
-              <div className="mochi-zoom-bar" aria-label="ปรับขนาดช่องปฏิทิน">
-                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
-                  <span
-                    style={{
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
-                      color: 'var(--mochi-ink-soft)',
-                    }}
-                  >
-                    ขนาดช่องวันที่:
-                  </span>
-                  <div className="mochi-zoom-presets" role="group" aria-label="ขนาดช่องปฏิทินสำเร็จรูป">
-                    {CELL_HEIGHT_PRESETS.map((preset) => {
-                      const isActive = Math.abs(cellHeight - preset.height) <= 10;
-                      return (
-                        <button
-                          key={preset.label}
-                          type="button"
-                          className={`mochi-zoom-preset ${isActive ? 'is-active' : ''}`.trim()}
-                          aria-pressed={isActive}
-                          onClick={() => {
-                            SoundSynthesizer.playClickSound();
-                            setStoredCellHeight(preset.height);
-                          }}
-                        >
-                          {preset.label}
-                        </button>
+              {/* 7-Column Clean Monthly Calendar Grid */}
+              <div className="mochi-cal-wrap">
+                <div className="mochi-cal-weekdays">
+                  {weekdayHeaders.map((wd, idx) => {
+                    const isWeekendHeader = weekStartsOnMonday
+                      ? idx === 5 || idx === 6
+                      : idx === 0 || idx === 6;
+                    return (
+                      <div
+                        key={wd}
+                        className={`mochi-cal-weekday ${isWeekendHeader ? 'is-weekend' : ''}`.trim()}
+                      >
+                        {wd}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="mochi-cal-grid">
+                  {gridCells.map((cell) => {
+                    const parsed = parseLocalDate(cell.date);
+                    const isWeekend = parsed.getDay() === 0 || parsed.getDay() === 6;
+                    const isSelected = cell.date === selectedDate && cell.inCurrentMonth;
+                    const cellPlacedStickers = getPlacedStickersForDate(plannerJournal, cell.date);
+                    const hasSelectedStickerInCell =
+                      resolvedSelectedSticker !== null &&
+                      resolvedSelectedSticker.date === cell.date;
+
+                    // Collect highlightable pills (tasks, bills, debt due dates, recurring income)
+                    const highlightItems = cell.inCurrentMonth
+                      ? cell.items.filter((item) => item.kind !== 'actual_transaction')
+                      : [];
+                    const visiblePills = highlightItems.slice(0, MAX_VISIBLE_PILLS);
+                    const extraPillCount = Math.max(0, highlightItems.length - visiblePills.length);
+
+                    const hasUnpaidDue =
+                      cell.inCurrentMonth &&
+                      cell.items.some(
+                        (it) =>
+                          (it.kind === 'debt_due' || it.kind === 'recurring_expense') &&
+                          it.status !== 'paid'
                       );
-                    })}
-                  </div>
-                </div>
 
-                <div className="mochi-zoom-stepper">
-                  <button
-                    type="button"
-                    className="mochi-icon-btn"
-                    style={{ width: '26px', height: '26px' }}
-                    aria-label="ลดความสูงช่องปฏิทิน"
-                    title="ลดความสูงช่องปฏิทิน"
-                    disabled={cellHeight <= MIN_CELL_HEIGHT}
-                    onClick={() => {
-                      SoundSynthesizer.playClickSound();
-                      setStoredCellHeight(cellHeight - CELL_HEIGHT_STEP);
-                    }}
-                  >
-                    <Minus size={13} />
-                  </button>
-                  <span style={{ minWidth: '40px', textAlign: 'center' }}>{cellHeight}px</span>
-                  <button
-                    type="button"
-                    className="mochi-icon-btn"
-                    style={{ width: '26px', height: '26px' }}
-                    aria-label="เพิ่มความสูงช่องปฏิทิน"
-                    title="เพิ่มความสูงช่องปฏิทิน"
-                    disabled={cellHeight >= MAX_CELL_HEIGHT}
-                    onClick={() => {
-                      SoundSynthesizer.playClickSound();
-                      setStoredCellHeight(cellHeight + CELL_HEIGHT_STEP);
-                    }}
-                  >
-                    <Plus size={13} />
-                  </button>
+                    const isInlineQuickAddingHere = inlineQuickAddDate === cell.date;
 
-                  <button
-                    type="button"
-                    className="mochi-btn mochi-btn-sm"
-                    style={{ marginLeft: '0.2rem' }}
-                    onClick={() => {
-                      SoundSynthesizer.playClickSound();
-                      setExpandedDate(selectedDate);
-                    }}
-                    title="เปิดหน้าต่างขยายสำหรับวันที่ที่เลือก"
-                  >
-                    <Maximize2 size={12} />
-                    <span>ขยายวันนี้</span>
-                  </button>
-                </div>
-              </div>
+                    const cellClass = [
+                      'mochi-cal-cell',
+                      isWeekend ? 'is-weekend' : '',
+                      !cell.inCurrentMonth ? 'is-outside' : '',
+                      cell.isToday ? 'is-today' : '',
+                      isSelected ? 'is-selected' : '',
+                      hasSelectedStickerInCell ? 'has-selected-sticker' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ');
 
-              {/* Sticker Decoration Mode Hint Banner */}
-              {showStickerPack && (
-                <div className="mochi-deco-mode-banner" role="status">
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <Sparkles size={14} color="var(--mochi-pink-accent)" />
-                    <span>
-                      โหมดตกแต่งสติกเกอร์ · ลากสติกเกอร์ไปวางบนช่องวันที่ หรือแตะสติกเกอร์บนปฏิทินเพื่อย้าย / ย่อ-ขยาย / หมุนได้อิสระ
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    className="mochi-btn mochi-btn-sm"
-                    onClick={() => {
-                      SoundSynthesizer.playClickSound();
-                      setShowStickerPack(false);
-                    }}
-                    title="ซ่อนแผงสติกเกอร์เพื่อให้ปฏิทินกว้างขึ้น"
-                  >
-                    <Minimize2 size={12} />
-                    <span>ซ่อนแผง</span>
-                  </button>
-                </div>
-              )}
+                    return (
+                      <div
+                        key={cell.date}
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectCell(cell);
+                        }}
+                        onDoubleClick={(e) => {
+                          e.stopPropagation();
+                          SoundSynthesizer.playClickSound();
+                          if (!cell.inCurrentMonth) {
+                            navigateToMonth(cell.date.slice(0, 7));
+                          }
+                          setSelectedDateState(cell.date);
+                          setExpandedDate(cell.date);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.target !== e.currentTarget) return;
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleSelectCell(cell);
+                          }
+                        }}
+                        className={cellClass}
+                        aria-label={`วันที่ ${formatThaiDateAD(cell.date)}`}
+                        aria-pressed={isSelected}
+                      >
+                        {/* Top row: Day number + Today pill + Quick Action Buttons */}
+                        <div className="mochi-cal-cell-top">
+                          <span className="mochi-cal-day-badge-wrap">
+                            <span className="mochi-cal-day-num">{cell.dayOfMonth}</span>
+                            {cell.isToday && (
+                              <span className="mochi-cal-today-tag">วันนี้</span>
+                            )}
+                          </span>
 
-              {/* Calendar Grid + Sticky Docked Sticker Sheet Workspace */}
-              <div
-                className={`mochi-cal-workspace ${showStickerPack ? 'has-sticker-dock' : ''}`.trim()}
-              >
-                {/* 7-Column Spacious Resizable Monthly Calendar Grid */}
-                <div
-                  className={`mochi-cal-wrap ${cellHeight >= 150 ? 'is-spacious' : ''}`.trim()}
-                >
-                  <div className="mochi-cal-weekdays">
-                    {weekdayHeaders.map((wd, idx) => {
-                      const isWeekendHeader = weekStartsOnMonday
-                        ? idx === 5 || idx === 6
-                        : idx === 0 || idx === 6;
-                      return (
-                        <div
-                          key={wd}
-                          className={`mochi-cal-weekday ${isWeekendHeader ? 'is-weekend' : ''}`.trim()}
-                        >
-                          {wd}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div
-                    className="mochi-cal-grid"
-                    style={{ '--mochi-cell-height': `${cellHeight}px` } as React.CSSProperties}
-                  >
-                    {gridCells.map((cell) => {
-                      const parsed = parseLocalDate(cell.date);
-                      const isWeekend = parsed.getDay() === 0 || parsed.getDay() === 6;
-                      const isSelected = cell.date === selectedDate && cell.inCurrentMonth;
-                      const isDropTarget = dropTargetDate === cell.date;
-                      const cellPlacedStickers = getPlacedStickersForDate(plannerJournal, cell.date);
-                      const hasSelectedStickerInCell =
-                        resolvedSelectedSticker !== null &&
-                        resolvedSelectedSticker.date === cell.date;
-
-                      // Collect highlightable pills (tasks, bills, debt due dates, recurring income)
-                      const highlightItems = cell.inCurrentMonth
-                        ? cell.items.filter((item) => item.kind !== 'actual_transaction')
-                        : [];
-                      const visiblePills = highlightItems.slice(0, maxVisiblePills);
-                      const extraPillCount = Math.max(0, highlightItems.length - visiblePills.length);
-
-                      const hasUnpaidDue =
-                        cell.inCurrentMonth &&
-                        cell.items.some(
-                          (it) =>
-                            (it.kind === 'debt_due' || it.kind === 'recurring_expense') &&
-                            it.status !== 'paid'
-                        );
-
-                      const isInlineQuickAddingHere = inlineQuickAddDate === cell.date;
-
-                      const cellClass = [
-                        'mochi-cal-cell',
-                        isWeekend ? 'is-weekend' : '',
-                        !cell.inCurrentMonth ? 'is-outside' : '',
-                        cell.isToday ? 'is-today' : '',
-                        isSelected ? 'is-selected' : '',
-                        isDropTarget ? 'is-drop-target' : '',
-                        hasSelectedStickerInCell ? 'has-selected-sticker' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ');
-
-                      return (
-                        <div
-                          key={cell.date}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => handleSelectCell(cell)}
-                          onDoubleClick={() => {
-                            SoundSynthesizer.playClickSound();
-                            if (!cell.inCurrentMonth) {
-                              navigateToMonth(cell.date.slice(0, 7));
-                            }
-                            setSelectedDateState(cell.date);
-                            setExpandedDate(cell.date);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.target !== e.currentTarget) return;
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              handleSelectCell(cell);
-                            }
-                          }}
-                          onDragOver={(e) => handleCellDragOver(e, cell.date)}
-                          onDragLeave={(e) => handleCellDragLeave(e, cell.date)}
-                          onDrop={(e) => handleCellDrop(e, cell)}
-                          className={cellClass}
-                          aria-label={`วันที่ ${formatThaiDateAD(cell.date)}`}
-                          aria-pressed={isSelected}
-                        >
-                          {/* Top row: Day number + Today pill + Quick Action Buttons */}
-                          <div className="mochi-cal-cell-top">
-                            <span className="mochi-cal-day-badge-wrap">
-                              <span className="mochi-cal-day-num">{cell.dayOfMonth}</span>
-                              {cell.isToday && (
-                                <span className="mochi-cal-today-tag">วันนี้</span>
-                              )}
-                            </span>
-
-                            <span className="mochi-cal-cell-actions">
-                              <button
-                                type="button"
-                                className="mochi-cal-quick-btn"
-                                title="เพิ่มแผนกิจกรรมด่วนในวันนี้"
-                                aria-label={`เพิ่มแผนด่วนวันที่ ${formatThaiDateAD(cell.date)}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  SoundSynthesizer.playClickSound();
-                                  setSelectedDateState(cell.date);
-                                  setInlineQuickAddDate((prev) =>
-                                    prev === cell.date ? null : cell.date
-                                  );
-                                  setInlineQuickTitle('');
-                                }}
-                              >
-                                <Plus size={12} strokeWidth={2.5} />
-                              </button>
-                              <button
-                                type="button"
-                                className="mochi-cal-quick-btn"
-                                title="ขยายดูรายละเอียดและตกแต่งวันนี้ (หรือดับเบิลคลิก)"
-                                aria-label={`ขยายวันที่ ${formatThaiDateAD(cell.date)}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  SoundSynthesizer.playClickSound();
-                                  setSelectedDateState(cell.date);
-                                  setExpandedDate(cell.date);
-                                }}
-                              >
-                                <Maximize2 size={11} strokeWidth={2.4} />
-                              </button>
-                            </span>
-                          </div>
-
-                          {/* Optional Fast Inline Quick-Add Bar directly inside Cell */}
-                          {isInlineQuickAddingHere && (
-                            <form
-                              className="mochi-cell-quick-form"
-                              onClick={(e) => e.stopPropagation()}
-                              onSubmit={(e) =>
-                                void handleQuickAddTaskForDate(
-                                  e,
-                                  cell.date,
-                                  inlineQuickTitle,
-                                  () => {
-                                    setInlineQuickTitle('');
-                                    setInlineQuickAddDate(null);
-                                  },
-                                  setIsAddingInlineTask
-                                )
-                              }
+                          <span className="mochi-cal-cell-actions">
+                            <button
+                              type="button"
+                              className="mochi-cal-quick-btn"
+                              title="เพิ่มแผนกิจกรรมด่วนในวันนี้"
+                              aria-label={`เพิ่มแผนด่วนวันที่ ${formatThaiDateAD(cell.date)}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                SoundSynthesizer.playClickSound();
+                                setSelectedDateState(cell.date);
+                                setInlineQuickAddDate((prev) =>
+                                  prev === cell.date ? null : cell.date
+                                );
+                                setInlineQuickTitle('');
+                              }}
                             >
-                              <input
-                                type="text"
-                                autoFocus
-                                className="mochi-cell-quick-input"
-                                value={inlineQuickTitle}
-                                onChange={(e) => setInlineQuickTitle(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Escape') {
-                                    e.stopPropagation();
-                                    setInlineQuickAddDate(null);
-                                    setInlineQuickTitle('');
-                                  }
-                                }}
-                                placeholder="เพิ่มแผนแล้วกด Enter..."
-                                maxLength={120}
-                                aria-label={`เพิ่มแผนด่วนสำหรับวันที่ ${formatThaiDateAD(cell.date)}`}
-                              />
-                              <button
-                                type="submit"
-                                className="mochi-cal-quick-btn"
-                                disabled={isAddingInlineTask || !inlineQuickTitle.trim()}
-                                aria-label="บันทึกแผนด่วน"
-                                style={{
-                                  backgroundColor: 'var(--mochi-accent-fill)',
-                                  borderColor: 'var(--mochi-accent-fill)',
-                                  color: '#ffffff',
-                                }}
-                              >
-                                <Check size={11} strokeWidth={3} />
-                              </button>
-                              <button
-                                type="button"
-                                className="mochi-cal-quick-btn"
-                                aria-label="ปิดช่องเพิ่มด่วน"
-                                onClick={() => {
+                              <Plus size={12} strokeWidth={2.5} />
+                            </button>
+                            <button
+                              type="button"
+                              className="mochi-cal-quick-btn"
+                              title="ขยายดูรายละเอียดวันนี้ (หรือดับเบิลคลิก)"
+                              aria-label={`ขยายวันที่ ${formatThaiDateAD(cell.date)}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                SoundSynthesizer.playClickSound();
+                                setSelectedDateState(cell.date);
+                                setExpandedDate(cell.date);
+                              }}
+                            >
+                              <Maximize2 size={11} strokeWidth={2.4} />
+                            </button>
+                          </span>
+                        </div>
+
+                        {/* Optional Fast Inline Quick-Add Bar directly inside Cell */}
+                        {isInlineQuickAddingHere && (
+                          <form
+                            className="mochi-cell-quick-form"
+                            onClick={(e) => e.stopPropagation()}
+                            onSubmit={(e) =>
+                              void handleQuickAddTaskForDate(
+                                e,
+                                cell.date,
+                                inlineQuickTitle,
+                                () => {
+                                  setInlineQuickTitle('');
+                                  setInlineQuickAddDate(null);
+                                },
+                                setIsAddingInlineTask
+                              )
+                            }
+                          >
+                            <input
+                              type="text"
+                              autoFocus
+                              className="mochi-cell-quick-input"
+                              value={inlineQuickTitle}
+                              onChange={(e) => setInlineQuickTitle(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') {
+                                  e.stopPropagation();
                                   setInlineQuickAddDate(null);
                                   setInlineQuickTitle('');
+                                }
+                              }}
+                              placeholder="เพิ่มแผนแล้วกด Enter..."
+                              maxLength={120}
+                              aria-label={`เพิ่มแผนด่วนสำหรับวันที่ ${formatThaiDateAD(cell.date)}`}
+                            />
+                            <button
+                              type="submit"
+                              className="mochi-cal-quick-btn"
+                              disabled={isAddingInlineTask || !inlineQuickTitle.trim()}
+                              aria-label="บันทึกแผนด่วน"
+                              style={{
+                                backgroundColor: 'var(--mochi-accent-fill)',
+                                borderColor: 'var(--mochi-accent-fill)',
+                                color: '#ffffff',
+                              }}
+                            >
+                              <Check size={11} strokeWidth={3} />
+                            </button>
+                            <button
+                              type="button"
+                              className="mochi-cal-quick-btn"
+                              aria-label="ปิดช่องเพิ่มด่วน"
+                              onClick={() => {
+                                setInlineQuickAddDate(null);
+                                setInlineQuickTitle('');
+                              }}
+                            >
+                              <X size={11} />
+                            </button>
+                          </form>
+                        )}
+
+                        {/* Middle: Dynamic Pastel Highlight Pills + overflow */}
+                        {cell.inCurrentMonth && visiblePills.length > 0 && (
+                          <div className="mochi-cal-pills">
+                            {visiblePills.map((item) => {
+                              const pillClass = getItemPillClass(item);
+                              const isDone =
+                                item.status === 'completed' || item.status === 'paid';
+                              return (
+                                <span
+                                  key={item.id}
+                                  className={`mochi-pill ${pillClass} ${
+                                    isDone ? 'mochi-pill-done' : ''
+                                  }`.trim()}
+                                  title={item.title}
+                                >
+                                  {item.time ? `${item.time} ` : ''}
+                                  {item.title}
+                                </span>
+                              );
+                            })}
+                            {extraPillCount > 0 && (
+                              <span
+                                style={{
+                                  fontSize: '0.64rem',
+                                  fontWeight: 700,
+                                  color: 'var(--mochi-ink-muted)',
+                                  paddingLeft: '0.2rem',
                                 }}
                               >
-                                <X size={11} />
-                              </button>
-                            </form>
-                          )}
+                                +{extraPillCount} รายการ
+                              </span>
+                            )}
+                          </div>
+                        )}
 
-                          {/* Middle: Dynamic Pastel Highlight Pills + overflow */}
-                          {cell.inCurrentMonth && visiblePills.length > 0 && (
-                            <div className="mochi-cal-pills">
-                              {visiblePills.map((item) => {
-                                const pillClass = getItemPillClass(item);
-                                const isDone =
-                                  item.status === 'completed' || item.status === 'paid';
-                                return (
-                                  <span
-                                    key={item.id}
-                                    className={`mochi-pill ${pillClass} ${
-                                      isDone ? 'mochi-pill-done' : ''
-                                    }`.trim()}
-                                    title={item.title}
-                                  >
-                                    {item.time ? `${item.time} ` : ''}
-                                    {item.title}
-                                  </span>
-                                );
-                              })}
-                              {extraPillCount > 0 && (
-                                <span
-                                  style={{
-                                    fontSize: '0.64rem',
-                                    fontWeight: 700,
-                                    color: 'var(--mochi-ink-muted)',
-                                    paddingLeft: '0.2rem',
-                                  }}
-                                >
-                                  +{extraPillCount} รายการ
-                                </span>
-                              )}
-                            </div>
-                          )}
+                        {/* Bottom: Compact Cashflow / Due Chip */}
+                        {cell.inCurrentMonth &&
+                          (cell.hasOverdue ? (
+                            <span className="mochi-cal-cashflow-chip is-expense">
+                              ค้างชำระ
+                            </span>
+                          ) : hasUnpaidDue ? (
+                            <span className="mochi-cal-cashflow-chip is-due">
+                              ครบกำหนดบิล
+                            </span>
+                          ) : cell.actualOutflow > 0 ? (
+                            <span className="mochi-cal-cashflow-chip is-expense">
+                              -฿{cell.actualOutflow.toLocaleString('th-TH')}
+                            </span>
+                          ) : cell.actualInflow > 0 ? (
+                            <span className="mochi-cal-cashflow-chip is-income">
+                              +฿{cell.actualInflow.toLocaleString('th-TH')}
+                            </span>
+                          ) : null)}
 
-                          {/* Bottom: Compact Cashflow / Due Chip */}
-                          {cell.inCurrentMonth &&
-                            (cell.hasOverdue ? (
-                              <span className="mochi-cal-cashflow-chip is-expense">
-                                ค้างชำระ
-                              </span>
-                            ) : hasUnpaidDue ? (
-                              <span className="mochi-cal-cashflow-chip is-due">
-                                ครบกำหนดบิล
-                              </span>
-                            ) : cell.actualOutflow > 0 ? (
-                              <span className="mochi-cal-cashflow-chip is-expense">
-                                -฿{cell.actualOutflow.toLocaleString('th-TH')}
-                              </span>
-                            ) : cell.actualInflow > 0 ? (
-                              <span className="mochi-cal-cashflow-chip is-income">
-                                +฿{cell.actualInflow.toLocaleString('th-TH')}
-                              </span>
-                            ) : null)}
-
-                          {/* GoodNotes-style Free-Form Interactive Sticker Canvas */}
+                        {/* Preserve any legacy per-day stickers without losing user data */}
+                        {cellPlacedStickers.length > 0 && (
                           <InteractiveStickerLayer
                             date={cell.date}
                             stickers={cellPlacedStickers}
-                            baseSize={stickerBaseSize}
+                            baseSize={38}
                             selectedInstanceId={
                               hasSelectedStickerInCell
                                 ? resolvedSelectedSticker.instanceId
@@ -2000,6 +1838,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                             }
                             onSelectInstance={(instanceId) => {
                               if (instanceId) {
+                                setMonthStickerSelection(null);
                                 setSelectedDateState(cell.date);
                                 setStickerSelection({
                                   kind: 'id',
@@ -2013,58 +1852,62 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                             onUpdateSticker={updatePlacedSticker}
                             onRemoveSticker={removePlacedSticker}
                           />
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Bottom Drag-Resize Handle */}
-                  <div
-                    className={`mochi-cal-resize-handle ${liveDragHeight !== null ? 'is-resizing' : ''}`.trim()}
-                    role="slider"
-                    aria-label="ลากขึ้น-ลงเพื่อปรับความสูงช่องปฏิทิน"
-                    aria-valuemin={MIN_CELL_HEIGHT}
-                    aria-valuemax={MAX_CELL_HEIGHT}
-                    aria-valuenow={cellHeight}
-                    tabIndex={0}
-                    onPointerDown={handleResizePointerDown}
-                    onPointerMove={handleResizePointerMove}
-                    onPointerUp={(e) => handleResizePointerEnd(e, true)}
-                    onPointerCancel={(e) => handleResizePointerEnd(e, false)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-                        e.preventDefault();
-                        setStoredCellHeight(cellHeight + CELL_HEIGHT_STEP);
-                      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-                        e.preventDefault();
-                        setStoredCellHeight(cellHeight - CELL_HEIGHT_STEP);
-                      }
-                    }}
-                  >
-                    <span className="mochi-cal-resize-grip" aria-hidden="true" />
-                    <span>ลากขึ้น-ลงเพื่อยืด/หดช่องวันที่ · {cellHeight}px</span>
-                  </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-
-                {/* Docked Sticky Sticker Pack Sheet (Easy Drag-and-Drop onto Calendar!) */}
-                {showStickerPack && (
-                  <div ref={stickerDockRef} className="mochi-sticker-dock">
-                    <MochiStickerPackSheet
-                      selectedStickers={selectedPlacedStickers.map((s) => s.stickerId)}
-                      selectedDateLabel={formatThaiDateAD(selectedDate)}
-                      maxPerDay={MAX_PLACED_STICKERS_PER_DAY}
-                      onAddSticker={(stickerId) =>
-                        handlePlaceStickerOnDate(selectedDate, stickerId)
-                      }
-                      onClearDay={() => handleClearStickersForDate(selectedDate)}
-                    />
-                  </div>
-                )}
               </div>
             </div>
           </div>
+
+          {/* Page-Wide Free-Form Interactive Sticker Canvas over the ENTIRE Notebook! */}
+          <InteractiveStickerLayer
+            targetKey={selectedMonth}
+            stickers={monthStickers}
+            baseSize={56}
+            isPageWide
+            bounds={{
+              minX: PLACED_STICKER_BOUNDS.MIN_X,
+              maxX: PLACED_STICKER_BOUNDS.MAX_X,
+              minY: PLACED_STICKER_BOUNDS.MIN_Y,
+              maxY: PLACED_STICKER_BOUNDS.MAX_Y,
+              minScale: PLACED_STICKER_BOUNDS.MIN_SCALE,
+              maxScale: PLACED_STICKER_BOUNDS.MAX_SCALE,
+            }}
+            selectedInstanceId={resolvedSelectedMonthStickerId}
+            onSelectInstance={(instanceId) => {
+              if (instanceId) {
+                setStickerSelection(null);
+                setMonthStickerSelection({
+                  kind: 'id',
+                  month: selectedMonth,
+                  instanceId,
+                });
+              } else {
+                setMonthStickerSelection(null);
+              }
+            }}
+            onUpdateSticker={updateMonthSticker}
+            onRemoveSticker={removeMonthSticker}
+          />
         </div>
       </div>
+
+      {/* Docked Sticky Sticker Pack Sheet (Drag onto ANY part of the Notebook!) */}
+      {showStickerPack && (
+        <div ref={stickerDockRef} className="mochi-sticker-dock">
+          <MochiStickerPackSheet
+            selectedStickers={monthStickers.map((s) => s.stickerId)}
+            selectedDateLabel={formatThaiMonthAD(selectedMonth)}
+            maxCount={MAX_MONTH_STICKERS}
+            isPageScope
+            onAddSticker={(stickerId) => handlePlaceMonthSticker(stickerId)}
+            onClearDay={handleClearCurrentMonthStickers}
+          />
+        </div>
+      )}
+    </div>
 
       {/* Selected Day Inspector Stationery Card */}
       <section

@@ -243,7 +243,8 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
     SoundSynthesizer.playCoinSound();
     try {
       if (item.kind === 'debt_due') {
-        await recordDebtPayment(item.sourceId, item.amount, true);
+        const targetMonth = item.date.length >= 7 ? item.date.slice(0, 7) : undefined;
+        await recordDebtPayment(item.sourceId, item.amount, true, targetMonth);
       } else if (item.kind === 'recurring_expense' || item.kind === 'recurring_income') {
         const txType = item.kind === 'recurring_income' ? 'income' : 'expense';
         const fallbackCat =

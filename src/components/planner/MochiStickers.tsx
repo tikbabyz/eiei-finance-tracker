@@ -28,10 +28,20 @@ export const MOCHI_STICKER_LIST = [
   'moon',
   'gift',
   'paw',
+  'xmas_tree',
+  'xmas_santa',
+  'xmas_snowman',
+  'xmas_reindeer',
+  'xmas_stocking',
+  'xmas_gingerbread',
+  'xmas_wreath',
+  'xmas_snowflake',
+  'xmas_candy_cane',
+  'xmas_ornament',
 ] as const;
 
 export type MochiStickerKey = (typeof MOCHI_STICKER_LIST)[number];
-export type MochiStickerGroup = 'mochi' | 'deco' | 'life';
+export type MochiStickerGroup = 'mochi' | 'christmas' | 'deco' | 'life';
 
 export interface MochiStickerMeta {
   id: MochiStickerKey;
@@ -40,11 +50,21 @@ export interface MochiStickerMeta {
 }
 
 export const MOCHI_STICKER_META: Record<MochiStickerKey, MochiStickerMeta> = {
-  mochi_bear: { id: 'mochi_bear', label: 'น้องหมีโมจิ', group: 'mochi' },
-  mochi_happy: { id: 'mochi_happy', label: 'โมจิยิ้มหวาน', group: 'mochi' },
-  mochi_sleepy: { id: 'mochi_sleepy', label: 'โมจิง่วงนอน', group: 'mochi' },
-  mochi_coffee: { id: 'mochi_coffee', label: 'กาแฟโมจิ', group: 'mochi' },
+  mochi_bear: { id: 'mochi_bear', label: 'หมีน้อยนุ่มนิ่ม', group: 'mochi' },
+  mochi_happy: { id: 'mochi_happy', label: 'แก้มชมพูยิ้มหวาน', group: 'mochi' },
+  mochi_sleepy: { id: 'mochi_sleepy', label: 'ง่วงนอนสุดๆ', group: 'mochi' },
+  mochi_coffee: { id: 'mochi_coffee', label: 'กาแฟเย็น', group: 'mochi' },
   mochi_tea: { id: 'mochi_tea', label: 'ชานมไข่มุก', group: 'mochi' },
+  xmas_tree: { id: 'xmas_tree', label: 'ต้นคริสต์มาส', group: 'christmas' },
+  xmas_santa: { id: 'xmas_santa', label: 'หมีน้อยซานต้า', group: 'christmas' },
+  xmas_snowman: { id: 'xmas_snowman', label: 'ตุ๊กตาหิมะ', group: 'christmas' },
+  xmas_reindeer: { id: 'xmas_reindeer', label: 'กวางเรนเดียร์', group: 'christmas' },
+  xmas_stocking: { id: 'xmas_stocking', label: 'ถุงเท้าคริสต์มาส', group: 'christmas' },
+  xmas_gingerbread: { id: 'xmas_gingerbread', label: 'ขนมปังขิง', group: 'christmas' },
+  xmas_wreath: { id: 'xmas_wreath', label: 'พวงมาลัยคริสต์มาส', group: 'christmas' },
+  xmas_snowflake: { id: 'xmas_snowflake', label: 'เกล็ดหิมะ', group: 'christmas' },
+  xmas_candy_cane: { id: 'xmas_candy_cane', label: 'แคนดี้เคน', group: 'christmas' },
+  xmas_ornament: { id: 'xmas_ornament', label: 'ลูกบอลคริสต์มาส', group: 'christmas' },
   pink_heart: { id: 'pink_heart', label: 'หัวใจชมพู', group: 'deco' },
   gingham_heart: { id: 'gingham_heart', label: 'หัวใจลายสก็อต', group: 'deco' },
   sparkle: { id: 'sparkle', label: 'วิ้งค์ประกาย', group: 'deco' },
@@ -852,6 +872,437 @@ function renderStickerArtwork(id: MochiStickerKey, uid: string): React.ReactNode
           <circle cx="26.5" cy="21" r="1" fill="#ffffff" opacity="0.82" />
         </g>
       );
+
+    case 'xmas_tree':
+      return (
+        <g>
+          {/* Soft snowy ground oval */}
+          <ellipse cx="32" cy="56.5" rx="17" ry="3.6" fill="#e6f4ff" stroke={INK} strokeWidth="1.7" />
+          {/* Warm cocoa trunk */}
+          <rect x="27.5" y="47.5" width="9" height="8.5" rx="2" fill="#b68970" stroke={INK} strokeWidth="2.2" />
+          {/* Bottom pine tier */}
+          <path
+            d="M12 49 C14 42 20 35 32 33 C44 35 50 42 52 49 C47 51.5 39.5 51.5 32 50 C24.5 51.5 17 51.5 12 49 Z"
+            fill="#6ebb8d"
+            stroke={INK}
+            strokeWidth="2.3"
+            strokeLinejoin="round"
+          />
+          {/* Middle pine tier */}
+          <path
+            d="M16 39 C18 32 23 26 32 24 C41 26 46 32 48 39 C43 41.2 37.5 41.2 32 39.8 C26.5 41.2 21 41.2 16 39 Z"
+            fill="#80cc9e"
+            stroke={INK}
+            strokeWidth="2.3"
+            strokeLinejoin="round"
+          />
+          {/* Top pine tier */}
+          <path
+            d="M20.5 29 C22.5 22.5 26.5 17 32 15 C37.5 17 41.5 22.5 43.5 29 C39.5 30.8 35.5 30.8 32 29.6 C28.5 30.8 24.5 30.8 20.5 29 Z"
+            fill="#94d8ae"
+            stroke={INK}
+            strokeWidth="2.3"
+            strokeLinejoin="round"
+          />
+          {/* Soft cream-gold garland curves */}
+          <path d="M21 36 Q32 41 43 35" fill="none" stroke="#fef3c7" strokeWidth="2.1" strokeLinecap="round" strokeDasharray="3.2 2.8" />
+          <path d="M17 46 Q32 51 47 45" fill="none" stroke="#fef3c7" strokeWidth="2.1" strokeLinecap="round" strokeDasharray="3.2 2.8" />
+          {/* Cute colorful pastel baubles */}
+          <circle cx="27" cy="26" r="2.7" fill="#ef6b84" stroke={INK} strokeWidth="1.4" />
+          <circle cx="37.5" cy="27" r="2.4" fill="#fde68a" stroke={INK} strokeWidth="1.4" />
+          <circle cx="23.5" cy="37" r="2.7" fill="#fbc2d9" stroke={INK} strokeWidth="1.4" />
+          <circle cx="33.5" cy="36" r="2.8" fill="#ef6b84" stroke={INK} strokeWidth="1.4" />
+          <circle cx="42" cy="37.5" r="2.5" fill="#9fd3fb" stroke={INK} strokeWidth="1.4" />
+          <circle cx="21" cy="46.5" r="2.8" fill="#fde68a" stroke={INK} strokeWidth="1.4" />
+          <circle cx="32" cy="45.5" r="2.7" fill="#9fd3fb" stroke={INK} strokeWidth="1.4" />
+          <circle cx="43.5" cy="46.5" r="2.8" fill="#ef6b84" stroke={INK} strokeWidth="1.4" />
+          {/* Top golden 5-point star */}
+          <path
+            d="M32 6 L34.2 10.6 L39.2 11.3 L35.6 14.8 L36.5 19.7 L32 17.3 L27.5 19.7 L28.4 14.8 L24.8 11.3 L29.8 10.6 Z"
+            fill="#fde07a"
+            stroke={INK}
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          <circle cx="31.2" cy="12" r="1.1" fill="#fffbeb" />
+        </g>
+      );
+
+    case 'xmas_santa':
+      return (
+        <g>
+          {/* Round chubby bear ears peeking out */}
+          <circle cx="17.5" cy="25" r="7" fill="#fffdf9" stroke={INK} strokeWidth="2.3" />
+          <circle cx="17.5" cy="25" r="3.4" fill="#f9c6d9" />
+          <circle cx="46.5" cy="25" r="7" fill="#fffdf9" stroke={INK} strokeWidth="2.3" />
+          <circle cx="46.5" cy="25" r="3.4" fill="#f9c6d9" />
+          {/* Cozy festive scarf under chin */}
+          <path
+            d="M19 50 Q32 56 45 50 L43 56.5 Q32 60 21 56.5 Z"
+            fill="#ec687e"
+            stroke={INK}
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+          <line x1="27" y1="52.5" x2="26.5" y2="57" stroke="#fde68a" strokeWidth="2" strokeLinecap="round" />
+          <line x1="37" y1="52.5" x2="37.5" y2="57" stroke="#fde68a" strokeWidth="2" strokeLinecap="round" />
+          {/* Squishy cream bear face */}
+          <path
+            d="M12.5 39 C12.5 26 20.5 20.5 32 20.5 C43.5 20.5 51.5 26 51.5 39 C51.5 49.5 43.5 54.5 32 54.5 C20.5 54.5 12.5 49.5 12.5 39 Z"
+            fill="#fffdf9"
+            stroke={INK}
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          {/* Tilted festive red Santa hat */}
+          <path
+            d="M16 24 C19 11 33 7.5 44.5 13 C48 14.8 50.5 18 52 21.5 C47.5 20.5 44 21 43 24 Z"
+            fill="#ec687e"
+            stroke={INK}
+            strokeWidth="2.3"
+            strokeLinejoin="round"
+          />
+          {/* Hat glossy highlight */}
+          <path d="M23 16.5 C27 13 33 12 37.5 13" fill="none" stroke="#ffb8c6" strokeWidth="2.2" strokeLinecap="round" />
+          {/* Fluffy white Santa hat brim */}
+          <path
+            d="M14.5 24 C14.5 20.8 18.5 19.5 22 20.8 C25 19 30 19 32.5 20.6 C36 19 41 19.2 44 21 C47 20 49.5 21.2 49.5 24 C49.5 26.8 46.5 28 43 27.2 C39 28.5 35 28.2 32 27.2 C29 28.2 25 28.5 21 27.2 C17.5 28 14.5 26.8 14.5 24 Z"
+            fill="#fffdf9"
+            stroke={INK}
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          {/* Fluffy pom-pom */}
+          <circle cx="53" cy="21" r="4.8" fill="#fffdf9" stroke={INK} strokeWidth="2.2" />
+          {/* Rosy cheeks */}
+          <ellipse cx="20.5" cy="40.5" rx="4.4" ry="2.7" fill={BLUSH} opacity="0.78" />
+          <ellipse cx="43.5" cy="40.5" rx="4.4" ry="2.7" fill={BLUSH} opacity="0.78" />
+          {/* Cute button eyes */}
+          <circle cx="24.5" cy="36.2" r="2.5" fill={INK_DARK} />
+          <circle cx="23.7" cy="35.3" r="0.9" fill="#ffffff" />
+          <circle cx="39.5" cy="36.2" r="2.5" fill={INK_DARK} />
+          <circle cx="38.7" cy="35.3" r="0.9" fill="#ffffff" />
+          {/* Muzzle + nose + :3 smile */}
+          <ellipse cx="32" cy="41.5" rx="5.8" ry="4.2" fill="#fef5ec" />
+          <ellipse cx="32" cy="39.4" rx="2.1" ry="1.5" fill={INK_DARK} />
+          <path
+            d="M28.8 42.2 Q30.4 44.2 32 42.4 Q33.6 44.2 35.2 42.2"
+            fill="none"
+            stroke={INK_DARK}
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </g>
+      );
+
+    case 'xmas_snowman':
+      return (
+        <g>
+          {/* Little wooden twig arms */}
+          <path d="M18 40 L9 34 M12.5 36.5 L10 31" fill="none" stroke="#9d6b53" strokeWidth="2.3" strokeLinecap="round" />
+          <path d="M46 40 L55 34 M51.5 36.5 L54 31" fill="none" stroke="#9d6b53" strokeWidth="2.3" strokeLinecap="round" />
+          {/* Plump lower snowball body */}
+          <ellipse cx="32" cy="45.5" rx="16.5" ry="12.5" fill="#fffdf9" stroke={INK} strokeWidth="2.3" />
+          <path d="M20 50 C25 55 39 55 44 50 C40 55.8 24 55.8 20 50 Z" fill="#dff0fc" />
+          {/* Round snowman head */}
+          <circle cx="32" cy="25.5" r="12.5" fill="#fffdf9" stroke={INK} strokeWidth="2.3" />
+          {/* Cozy festive beanie */}
+          <path
+            d="M21 19 C22 10.5 27 8 32 8 C37 8 42 10.5 43 19 Z"
+            fill="#ec687e"
+            stroke={INK}
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          <rect x="19.5" y="16.5" width="25" height="4.8" rx="2.4" fill="#8ad0a2" stroke={INK} strokeWidth="2" />
+          <circle cx="32" cy="7.5" r="3.4" fill="#fffdf9" stroke={INK} strokeWidth="2" />
+          {/* Cute button eyes + rosy cheeks */}
+          <circle cx="27" cy="25.5" r="2" fill={INK_DARK} />
+          <circle cx="26.4" cy="24.8" r="0.7" fill="#ffffff" />
+          <circle cx="37" cy="25.5" r="2" fill={INK_DARK} />
+          <circle cx="36.4" cy="24.8" r="0.7" fill="#ffffff" />
+          <ellipse cx="23.5" cy="28.8" rx="3" ry="1.8" fill={BLUSH} opacity="0.78" />
+          <ellipse cx="40.5" cy="28.8" rx="3" ry="1.8" fill={BLUSH} opacity="0.78" />
+          {/* Carrot nose + smile */}
+          <path d="M31.5 27.2 L38 29 L31.5 30.6 Z" fill="#f59e6b" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M28.5 31.8 Q32 34.2 35.5 31.8" fill="none" stroke={INK_DARK} strokeWidth="1.7" strokeLinecap="round" />
+          {/* Festive red scarf + fluttering tail */}
+          <path
+            d="M36 37 L42 46.5 L47 44 L41.5 35.5 Z"
+            fill="#ec687e"
+            stroke={INK}
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <rect x="20.5" y="34" width="23" height="5.5" rx="2.7" fill="#ec687e" stroke={INK} strokeWidth="2.1" />
+          <line x1="27" y1="34.5" x2="27" y2="39" stroke="#fde68a" strokeWidth="2" />
+          <line x1="35" y1="34.5" x2="35" y2="39" stroke="#fde68a" strokeWidth="2" />
+          {/* Cute buttons on belly */}
+          <circle cx="32" cy="45" r="2" fill="#8ad0a2" stroke={INK} strokeWidth="1.4" />
+          <circle cx="32" cy="51.2" r="2" fill="#ec687e" stroke={INK} strokeWidth="1.4" />
+        </g>
+      );
+
+    case 'xmas_reindeer':
+      return (
+        <g>
+          {/* Cute branched antlers */}
+          <path
+            d="M22 22 C19 15 16 11 14 9 M18 15 L12.5 14 M20 17 L23 11.5"
+            fill="none"
+            stroke="#9d6b53"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M42 22 C45 15 48 11 50 9 M46 15 L51.5 14 M44 17 L41 11.5"
+            fill="none"
+            stroke="#9d6b53"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {/* Reindeer ears */}
+          <ellipse cx="14.5" cy="27" rx="6.5" ry="4" transform="rotate(-24 14.5 27)" fill="#d6a580" stroke={INK} strokeWidth="2.2" />
+          <ellipse cx="14.5" cy="27" rx="3.4" ry="1.8" transform="rotate(-24 14.5 27)" fill="#f8c8d8" />
+          <ellipse cx="49.5" cy="27" rx="6.5" ry="4" transform="rotate(24 49.5 27)" fill="#d6a580" stroke={INK} strokeWidth="2.2" />
+          <ellipse cx="49.5" cy="27" rx="3.4" ry="1.8" transform="rotate(24 49.5 27)" fill="#f8c8d8" />
+          {/* Chubby reindeer head */}
+          <path
+            d="M14 38 C14 25.5 21.5 19.5 32 19.5 C42.5 19.5 50 25.5 50 38 C50 49.5 42.5 55.5 32 55.5 C21.5 55.5 14 49.5 14 38 Z"
+            fill="#d6a580"
+            stroke={INK}
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          {/* Cream soft snout patch */}
+          <ellipse cx="32" cy="43.5" rx="11.5" ry="8" fill="#fdf1e3" />
+          {/* Little holly leaf & berry near right antler */}
+          <path d="M39 20 C42 16.5 46.5 17 47 21 C44 23 40.5 22 39 20 Z" fill="#7fc89b" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+          <circle cx="38.5" cy="21" r="2.3" fill="#ec687e" stroke={INK} strokeWidth="1.3" />
+          {/* Glossy eyes & rosy cheeks */}
+          <circle cx="24" cy="34" r="2.6" fill={INK_DARK} />
+          <circle cx="23.2" cy="33.1" r="0.95" fill="#ffffff" />
+          <circle cx="40" cy="34" r="2.6" fill={INK_DARK} />
+          <circle cx="39.2" cy="33.1" r="0.95" fill="#ffffff" />
+          <ellipse cx="19.5" cy="39.5" rx="4" ry="2.4" fill={BLUSH} opacity="0.72" />
+          <ellipse cx="44.5" cy="39.5" rx="4" ry="2.4" fill={BLUSH} opacity="0.72" />
+          {/* Shiny red Rudolph nose! */}
+          <ellipse cx="32" cy="40" rx="4.5" ry="3.6" fill="#ec5d73" stroke={INK} strokeWidth="2" />
+          <ellipse cx="30.4" cy="38.6" rx="1.4" ry="0.9" fill="#ffffff" opacity="0.9" />
+          {/* Sweet smile */}
+          <path d="M28.5 46 Q32 49 35.5 46" fill="none" stroke={INK_DARK} strokeWidth="1.9" strokeLinecap="round" />
+        </g>
+      );
+
+    case 'xmas_stocking':
+      return (
+        <g>
+          {/* Golden hanging loop */}
+          <path d="M22 14 C18 9 23 6 26.5 10" fill="none" stroke="#e4a92c" strokeWidth="2.5" strokeLinecap="round" />
+          {/* Mini candy cane peeking out */}
+          <path d="M40 16 V11 C40 7.5 45.5 7.5 45.5 11" fill="none" stroke="#ec687e" strokeWidth="3.6" strokeLinecap="round" />
+          <path d="M40 16 V11 C40 7.5 45.5 7.5 45.5 11" fill="none" stroke="#fffdf9" strokeWidth="3.6" strokeDasharray="2.5 2.5" strokeLinecap="round" />
+          <path d="M40 16 V11 C40 7.5 45.5 7.5 45.5 11" fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="round" opacity="0.45" />
+          {/* Main cozy crimson stocking silhouette */}
+          <path
+            d="M23 19 H44 V36.5 C44 45 38 54 27.5 55.5 C19.5 56.5 13 52 13 45.5 C13 39.5 18 36 23 35.5 Z"
+            fill="#ec687e"
+            stroke={INK}
+            strokeWidth="2.3"
+            strokeLinejoin="round"
+          />
+          {/* Mint toe & heel patches */}
+          <path d="M13.5 45.5 C13.5 40.5 17 37.5 21 36.8 C22.5 41.5 21 48 17.5 52.5 C14.8 50.8 13.5 48.4 13.5 45.5 Z" fill="#8ad0a2" stroke={INK} strokeWidth="1.8" />
+          <path d="M43.2 37.5 C38 38 35.5 42 36.5 46.5 C40.5 44.5 42.8 41.2 43.2 37.5 Z" fill="#8ad0a2" stroke={INK} strokeWidth="1.8" />
+          {/* Cute cream polka dots */}
+          <circle cx="31" cy="29.5" r="2" fill="#fffdf9" opacity="0.88" />
+          <circle cx="38" cy="33" r="1.7" fill="#fde68a" opacity="0.9" />
+          <circle cx="29" cy="43.5" r="2" fill="#fffdf9" opacity="0.88" />
+          {/* Fluffy scalloped cream fleece cuff */}
+          <path
+            d="M20 14.5 C20 12 22.5 11 25 11.8 C27.5 10.5 31 10.8 33.5 11.8 C36 10.5 39.5 10.8 42 11.8 C44.5 11 47 12 47 14.5 V20.5 C47 22.5 44.5 23.5 42 22.5 C39.5 23.8 36 23.5 33.5 22.5 C31 23.8 27.5 23.5 25 22.5 C22.5 23.5 20 22.5 20 20.5 Z"
+            fill="#fffdf9"
+            stroke={INK}
+            strokeWidth="2.3"
+            strokeLinejoin="round"
+          />
+          {/* Tiny holly accent on cuff */}
+          <circle cx="26.5" cy="17" r="2.2" fill="#ec687e" stroke={INK} strokeWidth="1.2" />
+          <circle cx="30" cy="18" r="1.9" fill="#8ad0a2" stroke={INK} strokeWidth="1.2" />
+        </g>
+      );
+
+    case 'xmas_gingerbread':
+      return (
+        <g>
+          {/* Chubby gingerbread body silhouette */}
+          <path
+            d="M32 10 C39.5 10 44.5 15 44.5 22 C44.5 25.5 43 28.2 40.8 30 L50.5 31.5 C53.8 32 55.5 35 54.5 38 C53.5 41 50.5 42 47.5 41.2 L41.5 39.8 L44.5 51.5 C45.2 54.5 43.2 57.2 40 57.5 C36.8 57.8 34.5 55.8 33.8 53 L32 47.2 L30.2 53 C29.5 55.8 27.2 57.8 24 57.5 C20.8 57.2 18.8 54.5 19.5 51.5 L22.5 39.8 L16.5 41.2 C13.5 42 10.5 41 9.5 38 C8.5 35 10.2 32 13.5 31.5 L23.2 30 C21 28.2 19.5 25.5 19.5 22 C19.5 15 24.5 10 32 10 Z"
+            fill="#d49b6a"
+            stroke={INK}
+            strokeWidth="2.3"
+            strokeLinejoin="round"
+          />
+          {/* White frosting squiggles on wrists & ankles */}
+          <path d="M14.5 32.8 Q16.5 36.2 14.5 39.8" fill="none" stroke="#fffdf9" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M49.5 32.8 Q47.5 36.2 49.5 39.8" fill="none" stroke="#fffdf9" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M21 51.5 Q24.5 49.5 28 51.5" fill="none" stroke="#fffdf9" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M36 51.5 Q39.5 49.5 43 51.5" fill="none" stroke="#fffdf9" strokeWidth="2.5" strokeLinecap="round" />
+          {/* Cute icing swirl on forehead */}
+          <path d="M26 14.5 Q29 12.2 32 14.5 Q35 12.2 38 14.5" fill="none" stroke="#fffdf9" strokeWidth="2.2" strokeLinecap="round" />
+          {/* Button eyes & rosy cheeks */}
+          <circle cx="27" cy="21" r="2.2" fill={INK_DARK} />
+          <circle cx="26.3" cy="20.2" r="0.8" fill="#ffffff" />
+          <circle cx="37" cy="21" r="2.2" fill={INK_DARK} />
+          <circle cx="36.3" cy="20.2" r="0.8" fill="#ffffff" />
+          <ellipse cx="23.5" cy="24.5" rx="2.8" ry="1.7" fill={BLUSH} opacity="0.8" />
+          <ellipse cx="40.5" cy="24.5" rx="2.8" ry="1.7" fill={BLUSH} opacity="0.8" />
+          {/* Happy icing smile */}
+          <path d="M28.5 25 Q32 28.5 35.5 25" fill="none" stroke="#fffdf9" strokeWidth="2.2" strokeLinecap="round" />
+          {/* Cute red bow tie */}
+          <path d="M32 32 L26.5 29.2 V34.8 Z M32 32 L37.5 29.2 V34.8 Z" fill="#ec687e" stroke={INK} strokeWidth="1.5" strokeLinejoin="round" />
+          <circle cx="32" cy="32" r="1.8" fill="#fde68a" stroke={INK} strokeWidth="1.2" />
+          {/* Colorful gumdrop buttons */}
+          <circle cx="32" cy="38.5" r="2.5" fill="#8ad0a2" stroke={INK} strokeWidth="1.5" />
+          <circle cx="32" cy="44.2" r="2.5" fill="#ec687e" stroke={INK} strokeWidth="1.5" />
+        </g>
+      );
+
+    case 'xmas_wreath':
+      return (
+        <g>
+          {/* Lush scalloped pine wreath outer ring */}
+          <circle cx="32" cy="34" r="20.5" fill="#7fc89b" stroke={INK} strokeWidth="2.4" />
+          <circle cx="32" cy="34" r="16.5" fill="none" stroke="#65b384" strokeWidth="3.5" strokeDasharray="6 5" strokeLinecap="round" />
+          {/* Inner wreath hole */}
+          <circle cx="32" cy="34" r="9.5" fill="#fffdf9" stroke={INK} strokeWidth="2.2" />
+          {/* Dangling golden bell inside wreath */}
+          <path
+            d="M28.5 33 C28.5 29.5 35.5 29.5 35.5 33 L37 38 H27 Z"
+            fill="#fde07a"
+            stroke={INK}
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <circle cx="32" cy="39.2" r="1.6" fill="#e4a92c" stroke={INK} strokeWidth="1.2" />
+          {/* Festive berry clusters & golden stars around wreath */}
+          <circle cx="17.5" cy="30" r="2.5" fill="#ec687e" stroke={INK} strokeWidth="1.3" />
+          <circle cx="20.5" cy="33" r="2.1" fill="#ec687e" stroke={INK} strokeWidth="1.3" />
+          <circle cx="46.5" cy="30" r="2.5" fill="#ec687e" stroke={INK} strokeWidth="1.3" />
+          <circle cx="43.5" cy="33" r="2.1" fill="#ec687e" stroke={INK} strokeWidth="1.3" />
+          <circle cx="24" cy="48" r="2.4" fill="#fde68a" stroke={INK} strokeWidth="1.3" />
+          <circle cx="40" cy="48" r="2.4" fill="#fde68a" stroke={INK} strokeWidth="1.3" />
+          <circle cx="32" cy="50.5" r="2.6" fill="#ec687e" stroke={INK} strokeWidth="1.3" />
+          {/* Big puffy festive red bow on top */}
+          <path d="M29 17 L21 26 L26 25.5 L28 29 L32 19 Z" fill="#e4566e" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M35 17 L43 26 L38 25.5 L36 29 L32 19 Z" fill="#e4566e" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M30 14.5 C24 7 15 9 16.5 16.5 C17.8 21.5 25.5 20.5 30 17 Z" fill="#f0758c" stroke={INK} strokeWidth="2.1" strokeLinejoin="round" />
+          <path d="M34 14.5 C40 7 49 9 47.5 16.5 C46.2 21.5 38.5 20.5 34 17 Z" fill="#f0758c" stroke={INK} strokeWidth="2.1" strokeLinejoin="round" />
+          <rect x="28.5" y="12.5" width="7" height="7" rx="3" fill="#ec5d73" stroke={INK} strokeWidth="2" />
+        </g>
+      );
+
+    case 'xmas_snowflake':
+      return (
+        <g>
+          {/* Soft frosty pastel glow halo */}
+          <circle cx="32" cy="32" r="23" fill="#eef8ff" opacity="0.72" />
+          {/* 6 symmetrical ice-blue crystal branches */}
+          {[0, 60, 120, 180, 240, 300].map((angle) => (
+            <g key={angle} transform={`rotate(${angle} 32 32)`}>
+              <line x1="32" y1="32" x2="32" y2="10" stroke="#7fb9eb" strokeWidth="4.4" strokeLinecap="round" />
+              <line x1="32" y1="32" x2="32" y2="10" stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
+              <path d="M26.5 16.5 L32 21 L37.5 16.5" fill="none" stroke="#7fb9eb" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M26.5 16.5 L32 21 L37.5 16.5" fill="none" stroke={INK} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx="32" cy="10" r="2.7" fill="#e0f2fe" stroke={INK} strokeWidth="1.6" />
+            </g>
+          ))}
+          {/* Cozy kawaii center snow-crystal face */}
+          <circle cx="32" cy="32" r="10.5" fill="#e6f5ff" stroke={INK} strokeWidth="2.2" />
+          <circle cx="28.5" cy="31.2" r="1.7" fill={INK_DARK} />
+          <circle cx="35.5" cy="31.2" r="1.7" fill={INK_DARK} />
+          <ellipse cx="26" cy="33.8" rx="2.2" ry="1.3" fill={BLUSH} opacity="0.82" />
+          <ellipse cx="38" cy="33.8" rx="2.2" ry="1.3" fill={BLUSH} opacity="0.82" />
+          <path d="M30 33.8 Q32 36 34 33.8" fill="none" stroke={INK_DARK} strokeWidth="1.6" strokeLinecap="round" />
+          {/* Tiny floating sparkles */}
+          <circle cx="13" cy="17" r="2" fill="#fde68a" stroke={INK} strokeWidth="1.1" />
+          <circle cx="52" cy="48" r="2" fill="#fbc2d9" stroke={INK} strokeWidth="1.1" />
+        </g>
+      );
+
+    case 'xmas_candy_cane': {
+      const clipId = `${uid}-candy-cane-clip`;
+      const canePath =
+        'M20 26 C20 13 30 9 38.5 11.5 C46 13.8 48.5 21 46 28.5 L34.5 53.5 C33.2 56.2 29.8 57.2 27.2 55.8 C24.6 54.4 23.6 51.2 25 48.5 L35.5 25.5 C37 22 35.5 19.2 32.5 19 C29.5 18.8 28.2 21.5 28 24.5 C27.8 27.5 25.2 29.5 22.5 29.2 C20.8 29 20 27.6 20 26 Z';
+      return (
+        <g>
+          <defs>
+            <clipPath id={clipId}>
+              <path d={canePath} />
+            </clipPath>
+          </defs>
+          {/* Base cream-white candy cane */}
+          <path d={canePath} fill="#fffdf9" />
+          {/* Diagonal festive crimson & mint stripes clipped cleanly */}
+          <g clipPath={`url(#${clipId})`}>
+            <path d="M14 22 L32 10" stroke="#ec687e" strokeWidth="5.5" />
+            <path d="M24 27 L48 11" stroke="#ec687e" strokeWidth="5.5" />
+            <path d="M31 33 L54 18" stroke="#94dbb0" strokeWidth="4.2" />
+            <path d="M26 43 L50 28" stroke="#ec687e" strokeWidth="5.5" />
+            <path d="M22 53 L46 38" stroke="#ec687e" strokeWidth="5.5" />
+            <path d="M20 62 L44 47" stroke="#94dbb0" strokeWidth="4.2" />
+          </g>
+          {/* Crisp outline & glossy white reflection */}
+          <path d={canePath} fill="none" stroke={INK} strokeWidth="2.4" strokeLinejoin="round" />
+          <path d="M40.5 26.5 L31.5 46" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" opacity="0.72" />
+          {/* Cute mint leaf + red bow tied around candy cane */}
+          <path d="M38 35 C44 33 49 36.5 48 41.5 C43 42.5 39 39.5 38 35 Z" fill="#8ad0a2" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M35 35 C29 30 23 32.5 24.5 37.5 C26 41 31.5 40 35 37 Z" fill="#f27a91" stroke={INK} strokeWidth="1.9" strokeLinejoin="round" />
+          <path d="M37 35 C42 30 47.5 31.5 46.5 36.5 C45.5 40 40.5 39.5 37 37 Z" fill="#f27a91" stroke={INK} strokeWidth="1.9" strokeLinejoin="round" />
+          <circle cx="36" cy="36" r="2.6" fill="#fde07a" stroke={INK} strokeWidth="1.6" />
+        </g>
+      );
+    }
+
+    case 'xmas_ornament': {
+      const gradId = `${uid}-ornament-grad`;
+      return (
+        <g>
+          <defs>
+            <linearGradient id={gradId} x1="15%" y1="10%" x2="85%" y2="90%">
+              <stop offset="0%" stopColor="#ff9bb1" />
+              <stop offset="50%" stopColor="#ec687e" />
+              <stop offset="100%" stopColor="#d14b67" />
+            </linearGradient>
+          </defs>
+          {/* Golden hanging ring */}
+          <circle cx="32" cy="10.5" r="4.2" fill="none" stroke="#e4a92c" strokeWidth="2.4" />
+          {/* Golden ornament cap */}
+          <rect x="25.5" y="13.5" width="13" height="6.5" rx="2.5" fill="#fde07a" stroke={INK} strokeWidth="2.1" />
+          {/* Main round bauble */}
+          <circle cx="32" cy="37.5" r="19" fill={`url(#${gradId})`} stroke={INK} strokeWidth="2.4" />
+          {/* Decorative cream-gold festive wavy ribbon band */}
+          <path
+            d="M14 35.5 Q18.5 32 23 35.5 T32 35.5 T41 35.5 T50 35.5 L50 42.5 Q45.5 39 41 42.5 T32 42.5 T23 42.5 T14 42.5 Z"
+            fill="#fff8e1"
+            opacity="0.92"
+          />
+          <path d="M14 35.5 Q18.5 32 23 35.5 T32 35.5 T41 35.5 T50 35.5" fill="none" stroke="#e4a92c" strokeWidth="1.6" />
+          <path d="M14 42.5 Q18.5 39 23 42.5 T32 42.5 T41 42.5 T50 42.5" fill="none" stroke="#e4a92c" strokeWidth="1.6" />
+          {/* Cute dots inside band */}
+          <circle cx="22.5" cy="39" r="1.8" fill="#8ad0a2" />
+          <circle cx="32" cy="39" r="2.1" fill="#ec687e" />
+          <circle cx="41.5" cy="39" r="1.8" fill="#8ad0a2" />
+          {/* Glossy specular curve */}
+          <path d="M20 29 C21.5 24 25 21.8 29 21.5" fill="none" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" opacity="0.82" />
+          {/* Cute floating sparkle */}
+          <path d="M52 18 L53 15.5 L54 18 L56.5 19 L54 20 L53 22.5 L52 20 L49.5 19 Z" fill="#fde68a" stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
+        </g>
+      );
+    }
   }
 }
 
@@ -897,7 +1348,8 @@ type FilterGroup = 'all' | MochiStickerGroup;
 
 const STICKER_FILTER_TABS: ReadonlyArray<{ key: FilterGroup; label: string }> = [
   { key: 'all', label: 'ทั้งหมด' },
-  { key: 'mochi', label: 'โมจิ' },
+  { key: 'christmas', label: 'คริสต์มาส' },
+  { key: 'mochi', label: 'มาสคอต' },
   { key: 'deco', label: 'ของน่ารัก' },
   { key: 'life', label: 'ชีวิตประจำวัน' },
 ];
@@ -908,7 +1360,9 @@ export interface MochiStickerPackSheetProps {
   onToggleSticker?: (stickerId: MochiStickerKey) => void;
   selectedDateLabel?: string;
   onClearDay?: () => void;
+  maxCount?: number;
   maxPerDay?: number;
+  isPageScope?: boolean;
   className?: string;
   enableDrag?: boolean;
 }
@@ -919,12 +1373,15 @@ export function MochiStickerPackSheet({
   onToggleSticker,
   selectedDateLabel,
   onClearDay,
-  maxPerDay = 8,
+  maxCount,
+  maxPerDay,
+  isPageScope = false,
   className = '',
   enableDrag = true,
 }: MochiStickerPackSheetProps) {
   const [activeGroup, setActiveGroup] = useState<FilterGroup>('all');
 
+  const effectiveMax = maxCount ?? maxPerDay ?? 24;
   const isMultiInstanceMode = Boolean(onAddSticker);
 
   const countBySticker = useMemo(() => {
@@ -942,7 +1399,7 @@ export function MochiStickerPackSheet({
     return MOCHI_STICKER_LIST.filter((id) => MOCHI_STICKER_META[id].group === activeGroup);
   }, [activeGroup]);
 
-  const atLimit = selectedStickers.length >= maxPerDay;
+  const atLimit = selectedStickers.length >= effectiveMax;
 
   const handleTileClick = (stickerId: MochiStickerKey) => {
     if (onAddSticker) {
@@ -968,32 +1425,36 @@ export function MochiStickerPackSheet({
   return (
     <section
       className={`mochi-sticker-sheet ${className}`.trim()}
-      aria-label="ชุดสติกเกอร์ตกแต่งปฏิทิน"
+      aria-label="ชุดสติกเกอร์ตกแต่ง"
     >
       <div className="mochi-sticker-sheet-header">
         <span className="mochi-sticker-hanger-hole" aria-hidden="true" />
         <div className="mochi-sticker-sheet-title-row">
           <div>
-            <h3 className="mochi-sticker-sheet-title">daily deco sticker pack</h3>
+            <h3 className="mochi-sticker-sheet-title">ชุดสติกเกอร์ตกแต่ง</h3>
             <p className="mochi-sticker-sheet-sub">
               {selectedDateLabel
-                ? `กำลังตกแต่งวันที่ ${selectedDateLabel}`
-                : 'เลือกสติกเกอร์แปะตกแต่งปฏิทินของคุณ'}
+                ? isPageScope
+                  ? `กำลังตกแต่งหน้า ${selectedDateLabel}`
+                  : `กำลังตกแต่งวันที่ ${selectedDateLabel}`
+                : 'ลากไปวางตรงไหนก็ได้บนหน้าสมุด หรือแตะเพื่อแปะ ✨'}
             </p>
             <p className="mochi-sticker-sheet-dnd-hint">
-              แตะเพื่อแปะ หรือลากไปวางบนช่องวันที่ได้เลย ✨
+              {isPageScope
+                ? 'ลากไปวางตรงไหนก็ได้บนหน้าสมุด หรือแตะเพื่อแปะ ✨'
+                : 'แตะเพื่อแปะ หรือลากไปวางบนกระดานได้เลย ✨'}
             </p>
           </div>
           <div className="mochi-sticker-sheet-meta">
             <span className="mochi-sticker-count-badge" aria-live="polite">
-              {selectedStickers.length}/{maxPerDay}
+              {selectedStickers.length}/{effectiveMax}
             </span>
             {selectedStickers.length > 0 && onClearDay && (
               <button
                 type="button"
                 className="mochi-sticker-clear-btn"
                 onClick={onClearDay}
-                title="ล้างสติกเกอร์ของวันนี้"
+                title={isPageScope ? 'ล้างสติกเกอร์ทั้งหมดบนหน้านี้' : 'ล้างสติกเกอร์ของวันนี้'}
               >
                 <Eraser size={13} aria-hidden="true" />
                 <span>ล้าง</span>
@@ -1051,8 +1512,8 @@ export function MochiStickerPackSheet({
                 aria-pressed={isSelected}
                 aria-label={`${meta.label}${
                   count > 0 ? ` (แปะแล้ว ${count} ชิ้น)` : ''
-                } — แตะเพื่อแปะหรือลากไปวางบนปฏิทิน`}
-                title={`${meta.label} · แตะเพื่อแปะ หรือลากไปวางบนช่องวันที่`}
+                } — ลากไปวางตรงไหนก็ได้บนหน้าสมุด หรือแตะเพื่อแปะ`}
+                title={`${meta.label} · แตะเพื่อแปะ หรือลากไปวางตรงไหนก็ได้`}
               >
                 {count > 0 && (
                   <span className="mochi-sticker-check" aria-hidden="true">
@@ -1068,8 +1529,12 @@ export function MochiStickerPackSheet({
 
         <p className="mochi-sticker-hint">
           {atLimit
-            ? `วันที่เลือกแปะครบ ${maxPerDay} ชิ้นแล้ว — ลากไปวางวันอื่น หรือแตะสติกเกอร์บนปฏิทินเพื่อลบได้นะ`
-            : `แตะเพื่อแปะลงวันที่เลือก หรือลากไปวางวันไหนก็ได้ (สูงสุด ${maxPerDay} ชิ้นต่อวัน)`}
+            ? isPageScope
+              ? `แปะสติกเกอร์บนหน้านี้ครบ ${effectiveMax} ชิ้นแล้ว — แตะสติกเกอร์บนสมุดเพื่อย้าย ย่อ-ขยาย หรือลบได้นะ`
+              : `วันที่เลือกแปะครบ ${effectiveMax} ชิ้นแล้ว — แตะสติกเกอร์เพื่อลบหรือจัดวางใหม่ได้นะ`
+            : isPageScope
+              ? `ลากไปวางตรงไหนก็ได้บนหน้าสมุด ย่อ-ขยายได้สูงสุด 5 เท่า (สูงสุด ${effectiveMax} ชิ้น/เดือน)`
+              : `แตะเพื่อแปะหรือลากวางอิสระ (สูงสุด ${effectiveMax} ชิ้นต่อวัน)`}
         </p>
       </div>
     </section>

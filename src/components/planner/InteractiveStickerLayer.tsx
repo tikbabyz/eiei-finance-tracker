@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCw, X } from 'lucide-react';
 import {
   getDefaultStickerSlot,
@@ -12,16 +12,25 @@ import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { MOCHI_STICKER_META, MochiSticker } from './MochiStickers';
 
 export const INTERACTIVE_STICKER_LIMITS = {
-  MIN_X: 4,
-  MAX_X: 96,
-  MIN_Y: 8,
-  MAX_Y: 94,
+  MIN_X: PLACED_STICKER_BOUNDS.MIN_X,
+  MAX_X: PLACED_STICKER_BOUNDS.MAX_X,
+  MIN_Y: PLACED_STICKER_BOUNDS.MIN_Y,
+  MAX_Y: PLACED_STICKER_BOUNDS.MAX_Y,
   MIN_SCALE: PLACED_STICKER_BOUNDS.MIN_SCALE,
   MAX_SCALE: PLACED_STICKER_BOUNDS.MAX_SCALE,
   MIN_ROTATION: PLACED_STICKER_BOUNDS.MIN_ROTATION,
   MAX_ROTATION: PLACED_STICKER_BOUNDS.MAX_ROTATION,
   ROTATION_SNAP_THRESHOLD_DEG: 4,
 } as const;
+
+export interface StickerCanvasBounds {
+  minX?: number;
+  maxX?: number;
+  minY?: number;
+  maxY?: number;
+  minScale?: number;
+  maxScale?: number;
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -81,6 +90,7 @@ export function getPlacedStickersForDate(
 
 interface DraftTransform {
   instanceId: string;
+  mode: 'move' | 'resize' | 'rotate';
   x: number;
   y: number;
   scale: number;
@@ -106,25 +116,35 @@ interface DragSession {
 }
 
 export interface InteractiveStickerLayerProps {
-  date: string;
+  /** Target key: 'YYYY-MM' (page-wide month) or 'YYYY-MM-DD' (day stage). */
+  targetKey?: string;
+  /** Backward-compatible alias for targetKey (YYYY-MM-DD). */
+  date?: string;
   stickers: PlacedSticker[];
   baseSize?: number;
+  bounds?: StickerCanvasBounds;
+  isPageWide?: boolean;
+  className?: string;
   selectedInstanceId: string | null;
   onSelectInstance: (instanceId: string | null) => void;
   onUpdateSticker: (
-    date: string,
+    targetKey: string,
     instanceId: string,
     patch: Partial<Pick<PlacedSticker, 'x' | 'y' | 'scale' | 'rotation'>>
   ) => void;
-  onRemoveSticker: (date: string, instanceId: string) => void;
+  onRemoveSticker: (targetKey: string, instanceId: string) => void;
   interactive?: boolean;
   showHintBadge?: boolean;
 }
 
 export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = ({
+  targetKey,
   date,
   stickers,
-  baseSize = 42,
+  baseSize,
+  bounds,
+  isPageWide = false,
+  className = '',
   selectedInstanceId,
   onSelectInstance,
   onUpdateSticker,
@@ -132,6 +152,21 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
   interactive = true,
   showHintBadge = true,
 }) => {
+  const resolvedKey = targetKey ?? date ?? '';
+  const resolvedBaseSize = baseSize ?? (isPageWide ? 56 : 42);
+
+  const resolvedBounds = useMemo(
+    () => ({
+      minX: bounds?.minX ?? PLACED_STICKER_BOUNDS.MIN_X,
+      maxX: bounds?.maxX ?? PLACED_STICKER_BOUNDS.MAX_X,
+      minY: bounds?.minY ?? PLACED_STICKER_BOUNDS.MIN_Y,
+      maxY: bounds?.maxY ?? PLACED_STICKER_BOUNDS.MAX_Y,
+      minScale: bounds?.minScale ?? PLACED_STICKER_BOUNDS.MIN_SCALE,
+      maxScale: bounds?.maxScale ?? PLACED_STICKER_BOUNDS.MAX_SCALE,
+    }),
+    [bounds]
+  );
+
   const layerRef = useRef<HTMLDivElement | null>(null);
   const dragSessionRef = useRef<DragSession | null>(null);
   const draftRef = useRef<DraftTransform | null>(null);
@@ -162,7 +197,7 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
         SoundSynthesizer.playClickSound();
-        onRemoveSticker(date, selectedInstanceId);
+        onRemoveSticker(resolvedKey, selectedInstanceId);
         onSelectInstance(null);
       }
     };
@@ -171,7 +206,7 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [hasSelectedInLayer, selectedInstanceId, date, onRemoveSticker, onSelectInstance]);
+  }, [hasSelectedInLayer, selectedInstanceId, resolvedKey, onRemoveSticker, onSelectInstance]);
 
   const setDraft = useCallback((next: DraftTransform | null) => {
     draftRef.current = next;
@@ -203,7 +238,7 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
       const centerClientX = layerRect.left + (sticker.x / 100) * layerRect.width;
       const centerClientY = layerRect.top + (sticker.y / 100) * layerRect.height;
       const startRadius = Math.max(
-        12,
+        14,
         Math.hypot(e.clientX - centerClientX, e.clientY - centerClientY)
       );
       const startAngleDeg =
@@ -229,6 +264,7 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
 
       setDraft({
         instanceId: sticker.instanceId,
+        mode,
         x: sticker.x,
         y: sticker.y,
         scale: sticker.scale,
@@ -256,19 +292,16 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
         const nextCenterY = e.clientY - session.offsetPxY;
         const rawX = ((nextCenterX - session.layerRect.left) / session.layerRect.width) * 100;
         const rawY = ((nextCenterY - session.layerRect.top) / session.layerRect.height) * 100;
-        const nextX = round1(
-          clamp(rawX, INTERACTIVE_STICKER_LIMITS.MIN_X, INTERACTIVE_STICKER_LIMITS.MAX_X)
-        );
-        const nextY = round1(
-          clamp(rawY, INTERACTIVE_STICKER_LIMITS.MIN_Y, INTERACTIVE_STICKER_LIMITS.MAX_Y)
-        );
+        const nextX = round1(clamp(rawX, resolvedBounds.minX, resolvedBounds.maxX));
+        const nextY = round1(clamp(rawY, resolvedBounds.minY, resolvedBounds.maxY));
 
-        if (Math.abs(nextX - session.startX) >= 0.3 || Math.abs(nextY - session.startY) >= 0.3) {
+        if (Math.abs(nextX - session.startX) >= 0.2 || Math.abs(nextY - session.startY) >= 0.2) {
           session.hasMoved = true;
         }
 
         setDraft({
           instanceId: session.instanceId,
+          mode: 'move',
           x: nextX,
           y: nextY,
           scale: session.startScale,
@@ -284,11 +317,7 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
         );
         const ratio = currentRadius / session.startRadius;
         const nextScale = round2(
-          clamp(
-            session.startScale * ratio,
-            INTERACTIVE_STICKER_LIMITS.MIN_SCALE,
-            INTERACTIVE_STICKER_LIMITS.MAX_SCALE
-          )
+          clamp(session.startScale * ratio, resolvedBounds.minScale, resolvedBounds.maxScale)
         );
 
         if (Math.abs(nextScale - session.startScale) >= 0.01) {
@@ -297,6 +326,7 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
 
         setDraft({
           instanceId: session.instanceId,
+          mode: 'resize',
           x: session.startX,
           y: session.startY,
           scale: nextScale,
@@ -318,6 +348,7 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
 
         setDraft({
           instanceId: session.instanceId,
+          mode: 'rotate',
           x: session.startX,
           y: session.startY,
           scale: session.startScale,
@@ -325,7 +356,7 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
         });
       }
     },
-    [setDraft]
+    [resolvedBounds, setDraft]
   );
 
   const endSession = useCallback(
@@ -348,22 +379,22 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
 
       if (commit && session.hasMoved && finalDraft && finalDraft.instanceId === session.instanceId) {
         if (session.mode === 'move') {
-          onUpdateSticker(date, session.instanceId, {
+          onUpdateSticker(resolvedKey, session.instanceId, {
             x: finalDraft.x,
             y: finalDraft.y,
           });
         } else if (session.mode === 'resize') {
-          onUpdateSticker(date, session.instanceId, {
+          onUpdateSticker(resolvedKey, session.instanceId, {
             scale: finalDraft.scale,
           });
         } else if (session.mode === 'rotate') {
-          onUpdateSticker(date, session.instanceId, {
+          onUpdateSticker(resolvedKey, session.instanceId, {
             rotation: finalDraft.rotation,
           });
         }
       }
     },
-    [date, onUpdateSticker, setDraft]
+    [resolvedKey, onUpdateSticker, setDraft]
   );
 
   if (stickers.length === 0) {
@@ -373,7 +404,9 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
   return (
     <div
       ref={layerRef}
-      className={`mochi-sticker-canvas ${hasSelectedInLayer ? 'has-selection' : ''}`.trim()}
+      className={`mochi-sticker-canvas ${isPageWide ? 'is-page-wide' : ''} ${
+        hasSelectedInLayer ? 'has-selection' : ''
+      } ${className}`.trim()}
       aria-label="ชั้นสติกเกอร์ตกแต่ง"
     >
       {stickers.map((sticker) => {
@@ -383,7 +416,7 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
         const activeY = isDrafting ? draftTransform.y : sticker.y;
         const activeScale = isDrafting ? draftTransform.scale : sticker.scale;
         const activeRotation = isDrafting ? draftTransform.rotation : sticker.rotation;
-        const invScale = activeScale > 0 ? round2(1 / activeScale) : 1;
+        const visualSize = Math.max(18, round1(resolvedBaseSize * activeScale));
         const meta = MOCHI_STICKER_META[sticker.stickerId];
 
         return (
@@ -392,16 +425,13 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
             className={`mochi-placed-sticker ${isSelected ? 'is-selected' : ''} ${
               isDrafting ? 'is-dragging' : ''
             }`.trim()}
-            style={
-              {
-                left: `${activeX}%`,
-                top: `${activeY}%`,
-                width: `${baseSize}px`,
-                height: `${baseSize}px`,
-                transform: `translate(-50%, -50%) rotate(${activeRotation}deg) scale(${activeScale})`,
-                '--mochi-inv-scale': String(invScale),
-              } as React.CSSProperties
-            }
+            style={{
+              left: `${activeX}%`,
+              top: `${activeY}%`,
+              width: `${visualSize}px`,
+              height: `${visualSize}px`,
+              transform: `translate(-50%, -50%) rotate(${activeRotation}deg)`,
+            }}
             onPointerDown={(e) => beginSession('move', sticker, e)}
             onPointerMove={handlePointerMove}
             onPointerUp={(e) => endSession(e, true)}
@@ -438,7 +468,7 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
           >
             <MochiSticker
               id={sticker.stickerId}
-              size={baseSize}
+              size={visualSize}
               decorative
               className="mochi-placed-sticker-img"
             />
@@ -458,7 +488,7 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
                   onPointerCancel={(e) => endSession(e, false)}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <RotateCw size={11} strokeWidth={2.6} />
+                  <RotateCw size={12} strokeWidth={2.6} />
                 </button>
 
                 {/* Top-Right Delete Button */}
@@ -473,18 +503,18 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
                   onClick={(e) => {
                     e.stopPropagation();
                     SoundSynthesizer.playClickSound();
-                    onRemoveSticker(date, sticker.instanceId);
+                    onRemoveSticker(resolvedKey, sticker.instanceId);
                     onSelectInstance(null);
                   }}
                 >
-                  <X size={11} strokeWidth={2.8} />
+                  <X size={12} strokeWidth={2.8} />
                 </button>
 
                 {/* Bottom-Right Corner Resize Handle */}
                 <button
                   type="button"
                   className="mochi-sticker-handle mochi-sticker-handle-resize"
-                  title="ลากเพื่อย่อ-ขยาย"
+                  title="ลากเพื่อย่อ-ขยาย (สูงสุด 5 เท่า)"
                   aria-label="ลากเพื่อย่อ-ขยายสติกเกอร์"
                   onPointerDown={(e) => beginSession('resize', sticker, e)}
                   onPointerMove={handlePointerMove}
@@ -492,10 +522,23 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
                   onPointerCancel={(e) => endSession(e, false)}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <span aria-hidden="true" style={{ fontSize: '10px', lineHeight: 1 }}>
+                  <span aria-hidden="true" style={{ fontSize: '11px', lineHeight: 1 }}>
                     ⤡
                   </span>
                 </button>
+
+                {/* Live scale / rotation readout badge while resizing or rotating */}
+                {isDrafting && (draftTransform.mode === 'resize' || draftTransform.mode === 'rotate') && (
+                  <span
+                    className="mochi-sticker-transform-badge"
+                    style={{ transform: `translateX(-50%) rotate(${-activeRotation}deg)` }}
+                    aria-hidden="true"
+                  >
+                    {draftTransform.mode === 'resize'
+                      ? `${activeScale.toFixed(1)}×`
+                      : `${activeRotation}°`}
+                  </span>
+                )}
               </>
             )}
           </div>
@@ -505,7 +548,7 @@ export const InteractiveStickerLayer: React.FC<InteractiveStickerLayerProps> = (
       {/* Floating Helpful Hint Pill when a sticker in this canvas is selected */}
       {hasSelectedInLayer && showHintBadge && (
         <div className="mochi-sticker-selected-hint" role="status" aria-live="polite">
-          ลากย้าย • มุมล่างย่อ-ขยาย • ด้านบนหมุน
+          ลากย้ายอิสระ • มุมล่างย่อ-ขยาย (สูงสุด 5×) • ด้านบนหมุน • Delete เพื่อลบ
         </div>
       )}
     </div>

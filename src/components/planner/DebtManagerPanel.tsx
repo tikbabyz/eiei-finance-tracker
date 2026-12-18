@@ -8,19 +8,77 @@ import {
   Trash2,
   CheckCircle2,
   Calendar,
+  CalendarRange,
   Percent,
   ChevronDown,
   ChevronUp,
   Banknote,
+  Store,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
-import { DebtItem } from '../../types/debt';
+import {
+  DebtItem,
+  DebtMonthlyScheduleItem,
+  getDebtPaymentForMonth,
+  getNextUnpaidScheduleItem,
+} from '../../types/debt';
 import { DEBT_TYPE_META, DebtFormModal } from './DebtFormModal';
-import { round2 } from '../../utils/dateUtils';
+import { getCurrentMonthString, round2 } from '../../utils/dateUtils';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+
+const THAI_SHORT_MONTHS = [
+  'ม.ค.',
+  'ก.พ.',
+  'มี.ค.',
+  'เม.ย.',
+  'พ.ค.',
+  'มิ.ย.',
+  'ก.ค.',
+  'ส.ค.',
+  'ก.ย.',
+  'ต.ค.',
+  'พ.ย.',
+  'ธ.ค.',
+] as const;
+
+function formatShortMonthAD(monthStr: string): string {
+  const [y, m] = monthStr.split('-');
+  const idx = Number.parseInt(m ?? '1', 10) - 1;
+  return `${THAI_SHORT_MONTHS[idx] ?? m} ${y}`;
+}
+
+function getPreviewScheduleItems(
+  schedule: DebtMonthlyScheduleItem[],
+  currentMonth: string
+): { items: DebtMonthlyScheduleItem[]; remainingExtra: number } {
+  const sorted = [...schedule]
+    .filter((item) => item.amount > 0)
+    .sort((a, b) => a.month.localeCompare(b.month));
+
+  if (sorted.length <= 3) {
+    return { items: sorted, remainingExtra: 0 };
+  }
+
+  // Prefer starting at the earliest unpaid item, or current month, so upcoming bills are front and center
+  const firstUnpaidIdx = sorted.findIndex((item) => !item.isPaid);
+  const startIdx =
+    firstUnpaidIdx >= 0
+      ? Math.max(0, Math.min(firstUnpaidIdx, sorted.length - 3))
+      : Math.max(
+          0,
+          Math.min(
+            sorted.findIndex((item) => item.month >= currentMonth),
+            sorted.length - 3
+          )
+        );
+  const safeStart = startIdx < 0 ? Math.max(0, sorted.length - 3) : startIdx;
+  const items = sorted.slice(safeStart, safeStart + 3);
+  const remainingExtra = Math.max(0, sorted.length - (safeStart + items.length));
+  return { items, remainingExtra };
+}
 
 interface PaymentPromptFormProps {
   debt: DebtItem;
@@ -29,8 +87,27 @@ interface PaymentPromptFormProps {
 }
 
 const PaymentPromptForm: React.FC<PaymentPromptFormProps> = ({ debt, onClose, onRecord }) => {
-  const defaultAmount =
-    debt.monthlyPayment > 0
+  const isVariable = debt.paymentMode === 'variable';
+  const unpaidScheduleItems = useMemo(
+    () =>
+      [...(debt.monthlySchedule ?? [])]
+        .filter((item) => !item.isPaid && item.amount > 0)
+        .sort((a, b) => a.month.localeCompare(b.month)),
+    [debt.monthlySchedule]
+  );
+
+  const initialNextItem = useMemo(
+    () => (isVariable ? getNextUnpaidScheduleItem(debt) ?? unpaidScheduleItems[0] : undefined),
+    [isVariable, debt, unpaidScheduleItems]
+  );
+
+  const [selectedScheduleMonth, setSelectedScheduleMonth] = useState<string>(
+    initialNextItem?.month ?? ''
+  );
+
+  const defaultAmount = initialNextItem
+    ? initialNextItem.amount
+    : debt.monthlyPayment > 0
       ? Math.min(debt.monthlyPayment, debt.remainingBalance)
       : debt.remainingBalance;
 
@@ -41,6 +118,14 @@ const PaymentPromptForm: React.FC<PaymentPromptFormProps> = ({ debt, onClose, on
 
   const parsedAmount = Number.parseFloat(amount) || 0;
   const nextRemaining = Math.max(0, round2(debt.remainingBalance - parsedAmount));
+
+  const handleSelectMonth = (monthStr: string) => {
+    setSelectedScheduleMonth(monthStr);
+    const matched = unpaidScheduleItems.find((item) => item.month === monthStr);
+    if (matched) {
+      setAmount(String(round2(matched.amount)));
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +140,9 @@ const PaymentPromptForm: React.FC<PaymentPromptFormProps> = ({ debt, onClose, on
     setIsSubmitting(true);
     SoundSynthesizer.playCoinSound();
     try {
-      const ok = await onRecord(debt.id, val, alsoLogExpense);
+      const targetMonth =
+        isVariable && selectedScheduleMonth ? selectedScheduleMonth : undefined;
+      const ok = await onRecord(debt.id, val, alsoLogExpense, targetMonth);
       if (ok) onClose();
     } finally {
       setIsSubmitting(false);
@@ -88,13 +175,65 @@ const PaymentPromptForm: React.FC<PaymentPromptFormProps> = ({ debt, onClose, on
           border: '1px solid var(--border-color)',
         }}
       >
-        <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.95rem' }}>
-          {debt.name}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+          <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.95rem' }}>
+            {debt.name}
+          </span>
+          {debt.provider && (
+            <span
+              style={{
+                fontSize: '0.7rem',
+                fontWeight: 600,
+                padding: '0.1rem 0.48rem',
+                borderRadius: 'var(--radius-pill)',
+                backgroundColor: 'var(--color-primary-bg)',
+                color: 'var(--color-primary)',
+              }}
+            >
+              {debt.provider}
+            </span>
+          )}
         </div>
-        <div className="stat-number" style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-          ยอดคงเหลือปัจจุบัน: <strong style={{ color: 'var(--color-expense)' }}>฿{debt.remainingBalance.toLocaleString('th-TH')}</strong> · ค่างวดปกติ ฿{debt.monthlyPayment.toLocaleString('th-TH')}/เดือน
+        <div
+          className="stat-number"
+          style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}
+        >
+          ยอดคงเหลือปัจจุบัน:{' '}
+          <strong style={{ color: 'var(--color-expense)' }}>
+            ฿{debt.remainingBalance.toLocaleString('th-TH')}
+          </strong>{' '}
+          {isVariable
+            ? `· เหลือ ${unpaidScheduleItems.length} งวดในตาราง`
+            : `· ค่างวดปกติ ฿${debt.monthlyPayment.toLocaleString('th-TH')}/เดือน`}
         </div>
       </div>
+
+      {/* Exact-Month Picker for Variable Monthly Schedule Debts */}
+      {isVariable && unpaidScheduleItems.length > 0 && (
+        <div>
+          <label
+            htmlFor="debt-pay-month"
+            className="form-label"
+            style={{ display: 'block', marginBottom: '0.4rem' }}
+          >
+            เลือกงวดเดือนที่ชำระ <span style={{ color: 'var(--color-expense)' }}>*</span>
+          </label>
+          <select
+            id="debt-pay-month"
+            value={selectedScheduleMonth}
+            onChange={(e) => handleSelectMonth(e.target.value)}
+            className="input-field stat-number"
+            style={{ fontWeight: 600 }}
+          >
+            {unpaidScheduleItems.map((item) => (
+              <option key={item.month} value={item.month}>
+                {formatShortMonthAD(item.month)} — ฿{item.amount.toLocaleString('th-TH')}
+                {item.note ? ` (${item.note})` : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div>
         <label
@@ -117,9 +256,14 @@ const PaymentPromptForm: React.FC<PaymentPromptFormProps> = ({ debt, onClose, on
           style={{ fontSize: '1.15rem', fontWeight: 700 }}
         />
         {parsedAmount > 0 && (
-          <p className="stat-number" style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>
+          <p
+            className="stat-number"
+            style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}
+          >
             ยอดคงเหลือหลังชำระ:{' '}
-            <strong style={{ color: nextRemaining === 0 ? 'var(--color-income)' : 'var(--text-primary)' }}>
+            <strong
+              style={{ color: nextRemaining === 0 ? 'var(--color-income)' : 'var(--text-primary)' }}
+            >
               ฿{nextRemaining.toLocaleString('th-TH')}
               {nextRemaining === 0 ? ' (ปิดยอดครบสมบูรณ์!)' : ''}
             </strong>
@@ -178,6 +322,7 @@ const PaymentPromptForm: React.FC<PaymentPromptFormProps> = ({ debt, onClose, on
 
 export const DebtManagerPanel: React.FC = () => {
   const { debts, deleteDebt, recordDebtPayment } = useFinance();
+  const currentMonth = getCurrentMonthString();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingDebt, setEditingDebt] = useState<DebtItem | null>(null);
@@ -204,13 +349,25 @@ export const DebtManagerPanel: React.FC = () => {
       activeDebts.reduce((sum, d) => sum + d.remainingBalance, 0)
     );
     const totalMonthly = round2(
-      activeDebts.reduce((sum, d) => sum + d.monthlyPayment, 0)
+      activeDebts.reduce((sum, d) => {
+        if (d.paymentMode === 'variable') {
+          const info = getDebtPaymentForMonth(d, currentMonth);
+          return sum + (info.scheduled && !info.isPaid ? info.amount : 0);
+        }
+        return sum + d.monthlyPayment;
+      }, 0)
     );
     const zeroPercentDebts = activeDebts.filter(
       (d) => d.isZeroPercent || d.debtType === 'installment_0'
     );
     const zeroPercentMonthly = round2(
-      zeroPercentDebts.reduce((sum, d) => sum + d.monthlyPayment, 0)
+      zeroPercentDebts.reduce((sum, d) => {
+        if (d.paymentMode === 'variable') {
+          const info = getDebtPaymentForMonth(d, currentMonth);
+          return sum + (info.scheduled && !info.isPaid ? info.amount : 0);
+        }
+        return sum + d.monthlyPayment;
+      }, 0)
     );
 
     return {
@@ -220,7 +377,7 @@ export const DebtManagerPanel: React.FC = () => {
       zeroPercentMonthly,
       zeroPercentCount: zeroPercentDebts.length,
     };
-  }, [activeDebts]);
+  }, [activeDebts, currentMonth]);
 
   const handleConfirmDelete = async () => {
     if (!deletingDebt) return;
@@ -235,10 +392,24 @@ export const DebtManagerPanel: React.FC = () => {
 
   const renderDebtCard = (debt: DebtItem, isPaidOff = false) => {
     const typeMeta = DEBT_TYPE_META[debt.debtType] ?? DEBT_TYPE_META.other;
-    const isZero = debt.isZeroPercent || debt.debtType === 'installment_0' || debt.interestRateAPR === 0;
+    const isVariable = debt.paymentMode === 'variable';
+    const isZero =
+      debt.isZeroPercent || debt.debtType === 'installment_0' || debt.interestRateAPR === 0;
     const paidAmount = Math.max(0, round2(debt.totalAmount - debt.remainingBalance));
     const paidPct =
       debt.totalAmount > 0 ? Math.min(100, Math.round((paidAmount / debt.totalAmount) * 100)) : 100;
+
+    const nextUnpaidItem = isVariable ? getNextUnpaidScheduleItem(debt) : undefined;
+    const currentMonthInfo = isVariable ? getDebtPaymentForMonth(debt, currentMonth) : null;
+    const previewSchedule = isVariable
+      ? getPreviewScheduleItems(debt.monthlySchedule ?? [], currentMonth)
+      : null;
+
+    const displayMonthlyAmount = isVariable
+      ? currentMonthInfo && currentMonthInfo.scheduled && !currentMonthInfo.isPaid
+        ? currentMonthInfo.amount
+        : (nextUnpaidItem?.amount ?? debt.monthlyPayment)
+      : debt.monthlyPayment;
 
     const estimatedRemainingMonths =
       debt.remainingMonths !== undefined
@@ -270,7 +441,7 @@ export const DebtManagerPanel: React.FC = () => {
           }}
         >
           <div style={{ minWidth: 0, flex: '1 1 220px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
               <h3
                 style={{
                   fontSize: '1rem',
@@ -294,6 +465,45 @@ export const DebtManagerPanel: React.FC = () => {
               >
                 {typeMeta.label}
               </span>
+
+              {debt.provider && (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.22rem',
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    padding: '0.14rem 0.52rem',
+                    borderRadius: 'var(--radius-pill)',
+                    backgroundColor: 'var(--bg-surface-2)',
+                    border: '1px solid var(--border-color)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  <Store size={11} />
+                  {debt.provider}
+                </span>
+              )}
+
+              {isVariable && (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.2rem',
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    padding: '0.14rem 0.52rem',
+                    borderRadius: 'var(--radius-pill)',
+                    backgroundColor: 'color-mix(in srgb, #ee4d2d 13%, transparent)',
+                    color: '#ee4d2d',
+                  }}
+                >
+                  <CalendarRange size={11} />
+                  ยอดไม่เท่ากัน
+                </span>
+              )}
 
               <span
                 className="stat-number"
@@ -397,6 +607,79 @@ export const DebtManagerPanel: React.FC = () => {
           </div>
         </div>
 
+        {/* 3-Month Upcoming Schedule Preview Strip for Variable Debts */}
+        {isVariable && previewSchedule && previewSchedule.items.length > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.4rem',
+              padding: '0.52rem 0.7rem',
+              borderRadius: '10px',
+              backgroundColor: 'var(--bg-surface-2)',
+              border: '1px dashed var(--border-color)',
+            }}
+            aria-label="ตารางยอดผ่อน 3 เดือนข้างหน้า"
+          >
+            <span
+              style={{
+                fontSize: '0.72rem',
+                fontWeight: 600,
+                color: 'var(--text-muted)',
+                marginRight: '0.15rem',
+              }}
+            >
+              ตารางบิล:
+            </span>
+            {previewSchedule.items.map((item) => (
+              <span
+                key={item.month}
+                className="stat-number"
+                title={item.note || undefined}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.24rem',
+                  padding: '0.16rem 0.52rem',
+                  borderRadius: 'var(--radius-pill)',
+                  fontSize: '0.74rem',
+                  fontWeight: 600,
+                  backgroundColor: item.isPaid
+                    ? 'var(--color-income-bg)'
+                    : item.month === currentMonth
+                      ? 'color-mix(in srgb, #ee4d2d 13%, transparent)'
+                      : 'var(--surface-1)',
+                  border: '1px solid var(--border-subtle)',
+                  color: item.isPaid
+                    ? 'var(--color-income)'
+                    : item.month === currentMonth
+                      ? '#ee4d2d'
+                      : 'var(--text-primary)',
+                  opacity: item.isPaid ? 0.72 : 1,
+                  textDecoration: item.isPaid ? 'line-through' : 'none',
+                }}
+              >
+                {item.isPaid && <CheckCircle2 size={11} />}
+                <span>{formatShortMonthAD(item.month)}:</span>
+                <strong>฿{item.amount.toLocaleString('th-TH')}</strong>
+              </span>
+            ))}
+            {previewSchedule.remainingExtra > 0 && (
+              <span
+                style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  color: 'var(--text-muted)',
+                  paddingLeft: '0.15rem',
+                }}
+              >
+                +{previewSchedule.remainingExtra} เดือน
+              </span>
+            )}
+          </div>
+        )}
+
         {/* Balance & Monthly Payment Progress */}
         <div>
           <div
@@ -426,9 +709,13 @@ export const DebtManagerPanel: React.FC = () => {
             </div>
 
             <div className="stat-number" style={{ fontSize: '0.875rem', color: 'var(--text-primary)' }}>
-              <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>ค่างวด: </span>
-              <strong>฿{debt.monthlyPayment.toLocaleString('th-TH')}</strong>
-              <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>/เดือน</span>
+              <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                {isVariable ? 'งวดถัดไป: ' : 'ค่างวด: '}
+              </span>
+              <strong>฿{displayMonthlyAmount.toLocaleString('th-TH')}</strong>
+              {!isVariable && (
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>/เดือน</span>
+              )}
             </div>
           </div>
 
@@ -473,7 +760,7 @@ export const DebtManagerPanel: React.FC = () => {
             จัดการหนี้สิน &amp; รายการผ่อนชำระ
           </h2>
           <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-            ติดตามยอดหนี้คงเหลือ งวดผ่อน 0% และวันครบกำหนดชำระ พร้อมเชื่อมต่อกับปฏิทินและที่ปรึกษาปลดหนี้
+            ติดตามยอดหนี้คงเหลือ งวดผ่อน 0% บิล Shopee / TikTok PayLater ที่ยอดไม่เท่ากันแต่ละเดือน และวันครบกำหนดชำระ
           </p>
         </div>
 
@@ -511,7 +798,7 @@ export const DebtManagerPanel: React.FC = () => {
         </Card>
 
         <Card padding="sm">
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>ค่างวดรวมต่อเดือน</span>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>ค่างวดรวมเดือนนี้</span>
           <div
             className="stat-number"
             style={{
@@ -524,12 +811,12 @@ export const DebtManagerPanel: React.FC = () => {
             ฿{kpi.totalMonthly.toLocaleString('th-TH')}
           </div>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            รวมทุกสินเชื่อ บัตรเครดิต และผ่อนชำระ
+            รวมทุกสินเชื่อ บัตรเครดิต และ PayLater
           </span>
         </Card>
 
         <Card padding="sm">
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>ยอดผ่อน 0% ต่อเดือน</span>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>ยอดผ่อน 0% เดือนนี้</span>
           <div
             className="stat-number"
             style={{
@@ -579,8 +866,8 @@ export const DebtManagerPanel: React.FC = () => {
             <h3 style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 0.25rem 0' }}>
               ยังไม่มีรายการหนี้สินหรือผ่อนชำระ
             </h3>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, maxWidth: '420px' }}>
-              เพิ่มรายการผ่อน 0% บัตรเครดิต หรือสินเชื่อต่างๆ เพื่อให้ระบบช่วยเตือนวันครบกำหนดและจำลองแผนปิดหนี้ Snowball vs Avalanche
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, maxWidth: '440px' }}>
+              เพิ่มรายการผ่อน 0% บิล Shopee SPayLater / TikTok PayLater บัตรเครดิต หรือสินเชื่อต่างๆ เพื่อให้ระบบช่วยเตือนวันครบกำหนดและจำลองแผนปิดหนี้
             </p>
           </div>
           <Button

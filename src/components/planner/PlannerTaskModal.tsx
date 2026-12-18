@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { DateInput } from '../ui/DateInput';
 import { useFinance } from '../../context/FinanceContext';
 import { LifeCategory, PlannerTask, TaskPriority } from '../../types/planner';
 import { Category } from '../../types/category';
@@ -262,13 +263,12 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
           >
             วันที่ <span style={{ color: 'var(--color-expense)' }}>*</span>
           </label>
-          <input
+          <DateInput
             id="planner-task-date"
-            type="date"
             required
+            ariaLabel="วันที่แผนงาน"
             value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="input-field"
+            onChange={setDate}
           />
         </div>
 

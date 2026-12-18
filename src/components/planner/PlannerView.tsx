@@ -132,7 +132,7 @@ export function PlannerView() {
       tasks: plannerTasks,
       calendarItems: currentCalendar.items,
     });
-    downloadPlannerIcs(icsContent, `CPK_Mochi_Planner_${calendarMonth}.ics`);
+    downloadPlannerIcs(icsContent, `CPK_Finance_Planner_${calendarMonth}.ics`);
     addToast(
       `ส่งออกปฏิทิน .ics (${currentCalendar.label}) เรียบร้อย นำเข้า Apple / Google Calendar ได้ทันที`,
       'success'
@@ -208,7 +208,7 @@ export function PlannerView() {
                 letterSpacing: '-0.015em',
               }}
             >
-              Mochi Planner
+              CPK Planner
             </h1>
             <p
               style={{
@@ -251,7 +251,7 @@ export function PlannerView() {
         <div
           className="mochi-view-switcher"
           role="tablist"
-          aria-label="มุมมองสมุดวางแผน Mochi Planner"
+          aria-label="มุมมองสมุดวางแผน CPK Planner"
         >
           {tabs.map((tab, idx) => {
             const isActive = activeSubTab === tab.key;
@@ -343,7 +343,7 @@ export function PlannerView() {
                     จัดการหนี้สิน &amp; ค่างวดผ่อนชำระ
                   </h2>
                   <p style={{ margin: '0.12rem 0 0 0', fontSize: '0.76rem', color: 'var(--mochi-ink-soft)' }}>
-                    ติดตามยอดคงเหลือและวันครบกำหนดงวดผ่อนที่จะแสดงอัตโนมัติบนปฏิทิน Mochi
+                    ติดตามยอดคงเหลือและวันครบกำหนดงวดผ่อนที่จะแสดงอัตโนมัติบนปฏิทินวางแผน
                   </p>
                 </div>
               </div>

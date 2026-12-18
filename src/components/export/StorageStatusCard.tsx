@@ -263,15 +263,60 @@ export const StorageStatusCard: React.FC = () => {
         },
       ];
 
-      // 2 Sample Debts (including a ผ่อน 0% installment)
+      // 3 Sample Debts (Fixed Credit Card, ผ่อน 0%, and Shopee SPayLater Variable Monthly Schedule)
       const dueIn3Days = parseLocalDate(addDays(todayStr, 3)).getDate();
+      const dueIn4Days = parseLocalDate(addDays(todayStr, 4)).getDate();
       const dueIn5Days = parseLocalDate(addDays(todayStr, 5)).getDate();
+      const next1Month = stepMonth(currentMonth, 1);
+      const next2Month = stepMonth(currentMonth, 2);
 
       const demoDebts: DebtItem[] = [
         {
           id: generateId(),
+          name: 'Shopee SPayLater (บิลรายเดือน)',
+          debtType: 'bnpl',
+          provider: 'Shopee SPayLater',
+          paymentMode: 'variable',
+          monthlySchedule: [
+            {
+              month: currentMonth,
+              amount: 2450,
+              isPaid: false,
+              note: 'หูฟังไร้สาย + เสื้อกันหนาว',
+            },
+            {
+              month: next1Month,
+              amount: 1800,
+              isPaid: false,
+              note: 'ของใช้ในบ้าน',
+            },
+            {
+              month: next2Month,
+              amount: 950,
+              isPaid: false,
+              note: 'งวดสุดท้าย',
+            },
+          ],
+          totalAmount: 5200,
+          remainingBalance: 5200,
+          interestRateAPR: 0,
+          monthlyPayment: 2450,
+          dueDayOfMonth: dueIn4Days,
+          remainingMonths: 3,
+          totalMonths: 3,
+          isZeroPercent: true,
+          isActive: true,
+          notes: 'ยอดไม่เท่ากันแต่ละเดือน ตัดบิลทุกเดือนผ่านแอป Shopee',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+        {
+          id: generateId(),
           name: 'บัตรเครดิต KBank Platinum',
           debtType: 'credit_card',
+          provider: 'KBank',
+          paymentMode: 'fixed',
+          monthlySchedule: [],
           totalAmount: 42000,
           remainingBalance: 24500,
           interestRateAPR: 16,
@@ -287,6 +332,9 @@ export const StorageStatusCard: React.FC = () => {
           id: generateId(),
           name: 'ผ่อน 0% MacBook Air (10 เดือน)',
           debtType: 'installment_0',
+          provider: 'บัตรเครดิต',
+          paymentMode: 'fixed',
+          monthlySchedule: [],
           totalAmount: 36000,
           remainingBalance: 21600,
           interestRateAPR: 0,

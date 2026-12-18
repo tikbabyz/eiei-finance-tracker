@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { Button } from '../ui/Button';
+import { DateInput } from '../ui/DateInput';
 import { Modal } from '../ui/Modal';
 import {
   LifeCategory,
@@ -636,13 +637,11 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                 >
                   <ChevronLeft size={15} />
                 </button>
-                <input
-                  type="date"
-                  aria-label="เลือกวันที่แผนประจำวัน"
+                <DateInput
+                  ariaLabel="เลือกวันที่แผนประจำวัน"
                   value={activeTargetDate}
-                  onChange={(e) => handlePickDate(e.target.value)}
-                  className="mochi-input"
-                  style={{ width: 'auto', padding: '0.3rem 0.55rem', fontSize: '0.78rem' }}
+                  onChange={handlePickDate}
+                  compact
                 />
                 <button
                   type="button"
