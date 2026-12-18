@@ -199,7 +199,7 @@ const QuickTransactionFormBody: React.FC<QuickTransactionFormBodyProps> = ({ pre
             fontSize: '0.9rem',
             fontWeight: 600,
             backgroundColor: type === 'expense' ? 'var(--color-expense)' : 'transparent',
-            color: type === 'expense' ? '#ffffff' : 'var(--text-secondary)',
+            color: type === 'expense' ? 'var(--text-on-primary)' : 'var(--text-secondary)',
             boxShadow: type === 'expense' ? 'var(--shadow-xs)' : 'none',
             transition: 'background-color 0.15s ease, color 0.15s ease',
           }}
@@ -223,7 +223,7 @@ const QuickTransactionFormBody: React.FC<QuickTransactionFormBodyProps> = ({ pre
             fontSize: '0.9rem',
             fontWeight: 600,
             backgroundColor: type === 'income' ? 'var(--color-income)' : 'transparent',
-            color: type === 'income' ? '#ffffff' : 'var(--text-secondary)',
+            color: type === 'income' ? 'var(--text-on-primary)' : 'var(--text-secondary)',
             boxShadow: type === 'income' ? 'var(--shadow-xs)' : 'none',
             transition: 'background-color 0.15s ease, color 0.15s ease',
           }}

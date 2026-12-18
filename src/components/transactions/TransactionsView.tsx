@@ -12,34 +12,35 @@ export const TransactionsView: React.FC = () => {
   const activeRecurringCount = recurringTransactions.filter((r) => r.isActive).length;
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       {/* Compact Transactions Action Header */}
       <div
         className="fintech-card"
         style={{
-          padding: '1rem 1.25rem',
+          padding: '1.1rem 1.4rem',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '0.85rem',
+          gap: '0.9rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
           <div
             style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '11px',
-              backgroundColor: 'var(--color-primary-bg)',
-              color: 'var(--color-primary)',
+              width: '42px',
+              height: '42px',
+              borderRadius: '14px',
+              backgroundColor: 'var(--accent-primary-soft)',
+              border: '1.5px solid var(--accent-primary-border)',
+              color: 'var(--accent-primary)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
             }}
           >
-            <ArrowLeftRight size={19} aria-hidden="true" />
+            <ArrowLeftRight size={20} aria-hidden="true" />
           </div>
           <div>
             <h2 style={{ fontSize: '1.08rem', fontWeight: 700, margin: 0 }}>

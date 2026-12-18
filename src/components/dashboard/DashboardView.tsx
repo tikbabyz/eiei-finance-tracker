@@ -11,7 +11,7 @@ import { BudgetMiniWidget } from '../budget/BudgetMiniWidget';
 
 export const DashboardView: React.FC = () => {
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column' }}>
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
       {/* 1. Time Period Filter Bar */}
       <TimeFilterBar />
 
@@ -25,7 +25,7 @@ export const DashboardView: React.FC = () => {
       </div>
 
       {/* 4. Action Row: Today Plan + Upcoming Bills */}
-      <div className="grid-charts" style={{ marginBottom: '1.25rem' }}>
+      <div className="grid-charts" style={{ marginBottom: '1.35rem' }}>
         <TodayPlanWidget />
         <UpcomingBillsStrip />
       </div>

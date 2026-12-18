@@ -244,7 +244,7 @@ export const SpendingDonutChart: React.FC = () => {
                   <path
                     key={seg.item.categoryId}
                     d={seg.path}
-                    fill={seg.item.color || '#94a3b8'}
+                    fill={seg.item.color || 'var(--text-muted)'}
                     role="button"
                     tabIndex={0}
                     aria-label={`${seg.item.categoryName} ${formatThb(seg.item.totalAmount)} (${seg.item.percentage}%)`}

@@ -11,11 +11,11 @@ import {
   Sun,
   Volume2,
   VolumeX,
-  Wallet,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { PwaInstallButton } from '../pwa/PwaInstaller';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+import { MochiSticker } from '../planner/MochiStickers';
 
 function formatSyncTime(isoString: string | null): string {
   if (!isoString) return '';
@@ -115,18 +115,7 @@ export const AppHeader: React.FC = () => {
         zIndex: 50,
       }}
     >
-      <div
-        className="app-header-container"
-        style={{
-          maxWidth: '1200px',
-          margin: '0 auto',
-          padding: '0.75rem 1.25rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.75rem',
-        }}
-      >
+      <div className="app-header-container">
         {/* Brand Identity */}
         <button
           type="button"
@@ -141,25 +130,25 @@ export const AppHeader: React.FC = () => {
             gap: '0.75rem',
             textAlign: 'left',
             borderRadius: 'var(--radius-md)',
-            padding: '0.15rem 0.25rem 0.15rem 0',
+            padding: '0.15rem 0.35rem 0.15rem 0',
           }}
         >
           <div
             style={{
-              width: '38px',
-              height: '38px',
-              minWidth: '38px',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--color-primary-gradient)',
+              width: '42px',
+              height: '42px',
+              minWidth: '42px',
+              borderRadius: '15px',
+              backgroundColor: 'var(--accent-primary-soft)',
+              border: '1.5px solid var(--accent-primary-border)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#ffffff',
-              boxShadow: 'var(--shadow-sm)',
+              boxShadow: '0 4px 12px -4px rgba(232, 114, 154, 0.34)',
               flexShrink: 0,
             }}
           >
-            <Wallet size={20} aria-hidden="true" />
+            <MochiSticker id="mochi_bear" size={30} decorative />
           </div>
 
           <div style={{ minWidth: 0 }}>

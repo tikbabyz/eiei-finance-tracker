@@ -185,7 +185,7 @@ export const Modal: React.FC<ModalProps> = ({
           margin: 'auto',
           backgroundColor: 'var(--bg-card)',
           borderRadius: 'var(--radius-xl)',
-          border: '1px solid var(--border-color)',
+          border: '1.5px solid var(--border-color)',
           boxShadow: 'var(--shadow-xl)',
           overflow: 'hidden',
           display: 'flex',
@@ -202,8 +202,8 @@ export const Modal: React.FC<ModalProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '0.75rem',
-            padding: '1.125rem 1.375rem',
-            borderBottom: '1px solid var(--border-subtle)',
+            padding: '1.15rem 1.4rem',
+            borderBottom: '1.5px dashed var(--border-color)',
             flexShrink: 0,
           }}
         >
@@ -249,8 +249,8 @@ export const Modal: React.FC<ModalProps> = ({
               alignItems: 'center',
               justifyContent: 'flex-end',
               gap: '0.625rem',
-              padding: '0.95rem 1.375rem',
-              borderTop: '1px solid var(--border-subtle)',
+              padding: '0.95rem 1.4rem',
+              borderTop: '1.5px solid var(--border-subtle)',
               backgroundColor: 'var(--bg-surface-2)',
               flexShrink: 0,
             }}

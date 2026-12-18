@@ -18,18 +18,18 @@ export interface CategoryFormModalProps {
 }
 
 const COLOR_PALETTE: Array<{ hex: string; label: string }> = [
-  { hex: '#ef4444', label: 'สีแดง' },
-  { hex: '#f97316', label: 'สีส้ม' },
-  { hex: '#f59e0b', label: 'สีเหลืองอำพัน' },
-  { hex: '#10b981', label: 'สีเขียวมรกต' },
-  { hex: '#06b6d4', label: 'สีฟ้าคราม' },
-  { hex: '#3b82f6', label: 'สีน้ำเงิน' },
-  { hex: '#4f46e5', label: 'สีครามเข้ม' },
-  { hex: '#8b5cf6', label: 'สีม่วง' },
-  { hex: '#ec4899', label: 'สีชมพู' },
-  { hex: '#14b8a6', label: 'สีเขียวน้ำทะเล' },
-  { hex: '#84cc16', label: 'สีเขียวมะนาว' },
-  { hex: '#64748b', label: 'สีเทาชนวน' },
+  { hex: '#dc5774', label: 'สีเบอร์รีคอรัล' },
+  { hex: '#e08d58', label: 'สีพีชคาราเมล' },
+  { hex: '#d48a28', label: 'สีน้ำผึ้งอำพัน' },
+  { hex: '#2d9f74', label: 'สีเขียวมิ้นต์เซจ' },
+  { hex: '#4aa89c', label: 'สีเขียวมัทฉะอมฟ้า' },
+  { hex: '#6c8cc4', label: 'สีฟ้าคอร์นฟลาวเวอร์' },
+  { hex: '#e8729a', label: 'สีสตรอว์เบอร์รีโรส' },
+  { hex: '#9b85d4', label: 'สีม่วงลาเวนเดอร์' },
+  { hex: '#e594b3', label: 'สีชมพูโมจิ' },
+  { hex: '#5c85c6', label: 'สีฟ้าพาสเทล' },
+  { hex: '#7ba65a', label: 'สีเขียวใบชา' },
+  { hex: '#8f756e', label: 'สีโกโก้อุ่น' },
 ];
 
 const EMOJI_PRESETS = [

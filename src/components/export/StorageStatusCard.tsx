@@ -351,7 +351,7 @@ export const StorageStatusCard: React.FC = () => {
           targetAmount: 150000,
           currentAmount: 55000,
           deadline: addDays(todayStr, 270),
-          color: '#10b981',
+          color: '#2d9f74',
           icon: 'Shield',
           notes: 'เก็บออมอัตโนมัติทุกวันเงินเดือนออก',
           createdAt: nowIso,

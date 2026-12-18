@@ -31,9 +31,9 @@ export const Badge: React.FC<BadgeProps> = ({
     alignItems: 'center',
     gap: '0.35rem',
     borderRadius: 'var(--radius-pill)',
-    fontWeight: 500,
+    fontWeight: 600,
     fontSize: isSm ? '0.75rem' : '0.8125rem',
-    padding: isSm ? '0.2rem 0.55rem' : '0.28rem 0.72rem',
+    padding: isSm ? '0.22rem 0.6rem' : '0.3rem 0.78rem',
     lineHeight: 1.25,
     whiteSpace: 'nowrap',
     transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
@@ -41,28 +41,31 @@ export const Badge: React.FC<BadgeProps> = ({
 
   let dynamicStyle: React.CSSProperties;
   let iconColor: string;
+  const isPrimaryToken =
+    color === 'var(--color-primary)' || color === 'var(--accent-primary)';
 
   if (variant === 'filled') {
+    const filledTextColor = isPrimaryToken ? 'var(--text-on-primary)' : '#ffffff';
     dynamicStyle = {
       backgroundColor: color,
-      color: '#ffffff',
+      color: filledTextColor,
       border: '1px solid transparent',
     };
-    iconColor = '#ffffff';
+    iconColor = filledTextColor;
   } else if (variant === 'outline') {
     dynamicStyle = {
       backgroundColor: 'transparent',
       borderColor: color,
-      borderWidth: '1px',
+      borderWidth: '1.25px',
       borderStyle: 'solid',
       color,
     };
     iconColor = color;
   } else {
     dynamicStyle = {
-      backgroundColor: `color-mix(in srgb, ${color} 12%, transparent)`,
+      backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`,
       color,
-      border: `1px solid color-mix(in srgb, ${color} 28%, transparent)`,
+      border: `1px solid color-mix(in srgb, ${color} 30%, transparent)`,
     };
     iconColor = color;
   }
