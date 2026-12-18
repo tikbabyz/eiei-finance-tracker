@@ -37,6 +37,7 @@ import { CreateDebtDTO, DebtItem, UpdateDebtDTO } from '../types/debt';
 import {
   CreatePlannerTaskDTO,
   MochiStickerId,
+  PlacedSticker,
   PlannerJournalState,
   PlannerTask,
   UpdatePlannerTaskDTO,
@@ -202,6 +203,23 @@ export interface FinanceContextType {
   deleteMonthPriority: (month: string, priorityId: string) => boolean;
   toggleDaySticker: (date: string, stickerId: MochiStickerId) => boolean;
   clearDayStickers: (date: string) => boolean;
+  addPlacedSticker: (
+    date: string,
+    stickerId: MochiStickerId,
+    initial?: Partial<Pick<PlacedSticker, 'x' | 'y' | 'scale' | 'rotation'>>
+  ) => boolean;
+  updatePlacedSticker: (
+    date: string,
+    instanceId: string,
+    patch: Partial<Pick<PlacedSticker, 'x' | 'y' | 'scale' | 'rotation'>>
+  ) => boolean;
+  removePlacedSticker: (date: string, instanceId: string) => boolean;
+  movePlacedStickerToDate: (
+    fromDate: string,
+    toDate: string,
+    instanceId: string,
+    nextPos?: { x: number; y: number }
+  ) => boolean;
 
   // Salary Plan Actions
   saveSalaryPlan: (settings: SalaryPlanSettingsInput) => Promise<boolean>;
@@ -317,7 +335,8 @@ function hasLocalUserData(): boolean {
   const journal = PlannerJournalRepository.getState();
   if (
     Object.keys(journal.monthlyNotes).length > 0 ||
-    Object.keys(journal.dayStickers).length > 0
+    Object.keys(journal.dayStickers).length > 0 ||
+    Object.keys(journal.placedStickers).length > 0
   ) {
     return true;
   }
@@ -1344,6 +1363,80 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [addToast, scheduleCloudPush]
   );
 
+  const addPlacedSticker = useCallback(
+    (
+      date: string,
+      stickerId: MochiStickerId,
+      initial?: Partial<Pick<PlacedSticker, 'x' | 'y' | 'scale' | 'rotation'>>
+    ): boolean => {
+      const result = PlannerJournalRepository.addPlacedSticker(date, stickerId, initial);
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'warning', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const updatePlacedSticker = useCallback(
+    (
+      date: string,
+      instanceId: string,
+      patch: Partial<Pick<PlacedSticker, 'x' | 'y' | 'scale' | 'rotation'>>
+    ): boolean => {
+      const result = PlannerJournalRepository.updatePlacedSticker(date, instanceId, patch);
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const removePlacedSticker = useCallback(
+    (date: string, instanceId: string): boolean => {
+      const result = PlannerJournalRepository.removePlacedSticker(date, instanceId);
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const movePlacedStickerToDate = useCallback(
+    (
+      fromDate: string,
+      toDate: string,
+      instanceId: string,
+      nextPos?: { x: number; y: number }
+    ): boolean => {
+      const result = PlannerJournalRepository.movePlacedStickerToDate(
+        fromDate,
+        toDate,
+        instanceId,
+        nextPos
+      );
+      if (result.success) {
+        setPlannerJournal(result.data);
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'warning', 4000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
   // 14. Salary Plan & Advice Actions
   const saveSalaryPlan = useCallback(
     async (settings: SalaryPlanSettingsInput): Promise<boolean> => {
@@ -1817,6 +1910,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         deleteMonthPriority,
         toggleDaySticker,
         clearDayStickers,
+        addPlacedSticker,
+        updatePlacedSticker,
+        removePlacedSticker,
+        movePlacedStickerToDate,
         saveSalaryPlan,
         applySalaryAdviceToBudget,
         calculateAverageMonthlyIncome,

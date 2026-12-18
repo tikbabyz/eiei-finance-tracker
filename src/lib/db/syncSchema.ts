@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import {
   DEFAULT_PLANNER_JOURNAL_STATE,
+  PlacedStickerSchema,
   PlannerJournalStateSchema,
+  type PlacedSticker,
   type PlannerJournalState,
 } from '../../types/planner';
 
@@ -196,6 +198,9 @@ export type SyncSensorySettings = z.infer<typeof SyncSensorySettingsSchema>;
 
 export const SyncThemeSchema = z.enum(['light', 'dark']);
 export type SyncTheme = z.infer<typeof SyncThemeSchema>;
+
+export const SyncPlacedStickerSchema = PlacedStickerSchema;
+export type SyncPlacedSticker = PlacedSticker;
 
 export const SyncPlannerJournalSchema = PlannerJournalStateSchema;
 export type SyncPlannerJournal = PlannerJournalState;

@@ -199,6 +199,63 @@ export const MochiStickerIdSchema = z.enum(MOCHI_STICKER_IDS);
 export type MochiStickerId = z.infer<typeof MochiStickerIdSchema>;
 
 export const MAX_STICKERS_PER_DAY = 4;
+export const MAX_PLACED_STICKERS_PER_DAY = 8;
+
+export const PLACED_STICKER_BOUNDS = {
+  MIN_X: 0,
+  MAX_X: 100,
+  MIN_Y: 0,
+  MAX_Y: 100,
+  MIN_SCALE: 0.45,
+  MAX_SCALE: 2.8,
+  MIN_ROTATION: -180,
+  MAX_ROTATION: 180,
+} as const;
+
+export const PlacedStickerSchema = z.object({
+  instanceId: z.string().min(1),
+  stickerId: MochiStickerIdSchema,
+  x: z.number().finite().min(PLACED_STICKER_BOUNDS.MIN_X).max(PLACED_STICKER_BOUNDS.MAX_X),
+  y: z.number().finite().min(PLACED_STICKER_BOUNDS.MIN_Y).max(PLACED_STICKER_BOUNDS.MAX_Y),
+  scale: z
+    .number()
+    .finite()
+    .min(PLACED_STICKER_BOUNDS.MIN_SCALE)
+    .max(PLACED_STICKER_BOUNDS.MAX_SCALE),
+  rotation: z
+    .number()
+    .finite()
+    .min(PLACED_STICKER_BOUNDS.MIN_ROTATION)
+    .max(PLACED_STICKER_BOUNDS.MAX_ROTATION),
+});
+export type PlacedSticker = z.infer<typeof PlacedStickerSchema>;
+
+const DEFAULT_STICKER_SLOTS: ReadonlyArray<{
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+}> = [
+  { x: 78, y: 24, scale: 1, rotation: -6 },
+  { x: 54, y: 26, scale: 1, rotation: 5 },
+  { x: 80, y: 68, scale: 1, rotation: 7 },
+  { x: 24, y: 72, scale: 1, rotation: -8 },
+  { x: 52, y: 62, scale: 1, rotation: -4 },
+  { x: 30, y: 38, scale: 1, rotation: 6 },
+  { x: 74, y: 46, scale: 1, rotation: -5 },
+  { x: 40, y: 80, scale: 1, rotation: 4 },
+];
+
+export function getDefaultStickerSlot(index: number): {
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+} {
+  const safeIndex = Number.isFinite(index) ? Math.max(0, Math.floor(index)) : 0;
+  const slot = DEFAULT_STICKER_SLOTS[safeIndex % DEFAULT_STICKER_SLOTS.length];
+  return { ...slot };
+}
 
 const MonthStringSchema = z
   .string()
@@ -231,6 +288,9 @@ export const PlannerJournalStateSchema = z.object({
   dayStickers: z
     .record(CalendarDateSchema, z.array(MochiStickerIdSchema).max(MAX_STICKERS_PER_DAY))
     .default({}),
+  placedStickers: z
+    .record(CalendarDateSchema, z.array(PlacedStickerSchema).max(MAX_PLACED_STICKERS_PER_DAY))
+    .default({}),
 });
 export type PlannerJournalState = z.infer<typeof PlannerJournalStateSchema>;
 
@@ -238,4 +298,5 @@ export const DEFAULT_PLANNER_JOURNAL_STATE: PlannerJournalState = {
   weekStartsOnMonday: true,
   monthlyNotes: {},
   dayStickers: {},
+  placedStickers: {},
 };

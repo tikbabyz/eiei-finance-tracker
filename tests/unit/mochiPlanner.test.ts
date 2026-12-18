@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   DEFAULT_PLANNER_JOURNAL_STATE,
+  MAX_PLACED_STICKERS_PER_DAY,
   MOCHI_STICKER_IDS,
+  PLACED_STICKER_BOUNDS,
   PlannedCashflowItem,
   PlannerTask,
+  getDefaultStickerSlot,
 } from '../../src/types/planner';
 import { PlannerJournalRepository } from '../../src/services/storage/PlannerJournalRepository';
 import { StorageService } from '../../src/services/storage/StorageService';
@@ -180,6 +183,352 @@ describe('Mochi Planner Data Layer — PlannerJournalRepository', () => {
     const resetRes = PlannerJournalRepository.reset();
     expect(resetRes.success).toBe(true);
     expect(PlannerJournalRepository.getState()).toEqual(DEFAULT_PLANNER_JOURNAL_STATE);
+  });
+
+  it('should provide non-overlapping default sticker slots within valid bounds', () => {
+    const slots = Array.from({ length: MAX_PLACED_STICKERS_PER_DAY }, (_, i) =>
+      getDefaultStickerSlot(i)
+    );
+    const coordKeys = new Set<string>();
+
+    for (const slot of slots) {
+      expect(slot.x).toBeGreaterThanOrEqual(PLACED_STICKER_BOUNDS.MIN_X);
+      expect(slot.x).toBeLessThanOrEqual(PLACED_STICKER_BOUNDS.MAX_X);
+      expect(slot.y).toBeGreaterThanOrEqual(PLACED_STICKER_BOUNDS.MIN_Y);
+      expect(slot.y).toBeLessThanOrEqual(PLACED_STICKER_BOUNDS.MAX_Y);
+      expect(slot.scale).toBeGreaterThanOrEqual(PLACED_STICKER_BOUNDS.MIN_SCALE);
+      expect(slot.scale).toBeLessThanOrEqual(PLACED_STICKER_BOUNDS.MAX_SCALE);
+      expect(slot.rotation).toBeGreaterThanOrEqual(PLACED_STICKER_BOUNDS.MIN_ROTATION);
+      expect(slot.rotation).toBeLessThanOrEqual(PLACED_STICKER_BOUNDS.MAX_ROTATION);
+      coordKeys.add(`${slot.x},${slot.y}`);
+    }
+
+    // All 8 slots occupy distinct positions and wrap safely
+    expect(coordKeys.size).toBe(MAX_PLACED_STICKERS_PER_DAY);
+    expect(getDefaultStickerSlot(8)).toEqual(slots[0]);
+    expect(getDefaultStickerSlot(-3)).toEqual(slots[0]);
+
+    // Mutating returned object must not affect subsequent calls
+    slots[0].x = 1;
+    expect(getDefaultStickerSlot(0).x).not.toBe(1);
+  });
+
+  it('should add placed stickers with defaults, clamping, duplicate support, max 8 cap, and legacy dayStickers sync', () => {
+    const date = '2026-12-18';
+
+    // Default slot placement
+    const res1 = PlannerJournalRepository.addPlacedSticker(date, 'mochi_bear');
+    expect(res1.success).toBe(true);
+    if (!res1.success) return;
+    const first = res1.data.placedStickers[date][0];
+    expect(first.instanceId).toBeTruthy();
+    expect(first.stickerId).toBe('mochi_bear');
+    expect({ x: first.x, y: first.y, scale: first.scale, rotation: first.rotation }).toEqual(
+      getDefaultStickerSlot(0)
+    );
+    expect(res1.data.dayStickers[date]).toEqual(['mochi_bear']);
+
+    // Custom initial values clamped safely + duplicate stickerId allowed
+    const res2 = PlannerJournalRepository.addPlacedSticker(date, 'mochi_bear', {
+      x: -20,
+      y: 145,
+      scale: 9.9,
+      rotation: -270,
+    });
+    expect(res2.success).toBe(true);
+    if (!res2.success) return;
+    const second = res2.data.placedStickers[date][1];
+    expect(second.instanceId).not.toBe(first.instanceId);
+    expect(second.x).toBe(0);
+    expect(second.y).toBe(100);
+    expect(second.scale).toBe(2.8);
+    expect(second.rotation).toBe(-180);
+    // Legacy dayStickers stays unique
+    expect(res2.data.dayStickers[date]).toEqual(['mochi_bear']);
+
+    // Add 6 more unique stickers to hit MAX_PLACED_STICKERS_PER_DAY = 8
+    const extraIds = ['sparkle', 'pink_heart', 'cake', 'cherry', 'coffee_invalid', 'gift', 'paw', 'cloud'] as const;
+    // Reject invalid stickerId cleanly
+    expect(
+      PlannerJournalRepository.addPlacedSticker(date, extraIds[4] as never).success
+    ).toBe(false);
+    // Reject invalid date cleanly
+    expect(PlannerJournalRepository.addPlacedSticker('2026-02-30', 'sparkle').success).toBe(false);
+
+    expect(PlannerJournalRepository.addPlacedSticker(date, 'sparkle').success).toBe(true);
+    expect(PlannerJournalRepository.addPlacedSticker(date, 'pink_heart').success).toBe(true);
+    expect(PlannerJournalRepository.addPlacedSticker(date, 'cake').success).toBe(true);
+    expect(PlannerJournalRepository.addPlacedSticker(date, 'cherry').success).toBe(true);
+    expect(PlannerJournalRepository.addPlacedSticker(date, 'gift').success).toBe(true);
+    expect(PlannerJournalRepository.addPlacedSticker(date, 'paw').success).toBe(true);
+
+    const stateAtMax = PlannerJournalRepository.getState();
+    expect(stateAtMax.placedStickers[date]).toHaveLength(MAX_PLACED_STICKERS_PER_DAY);
+    // Legacy dayStickers stays capped at 4 unique IDs
+    expect(stateAtMax.dayStickers[date]).toEqual(['mochi_bear', 'sparkle', 'pink_heart', 'cake']);
+
+    // 9th sticker rejected cleanly
+    const ninth = PlannerJournalRepository.addPlacedSticker(date, 'cloud');
+    expect(ninth.success).toBe(false);
+    expect(PlannerJournalRepository.getState().placedStickers[date]).toHaveLength(
+      MAX_PLACED_STICKERS_PER_DAY
+    );
+
+    // clearDayStickers wipes both placedStickers and dayStickers for that date
+    const cleared = PlannerJournalRepository.clearDayStickers(date);
+    expect(cleared.success).toBe(true);
+    expect(PlannerJournalRepository.getState().placedStickers[date]).toBeUndefined();
+    expect(PlannerJournalRepository.getState().dayStickers[date]).toBeUndefined();
+  });
+
+  it('should update placed sticker transform with x/y/scale/rotation clamping and preserve untouched fields', () => {
+    const date = '2026-12-20';
+    const addRes = PlannerJournalRepository.addPlacedSticker(date, 'ribbon_bow', {
+      x: 50,
+      y: 50,
+      scale: 1.2,
+      rotation: 15,
+    });
+    expect(addRes.success).toBe(true);
+    if (!addRes.success) return;
+    const id = addRes.data.placedStickers[date][0].instanceId;
+
+    // Partial update preserves scale and rotation
+    const moveRes = PlannerJournalRepository.updatePlacedSticker(date, id, { x: 25.556, y: 80.123 });
+    expect(moveRes.success).toBe(true);
+    if (!moveRes.success) return;
+    expect(moveRes.data.placedStickers[date][0]).toEqual({
+      instanceId: id,
+      stickerId: 'ribbon_bow',
+      x: 25.56,
+      y: 80.12,
+      scale: 1.2,
+      rotation: 15,
+    });
+
+    // Clamp below minimums
+    const minRes = PlannerJournalRepository.updatePlacedSticker(date, id, {
+      x: -50,
+      y: -10,
+      scale: 0.1,
+      rotation: -360,
+    });
+    expect(minRes.success).toBe(true);
+    if (minRes.success) {
+      expect(minRes.data.placedStickers[date][0]).toMatchObject({
+        x: 0,
+        y: 0,
+        scale: 0.45,
+        rotation: -180,
+      });
+    }
+
+    // Clamp above maximums
+    const maxRes = PlannerJournalRepository.updatePlacedSticker(date, id, {
+      x: 250,
+      y: 999,
+      scale: 4.5,
+      rotation: 540,
+    });
+    expect(maxRes.success).toBe(true);
+    if (maxRes.success) {
+      expect(maxRes.data.placedStickers[date][0]).toMatchObject({
+        x: 100,
+        y: 100,
+        scale: 2.8,
+        rotation: 180,
+      });
+    }
+
+    // Non-finite patch falls back safely to previous value
+    const nanRes = PlannerJournalRepository.updatePlacedSticker(date, id, {
+      x: Number.NaN,
+      scale: Number.POSITIVE_INFINITY,
+    });
+    expect(nanRes.success).toBe(true);
+    if (nanRes.success) {
+      expect(nanRes.data.placedStickers[date][0]).toMatchObject({
+        x: 100,
+        scale: 2.8,
+      });
+    }
+
+    // Missing instanceId returns NOT_FOUND
+    const missing = PlannerJournalRepository.updatePlacedSticker(date, 'no-such-id', { x: 10 });
+    expect(missing.success).toBe(false);
+    if (!missing.success) {
+      expect(missing.error.code).toBe('NOT_FOUND');
+    }
+  });
+
+  it('should remove a single placed sticker instance and clean up empty dates', () => {
+    const date = '2026-12-21';
+    const r1 = PlannerJournalRepository.addPlacedSticker(date, 'pink_heart', { x: 20, y: 20 });
+    const r2 = PlannerJournalRepository.addPlacedSticker(date, 'pink_heart', { x: 80, y: 80 });
+    const r3 = PlannerJournalRepository.addPlacedSticker(date, 'sparkle', { x: 50, y: 50 });
+    expect(r1.success && r2.success && r3.success).toBe(true);
+    if (!r3.success) return;
+
+    const [first, second, third] = r3.data.placedStickers[date];
+
+    // Remove first pink_heart: second pink_heart and sparkle remain, dayStickers still has both IDs
+    const del1 = PlannerJournalRepository.removePlacedSticker(date, first.instanceId);
+    expect(del1.success).toBe(true);
+    if (del1.success) {
+      expect(del1.data.placedStickers[date].map((s) => s.instanceId)).toEqual([
+        second.instanceId,
+        third.instanceId,
+      ]);
+      expect(del1.data.dayStickers[date]).toEqual(['pink_heart', 'sparkle']);
+    }
+
+    // Remove second pink_heart: only sparkle remains
+    const del2 = PlannerJournalRepository.removePlacedSticker(date, second.instanceId);
+    expect(del2.success).toBe(true);
+    if (del2.success) {
+      expect(del2.data.dayStickers[date]).toEqual(['sparkle']);
+    }
+
+    // Remove last sticker: both placedStickers[date] and dayStickers[date] removed cleanly
+    const del3 = PlannerJournalRepository.removePlacedSticker(date, third.instanceId);
+    expect(del3.success).toBe(true);
+    if (del3.success) {
+      expect(del3.data.placedStickers[date]).toBeUndefined();
+      expect(del3.data.dayStickers[date]).toBeUndefined();
+    }
+
+    // Removing missing ID returns NOT_FOUND
+    const missing = PlannerJournalRepository.removePlacedSticker(date, 'missing-sticker');
+    expect(missing.success).toBe(false);
+    if (!missing.success) {
+      expect(missing.error.code).toBe('NOT_FOUND');
+    }
+  });
+
+  it('should move placed stickers between dates, clamp nextPos, enforce destination cap, and sync dayStickers', () => {
+    const fromDate = '2026-12-22';
+    const toDate = '2026-12-23';
+
+    const added = PlannerJournalRepository.addPlacedSticker(fromDate, 'mochi_coffee', {
+      x: 35,
+      y: 45,
+      scale: 1.65,
+      rotation: -28,
+    });
+    expect(added.success).toBe(true);
+    if (!added.success) return;
+    const stickerId = added.data.placedStickers[fromDate][0].instanceId;
+
+    // Move to another date with nextPos (clamped)
+    const moved = PlannerJournalRepository.movePlacedStickerToDate(fromDate, toDate, stickerId, {
+      x: 120,
+      y: -5,
+    });
+    expect(moved.success).toBe(true);
+    if (!moved.success) return;
+
+    expect(moved.data.placedStickers[fromDate]).toBeUndefined();
+    expect(moved.data.dayStickers[fromDate]).toBeUndefined();
+    expect(moved.data.placedStickers[toDate]).toEqual([
+      {
+        instanceId: stickerId,
+        stickerId: 'mochi_coffee',
+        x: 100,
+        y: 0,
+        scale: 1.65,
+        rotation: -28,
+      },
+    ]);
+    expect(moved.data.dayStickers[toDate]).toEqual(['mochi_coffee']);
+
+    // Same-date move updates position without duplicating
+    const repositioned = PlannerJournalRepository.movePlacedStickerToDate(
+      toDate,
+      toDate,
+      stickerId,
+      { x: 64, y: 36 }
+    );
+    expect(repositioned.success).toBe(true);
+    if (repositioned.success) {
+      expect(repositioned.data.placedStickers[toDate]).toHaveLength(1);
+      expect(repositioned.data.placedStickers[toDate][0]).toMatchObject({ x: 64, y: 36 });
+    }
+
+    // Fill destination date to max 8 and verify moving into full date is rejected
+    const fullDate = '2026-12-24';
+    for (let i = 0; i < MAX_PLACED_STICKERS_PER_DAY; i++) {
+      expect(PlannerJournalRepository.addPlacedSticker(fullDate, 'sparkle').success).toBe(true);
+    }
+    const blocked = PlannerJournalRepository.movePlacedStickerToDate(toDate, fullDate, stickerId);
+    expect(blocked.success).toBe(false);
+    // Original sticker remains untouched on toDate
+    expect(PlannerJournalRepository.getState().placedStickers[toDate]).toHaveLength(1);
+    expect(PlannerJournalRepository.getState().placedStickers[fullDate]).toHaveLength(
+      MAX_PLACED_STICKERS_PER_DAY
+    );
+
+    // Missing source sticker returns NOT_FOUND
+    const missing = PlannerJournalRepository.movePlacedStickerToDate(
+      toDate,
+      fromDate,
+      'missing-instance'
+    );
+    expect(missing.success).toBe(false);
+    if (!missing.success) {
+      expect(missing.error.code).toBe('NOT_FOUND');
+    }
+  });
+
+  it('should auto-migrate legacy dayStickers into placedStickers on getState() and support edits/deletes without resurrection', () => {
+    const legacyDate = '2026-12-18';
+    StorageService.setItem(STORAGE_KEYS.PLANNER_JOURNAL, {
+      weekStartsOnMonday: true,
+      monthlyNotes: {},
+      dayStickers: {
+        [legacyDate]: ['mochi_bear', 'piggy_bank'],
+      },
+    });
+
+    const firstRead = PlannerJournalRepository.getState();
+    const secondRead = PlannerJournalRepository.getState();
+
+    // Deterministic migration across repeated reads
+    expect(firstRead.placedStickers[legacyDate]).toHaveLength(2);
+    expect(secondRead.placedStickers[legacyDate]).toEqual(firstRead.placedStickers[legacyDate]);
+    expect(firstRead.placedStickers[legacyDate][0]).toMatchObject({
+      stickerId: 'mochi_bear',
+      ...getDefaultStickerSlot(0),
+    });
+    expect(firstRead.placedStickers[legacyDate][1]).toMatchObject({
+      stickerId: 'piggy_bank',
+      ...getDefaultStickerSlot(1),
+    });
+
+    // Migrated sticker can be dragged/resized/rotated immediately
+    const migratedId0 = firstRead.placedStickers[legacyDate][0].instanceId;
+    const migratedId1 = firstRead.placedStickers[legacyDate][1].instanceId;
+    const updated = PlannerJournalRepository.updatePlacedSticker(legacyDate, migratedId0, {
+      x: 42,
+      y: 58,
+      scale: 1.5,
+      rotation: 22,
+    });
+    expect(updated.success).toBe(true);
+    if (updated.success) {
+      expect(updated.data.placedStickers[legacyDate][0]).toMatchObject({
+        instanceId: migratedId0,
+        x: 42,
+        y: 58,
+        scale: 1.5,
+        rotation: 22,
+      });
+    }
+
+    // Deleting all migrated stickers does NOT resurrect them on next getState()
+    expect(PlannerJournalRepository.removePlacedSticker(legacyDate, migratedId0).success).toBe(true);
+    expect(PlannerJournalRepository.removePlacedSticker(legacyDate, migratedId1).success).toBe(true);
+    expect(PlannerJournalRepository.getState().placedStickers[legacyDate]).toBeUndefined();
+    expect(PlannerJournalRepository.getState().dayStickers[legacyDate]).toBeUndefined();
   });
 });
 
@@ -359,9 +708,22 @@ describe('Mochi Planner — Backup v2 Round-Trip, Rollback & Cloud Sync Schema',
     }
     PlannerJournalRepository.toggleDaySticker('2026-12-18', 'mochi_bear');
     PlannerJournalRepository.toggleDaySticker('2026-12-18', 'piggy_bank');
-    PlannerJournalRepository.toggleDaySticker('2026-12-25', 'gift');
+    PlannerJournalRepository.addPlacedSticker('2026-12-25', 'gift', {
+      x: 68.5,
+      y: 42.25,
+      scale: 1.75,
+      rotation: -24.5,
+    });
 
     const expectedJournal = PlannerJournalRepository.getState();
+    expect(expectedJournal.placedStickers['2026-12-25']).toHaveLength(1);
+    expect(expectedJournal.placedStickers['2026-12-25'][0]).toMatchObject({
+      stickerId: 'gift',
+      x: 68.5,
+      y: 42.25,
+      scale: 1.75,
+      rotation: -24.5,
+    });
 
     const backup = BackupRestoreService.exportBackup();
     expect(backup.plannerJournal).toEqual(expectedJournal);
@@ -404,6 +766,7 @@ describe('Mochi Planner — Backup v2 Round-Trip, Rollback & Cloud Sync Schema',
           weekStartsOnMonday: false,
           monthlyNotes: {},
           dayStickers: { '2026-12-25': ['cake'] },
+          placedStickers: {},
         },
       }
     );
@@ -461,7 +824,7 @@ describe('Mochi Planner — Backup v2 Round-Trip, Rollback & Cloud Sync Schema',
     const withoutJournal = WorkspaceSnapshotSchema.safeParse(baseSnapshot);
     expect(withoutJournal.success).toBe(true);
 
-    // With plannerJournal
+    // With legacy plannerJournal (no placedStickers -> defaults to {})
     const withJournal = WorkspaceSnapshotSchema.safeParse({
       ...baseSnapshot,
       plannerJournal: {
@@ -481,5 +844,64 @@ describe('Mochi Planner — Backup v2 Round-Trip, Rollback & Cloud Sync Schema',
       },
     });
     expect(withJournal.success).toBe(true);
+    if (withJournal.success) {
+      expect(withJournal.data.plannerJournal?.placedStickers).toEqual({});
+    }
+
+    // With placedStickers preserving exact x/y/scale/rotation
+    const withPlaced = WorkspaceSnapshotSchema.safeParse({
+      ...baseSnapshot,
+      plannerJournal: {
+        weekStartsOnMonday: true,
+        monthlyNotes: {},
+        dayStickers: { '2026-12-18': ['mochi_bear'] },
+        placedStickers: {
+          '2026-12-18': [
+            {
+              instanceId: 'stk-1',
+              stickerId: 'mochi_bear',
+              x: 72.5,
+              y: 33.25,
+              scale: 1.85,
+              rotation: -14.5,
+            },
+          ],
+        },
+      },
+    });
+    expect(withPlaced.success).toBe(true);
+    if (withPlaced.success) {
+      expect(withPlaced.data.plannerJournal?.placedStickers['2026-12-18'][0]).toEqual({
+        instanceId: 'stk-1',
+        stickerId: 'mochi_bear',
+        x: 72.5,
+        y: 33.25,
+        scale: 1.85,
+        rotation: -14.5,
+      });
+    }
+
+    // Out-of-bounds placedSticker values rejected by WorkspaceSnapshotSchema
+    const withInvalidPlaced = WorkspaceSnapshotSchema.safeParse({
+      ...baseSnapshot,
+      plannerJournal: {
+        weekStartsOnMonday: true,
+        monthlyNotes: {},
+        dayStickers: {},
+        placedStickers: {
+          '2026-12-18': [
+            {
+              instanceId: 'stk-bad',
+              stickerId: 'mochi_bear',
+              x: 150,
+              y: 50,
+              scale: 5,
+              rotation: 360,
+            },
+          ],
+        },
+      },
+    });
+    expect(withInvalidPlaced.success).toBe(false);
   });
 });
