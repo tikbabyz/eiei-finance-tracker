@@ -6,6 +6,7 @@ import { useFinance } from '../../context/FinanceContext';
 import { HealthScoreEngine } from '../../services/analytics/HealthScoreEngine';
 import { SalaryAdvisorEngine } from '../../services/analytics/SalaryAdvisorEngine';
 import { FinancialHealthCard } from './FinancialHealthCard';
+import { InterestBurnCard } from './InterestBurnCard';
 import { DebtPayoffComparatorCard } from './DebtPayoffComparatorCard';
 import { GoalFeasibilityCard } from './GoalFeasibilityCard';
 import {
@@ -215,8 +216,10 @@ export function AdvisorView() {
         </div>
       </div>
 
-      {/* 3 Focused High-Signal Advisor Cards */}
+      {/* Focused High-Signal Advisor Cards */}
       <FinancialHealthCard report={healthReport} />
+
+      <InterestBurnCard debts={debts} currentMonth={currentMonth} />
 
       <DebtPayoffComparatorCard
         debts={debts}

@@ -1,7 +1,17 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { CalendarRange, CreditCard, Plus, Save, Trash2 } from 'lucide-react';
+import {
+  CalendarRange,
+  ChevronDown,
+  ChevronUp,
+  CreditCard,
+  Info,
+  Plus,
+  Save,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { useFinance } from '../../context/FinanceContext';
@@ -10,6 +20,8 @@ import {
   DebtMonthlyScheduleItem,
   DebtPaymentMode,
   DebtType,
+  THAI_DEBT_PRODUCT_PRESETS,
+  ThaiDebtProductPreset,
   recomputeVariableDebtTotals,
 } from '../../types/debt';
 import {
@@ -19,28 +31,42 @@ import {
 } from '../../utils/dateUtils';
 
 export const DEBT_TYPE_META: Record<DebtType, { label: string; color: string }> = {
+  cash_card: { label: 'บัตรกดเงินสด', color: '#db2777' },
   bnpl: { label: 'Shopee / TikTok PayLater', color: '#ee4d2d' },
-  installment_0: { label: 'ผ่อน 0%', color: '#0284c7' },
   credit_card: { label: 'บัตรเครดิต', color: '#e11d48' },
+  installment_0: { label: 'ผ่อน 0%', color: '#0284c7' },
+  personal_loan: { label: 'สินเชื่อส่วนบุคคล', color: '#d97706' },
   mortgage: { label: 'สินเชื่อบ้าน', color: '#4f46e5' },
   auto_loan: { label: 'สินเชื่อรถ', color: '#7c3aed' },
   student_loan: { label: 'กยศ.', color: '#059669' },
-  personal_loan: { label: 'สินเชื่อส่วนบุคคล', color: '#d97706' },
   other: { label: 'อื่นๆ', color: '#64748b' },
 };
 
 export const DEBT_TYPE_LIST: DebtType[] = [
+  'cash_card',
   'bnpl',
-  'installment_0',
   'credit_card',
+  'installment_0',
+  'personal_loan',
   'mortgage',
   'auto_loan',
   'student_loan',
-  'personal_loan',
   'other',
 ];
 
+const REVOLVING_DEBT_TYPES: ReadonlySet<DebtType> = new Set<DebtType>([
+  'cash_card',
+  'credit_card',
+  'personal_loan',
+]);
+
+function isRevolvingDebtType(dt: DebtType): boolean {
+  return REVOLVING_DEBT_TYPES.has(dt);
+}
+
 const PROVIDER_QUICK_CHIPS = [
+  'ยูเมะพลัส (Umay+)',
+  'Shopee SEasyCash',
   'Shopee SPayLater',
   'TikTok PayLater',
   'Lazada PayLater',
@@ -129,6 +155,10 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
   const isEditing = Boolean(debt);
   const currentMonthStr = getCurrentMonthString();
 
+  const [selectedPresetKey, setSelectedPresetKey] = useState<ThaiDebtProductPreset['key'] | null>(
+    null
+  );
+
   const [name, setName] = useState(debt?.name ?? '');
   const [debtType, setDebtType] = useState<DebtType>(debt?.debtType ?? 'installment_0');
   const [provider, setProvider] = useState(debt?.provider ?? '');
@@ -157,6 +187,32 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
   );
   const [notes, setNotes] = useState(debt?.notes ?? '');
 
+  // Thai Revolving Credit & Minimum Payment Optional Fields (default completely empty)
+  const [creditLimit, setCreditLimit] = useState(
+    debt?.creditLimit !== undefined ? String(debt.creditLimit) : ''
+  );
+  const [statementDay, setStatementDay] = useState(
+    debt?.statementDay !== undefined ? String(debt.statementDay) : ''
+  );
+  const [minPaymentPct, setMinPaymentPct] = useState(
+    debt?.minPaymentPct !== undefined ? String(debt.minPaymentPct) : ''
+  );
+  const [minPaymentFloor, setMinPaymentFloor] = useState(
+    debt?.minPaymentFloor !== undefined ? String(debt.minPaymentFloor) : ''
+  );
+  const [revolvingOpen, setRevolvingOpen] = useState<boolean>(() => {
+    if (debt) {
+      return (
+        isRevolvingDebtType(debt.debtType) ||
+        debt.creditLimit !== undefined ||
+        debt.statementDay !== undefined ||
+        debt.minPaymentPct !== undefined ||
+        debt.minPaymentFloor !== undefined
+      );
+    }
+    return false;
+  });
+
   // Variable Monthly Schedule Builder State
   const [scheduleStartMonth, setScheduleStartMonth] = useState<string>(() => {
     if (debt?.monthlySchedule && debt.monthlySchedule.length > 0) {
@@ -173,6 +229,11 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const activePreset = useMemo(
+    () => THAI_DEBT_PRODUCT_PRESETS.find((p) => p.key === selectedPresetKey) ?? null,
+    [selectedPresetKey]
+  );
 
   // Parsed schedule items for live totals preview
   const parsedScheduleItems = useMemo<DebtMonthlyScheduleItem[]>(() => {
@@ -197,8 +258,45 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
     [parsedScheduleItems]
   );
 
+  const handleApplyPreset = (preset: ThaiDebtProductPreset) => {
+    setSelectedPresetKey(preset.key);
+    setProvider(preset.provider);
+    setDebtType(preset.debtType);
+    setPaymentMode(preset.paymentMode);
+    setIsZeroPercent(preset.isZeroPercent);
+    setInterestRateAPR(String(preset.referenceApr));
+    setMinPaymentPct(preset.minPaymentPct !== undefined ? String(preset.minPaymentPct) : '');
+    setMinPaymentFloor(preset.minPaymentFloor !== undefined ? String(preset.minPaymentFloor) : '');
+
+    if (preset.paymentMode === 'variable' && scheduleRows.length === 0) {
+      setScheduleRows(buildGeneratedSchedule(scheduleStartMonth, 3, []));
+    }
+    if (
+      isRevolvingDebtType(preset.debtType) ||
+      preset.minPaymentPct !== undefined ||
+      preset.minPaymentFloor !== undefined
+    ) {
+      setRevolvingOpen(true);
+    }
+  };
+
+  const handleApplyPresetReferenceApr = () => {
+    if (!activePreset) return;
+    setIsZeroPercent(false);
+    setInterestRateAPR(String(activePreset.referenceApr));
+    if (activePreset.minPaymentPct !== undefined) {
+      setMinPaymentPct(String(activePreset.minPaymentPct));
+    }
+    if (activePreset.minPaymentFloor !== undefined) {
+      setMinPaymentFloor(String(activePreset.minPaymentFloor));
+    }
+  };
+
   const handleDebtTypeChange = (nextType: DebtType) => {
     setDebtType(nextType);
+    if (isRevolvingDebtType(nextType)) {
+      setRevolvingOpen(true);
+    }
     if (nextType === 'installment_0') {
       setIsZeroPercent(true);
       setInterestRateAPR('');
@@ -289,6 +387,47 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
       return;
     }
 
+    // Validate 4 optional Thai revolving credit / minimum payment fields
+    let parsedCreditLimit: number | undefined;
+    if (creditLimit.trim() !== '') {
+      const val = Number.parseFloat(creditLimit);
+      if (!Number.isFinite(val) || val < 0 || val > 999999999.99) {
+        setErrorMsg('วงเงินบัตร/สินเชื่อต้องไม่ติดลบ');
+        return;
+      }
+      parsedCreditLimit = round2(val);
+    }
+
+    let parsedStatementDay: number | undefined;
+    if (statementDay.trim() !== '') {
+      const val = Number.parseInt(statementDay, 10);
+      if (!Number.isInteger(val) || val < 1 || val > 31) {
+        setErrorMsg('วันสรุปยอดต้องอยู่ระหว่างวันที่ 1 ถึง 31');
+        return;
+      }
+      parsedStatementDay = val;
+    }
+
+    let parsedMinPaymentPct: number | undefined;
+    if (minPaymentPct.trim() !== '') {
+      const val = Number.parseFloat(minPaymentPct);
+      if (!Number.isFinite(val) || val < 0 || val > 100) {
+        setErrorMsg('อัตราจ่ายขั้นต่ำ (%) ต้องอยู่ระหว่าง 0 ถึง 100%');
+        return;
+      }
+      parsedMinPaymentPct = round2(val);
+    }
+
+    let parsedMinPaymentFloor: number | undefined;
+    if (minPaymentFloor.trim() !== '') {
+      const val = Number.parseFloat(minPaymentFloor);
+      if (!Number.isFinite(val) || val < 0 || val > 999999999.99) {
+        setErrorMsg('ยอดขั้นต่ำไม่น้อยกว่า (฿) ต้องไม่ติดลบ');
+        return;
+      }
+      parsedMinPaymentFloor = round2(val);
+    }
+
     const trimmedProvider = provider.trim();
 
     if (paymentMode === 'variable') {
@@ -322,6 +461,10 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
             totalMonths: totals.totalMonths,
             isZeroPercent,
             isActive: totals.remainingBalance > 0,
+            creditLimit: parsedCreditLimit !== undefined ? parsedCreditLimit : null,
+            statementDay: parsedStatementDay !== undefined ? parsedStatementDay : null,
+            minPaymentPct: parsedMinPaymentPct !== undefined ? parsedMinPaymentPct : null,
+            minPaymentFloor: parsedMinPaymentFloor !== undefined ? parsedMinPaymentFloor : null,
             notes: notes.trim() ? notes.trim() : null,
           });
           if (ok) onClose();
@@ -341,6 +484,10 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
             totalMonths: totals.totalMonths,
             isZeroPercent,
             isActive: totals.remainingBalance > 0,
+            creditLimit: parsedCreditLimit,
+            statementDay: parsedStatementDay,
+            minPaymentPct: parsedMinPaymentPct,
+            minPaymentFloor: parsedMinPaymentFloor,
             notes: notes.trim() || undefined,
           });
           if (ok) onClose();
@@ -409,6 +556,10 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
           totalMonths: parsedTotalMonths !== undefined ? parsedTotalMonths : null,
           isZeroPercent,
           isActive: parsedRemaining > 0,
+          creditLimit: parsedCreditLimit !== undefined ? parsedCreditLimit : null,
+          statementDay: parsedStatementDay !== undefined ? parsedStatementDay : null,
+          minPaymentPct: parsedMinPaymentPct !== undefined ? parsedMinPaymentPct : null,
+          minPaymentFloor: parsedMinPaymentFloor !== undefined ? parsedMinPaymentFloor : null,
           notes: notes.trim() ? notes.trim() : null,
         });
         if (ok) onClose();
@@ -428,6 +579,10 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
           totalMonths: parsedTotalMonths,
           isZeroPercent,
           isActive: parsedRemaining > 0,
+          creditLimit: parsedCreditLimit,
+          statementDay: parsedStatementDay,
+          minPaymentPct: parsedMinPaymentPct,
+          minPaymentFloor: parsedMinPaymentFloor,
           notes: notes.trim() || undefined,
         });
         if (ok) onClose();
@@ -436,6 +591,10 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
       setIsSubmitting(false);
     }
   };
+
+  const hasAnyRevolvingValue = Boolean(
+    creditLimit.trim() || statementDay.trim() || minPaymentPct.trim() || minPaymentFloor.trim()
+  );
 
   return (
     <form
@@ -455,6 +614,108 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
           }}
         >
           {errorMsg}
+        </div>
+      )}
+
+      {/* 1-Click Thai Credit Product Template Strip (Create Mode Only) */}
+      {!isEditing && (
+        <div
+          style={{
+            padding: '0.8rem 0.9rem',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--surface-2)',
+            border: '1px solid var(--border-subtle)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.55rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <Sparkles size={14} color="var(--accent-primary)" />
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              เทมเพลตสินเชื่อ/บัตรยอดนิยมในไทย (คลิกเพื่อตั้งค่าไว)
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+            {THAI_DEBT_PRODUCT_PRESETS.map((preset) => {
+              const isSelected = selectedPresetKey === preset.key;
+              const typeColor = DEBT_TYPE_META[preset.debtType]?.color ?? 'var(--accent-primary)';
+              return (
+                <button
+                  key={preset.key}
+                  type="button"
+                  onClick={() => handleApplyPreset(preset)}
+                  aria-pressed={isSelected}
+                  style={{
+                    padding: '0.32rem 0.72rem',
+                    borderRadius: 'var(--radius-pill)',
+                    fontSize: '0.76rem',
+                    fontWeight: isSelected ? 700 : 600,
+                    border: isSelected
+                      ? `1.5px solid ${typeColor}`
+                      : '1px solid var(--border-color)',
+                    backgroundColor: isSelected
+                      ? `color-mix(in srgb, ${typeColor} 14%, var(--surface-1))`
+                      : 'var(--surface-1)',
+                    color: isSelected ? typeColor : 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    transition: 'border-color 0.14s ease, background-color 0.14s ease',
+                  }}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {activePreset && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.5rem',
+                padding: '0.62rem 0.75rem',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'var(--accent-primary-soft)',
+                border: '1px solid var(--accent-primary-border)',
+                fontSize: '0.77rem',
+                color: 'var(--text-primary)',
+                lineHeight: 1.45,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.42rem', flex: '1 1 240px' }}>
+                <Info
+                  size={15}
+                  color="var(--accent-primary)"
+                  style={{ flexShrink: 0, marginTop: '0.1rem' }}
+                />
+                <span>
+                  <strong>เกณฑ์อ้างอิง ธปท.:</strong> {activePreset.tip}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleApplyPresetReferenceApr}
+                className="stat-number"
+                style={{
+                  padding: '0.24rem 0.65rem',
+                  borderRadius: 'var(--radius-pill)',
+                  border: '1px solid var(--accent-primary-border)',
+                  backgroundColor: 'var(--surface-1)',
+                  color: 'var(--accent-primary)',
+                  fontSize: '0.73rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                ใช้ดอกเบี้ยอ้างอิง {activePreset.referenceApr}%
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -480,7 +741,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
             required
             maxLength={80}
             autoFocus
-            placeholder="เช่น Shopee SPayLater, TikTok PayLater, ผ่อน iPhone"
+            placeholder="เช่น บัตรกดเงินสด ยูเมะพลัส, Shopee SPayLater, ผ่อน iPhone"
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="input-field"
@@ -523,7 +784,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
           id="debt-provider"
           type="text"
           maxLength={60}
-          placeholder="เช่น Shopee SPayLater, TikTok PayLater, KBank"
+          placeholder="เช่น ยูเมะพลัส (Umay+), Shopee SPayLater, KBank"
           value={provider}
           onChange={(e) => setProvider(e.target.value)}
           className="input-field"
@@ -544,14 +805,25 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 type="button"
                 onClick={() => {
                   setProvider(chip);
-                  if (
-                    !isEditing &&
-                    (chip === 'Shopee SPayLater' ||
+                  if (!isEditing) {
+                    if (
+                      chip === 'Shopee SPayLater' ||
                       chip === 'TikTok PayLater' ||
-                      chip === 'Lazada PayLater')
-                  ) {
-                    setDebtType('bnpl');
-                    setPaymentMode('variable');
+                      chip === 'Lazada PayLater'
+                    ) {
+                      setDebtType('bnpl');
+                      setPaymentMode('variable');
+                    } else if (chip === 'ยูเมะพลัส (Umay+)') {
+                      setDebtType('cash_card');
+                      setRevolvingOpen(true);
+                    } else if (chip === 'Shopee SEasyCash') {
+                      setDebtType('personal_loan');
+                      setPaymentMode('variable');
+                      setRevolvingOpen(true);
+                    } else if (chip === 'บัตรเครดิต') {
+                      setDebtType('credit_card');
+                      setRevolvingOpen(true);
+                    }
                   }
                 }}
                 style={{
@@ -560,12 +832,12 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                   fontSize: '0.75rem',
                   fontWeight: isActive ? 700 : 500,
                   border: isActive
-                    ? '1.5px solid var(--color-primary)'
+                    ? '1.5px solid var(--accent-primary)'
                     : '1px solid var(--border-color)',
                   backgroundColor: isActive
-                    ? 'var(--color-primary-bg)'
-                    : 'var(--bg-surface-2)',
-                  color: isActive ? 'var(--color-primary)' : 'var(--text-secondary)',
+                    ? 'var(--accent-primary-soft)'
+                    : 'var(--surface-2)',
+                  color: isActive ? 'var(--accent-primary)' : 'var(--text-secondary)',
                   cursor: 'pointer',
                 }}
               >
@@ -601,17 +873,17 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
               textAlign: 'left',
               border:
                 paymentMode === 'fixed'
-                  ? '1.5px solid var(--color-primary)'
+                  ? '1.5px solid var(--accent-primary)'
                   : '1px solid var(--border-color)',
               backgroundColor:
-                paymentMode === 'fixed' ? 'var(--color-primary-bg)' : 'var(--bg-surface-2)',
-              color: paymentMode === 'fixed' ? 'var(--color-primary)' : 'var(--text-secondary)',
+                paymentMode === 'fixed' ? 'var(--accent-primary-soft)' : 'var(--surface-2)',
+              color: paymentMode === 'fixed' ? 'var(--accent-primary)' : 'var(--text-secondary)',
               cursor: 'pointer',
             }}
           >
-            <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>ยอดเท่ากันทุกเดือน (Fixed)</div>
+            <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>ยอดเท่ากันทุกเดือน / บัตรหมุนเวียน</div>
             <div style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: '0.12rem' }}>
-              ผ่อน 0%, สินเชื่อบ้าน/รถ, บัตรเครดิต
+              บัตรกดเงินสด, บัตรเครดิต, ผ่อน 0%, สินเชื่อบ้าน/รถ
             </div>
           </button>
 
@@ -631,7 +903,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
               backgroundColor:
                 paymentMode === 'variable'
                   ? 'color-mix(in srgb, #ee4d2d 12%, transparent)'
-                  : 'var(--bg-surface-2)',
+                  : 'var(--surface-2)',
               color: paymentMode === 'variable' ? '#ee4d2d' : 'var(--text-secondary)',
               cursor: 'pointer',
             }}
@@ -654,7 +926,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
           gap: '0.6rem',
           padding: '0.65rem 0.85rem',
           borderRadius: 'var(--radius-md)',
-          backgroundColor: isZeroPercent ? 'var(--color-info-bg)' : 'var(--bg-surface-2)',
+          backgroundColor: isZeroPercent ? 'var(--color-info-bg)' : 'var(--surface-2)',
           border: `1px solid ${isZeroPercent ? 'var(--color-info-border)' : 'var(--border-color)'}`,
           cursor: 'pointer',
           fontSize: '0.84rem',
@@ -680,7 +952,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
             gap: '0.75rem',
             padding: '0.9rem',
             borderRadius: 'var(--radius-md)',
-            backgroundColor: 'var(--bg-surface-2)',
+            backgroundColor: 'var(--surface-2)',
             border: '1px solid var(--border-color)',
           }}
         >
@@ -781,9 +1053,9 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 borderRadius: 'var(--radius-pill)',
                 fontSize: '0.74rem',
                 fontWeight: 600,
-                border: '1px dashed var(--color-primary)',
-                backgroundColor: 'var(--color-primary-bg)',
-                color: 'var(--color-primary)',
+                border: '1px dashed var(--accent-primary)',
+                backgroundColor: 'var(--accent-primary-soft)',
+                color: 'var(--accent-primary)',
                 cursor: 'pointer',
               }}
             >
@@ -939,7 +1211,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
               gap: '0.4rem',
               padding: '0.52rem 0.75rem',
               borderRadius: 'var(--radius-pill)',
-              backgroundColor: 'var(--color-primary-bg)',
+              backgroundColor: 'var(--accent-primary-soft)',
               border: '1px solid var(--border-color)',
               fontSize: '0.78rem',
               fontWeight: 600,
@@ -952,7 +1224,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 ฿{variableTotals.remainingBalance.toLocaleString('th-TH')}
               </strong>{' '}
               · เหลือ <strong>{variableTotals.remainingMonths}</strong> งวด · งวดถัดไป{' '}
-              <strong style={{ color: 'var(--color-primary)' }}>
+              <strong style={{ color: 'var(--accent-primary)' }}>
                 ฿{variableTotals.nextMonthlyPayment.toLocaleString('th-TH')}
               </strong>
             </span>
@@ -1173,6 +1445,150 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
         </>
       )}
 
+      {/* Collapsible Revolving Credit / Minimum Payment Section */}
+      <div
+        style={{
+          borderRadius: 'var(--radius-md)',
+          backgroundColor: 'var(--surface-2)',
+          border: '1px solid var(--border-subtle)',
+          overflow: 'hidden',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setRevolvingOpen((prev) => !prev)}
+          aria-expanded={revolvingOpen}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.5rem',
+            padding: '0.72rem 0.9rem',
+            backgroundColor: 'transparent',
+            color: 'var(--text-primary)',
+            fontSize: '0.84rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+            textAlign: 'left',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+            <span>ข้อมูลบัตรหมุนเวียน / เกณฑ์ขั้นต่ำ (ไม่บังคับ)</span>
+            {hasAnyRevolvingValue && !revolvingOpen && (
+              <span
+                style={{
+                  fontSize: '0.7rem',
+                  fontWeight: 600,
+                  padding: '0.1rem 0.48rem',
+                  borderRadius: 'var(--radius-pill)',
+                  backgroundColor: 'var(--accent-primary-soft)',
+                  color: 'var(--accent-primary)',
+                }}
+              >
+                กรอกไว้แล้ว
+              </span>
+            )}
+          </span>
+          {revolvingOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        </button>
+
+        {revolvingOpen && (
+          <div
+            style={{
+              padding: '0.15rem 0.9rem 0.9rem',
+              borderTop: '1px dashed var(--border-subtle)',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+              gap: '0.75rem',
+              marginTop: '0.15rem',
+            }}
+          >
+            <div style={{ paddingTop: '0.55rem' }}>
+              <label
+                htmlFor="debt-credit-limit"
+                className="form-label"
+                style={{ display: 'block', marginBottom: '0.35rem' }}
+              >
+                วงเงินบัตร/สินเชื่อ (฿)
+              </label>
+              <input
+                id="debt-credit-limit"
+                type="number"
+                min="0"
+                step="any"
+                placeholder="เช่น 30,000"
+                value={creditLimit}
+                onChange={(e) => setCreditLimit(e.target.value)}
+                className="input-field stat-number"
+              />
+            </div>
+
+            <div style={{ paddingTop: '0.55rem' }}>
+              <label
+                htmlFor="debt-statement-day"
+                className="form-label"
+                style={{ display: 'block', marginBottom: '0.35rem' }}
+              >
+                วันสรุปยอด (1–31)
+              </label>
+              <input
+                id="debt-statement-day"
+                type="number"
+                min="1"
+                max="31"
+                step="1"
+                placeholder="เช่น 12"
+                value={statementDay}
+                onChange={(e) => setStatementDay(e.target.value)}
+                className="input-field stat-number"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="debt-min-pct"
+                className="form-label"
+                style={{ display: 'block', marginBottom: '0.35rem' }}
+              >
+                จ่ายขั้นต่ำ (%)
+              </label>
+              <input
+                id="debt-min-pct"
+                type="number"
+                min="0"
+                max="100"
+                step="any"
+                placeholder="เช่น 3 หรือ 8"
+                value={minPaymentPct}
+                onChange={(e) => setMinPaymentPct(e.target.value)}
+                className="input-field stat-number"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="debt-min-floor"
+                className="form-label"
+                style={{ display: 'block', marginBottom: '0.35rem' }}
+              >
+                ขั้นต่ำไม่น้อยกว่า (฿)
+              </label>
+              <input
+                id="debt-min-floor"
+                type="number"
+                min="0"
+                step="any"
+                placeholder="เช่น 200"
+                value={minPaymentFloor}
+                onChange={(e) => setMinPaymentFloor(e.target.value)}
+                className="input-field stat-number"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Notes */}
       <div>
         <label
@@ -1226,7 +1642,7 @@ export const DebtFormModal: React.FC<DebtFormModalProps> = ({ isOpen, onClose, d
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      maxWidth="640px"
+      maxWidth="660px"
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
           <span
