@@ -13,6 +13,10 @@ import { LifeCategory, PlannerTask, TaskPriority } from '../../types/planner';
 import { CategoryBreakdownItem, FinancialSummary } from '../../types/analytics';
 import { APP_METADATA } from '../../constants/storageKeys';
 import { getTodayDateString, round2 } from '../../utils/dateUtils';
+import {
+  calculateAccruedInterest,
+  calculateDailyInterest,
+} from '../analytics/DebtInterestEngine';
 import { sanitizeForExcel } from './excelSanitizer';
 
 const BORDER_STYLE: Partial<ExcelJS.Borders> = {
@@ -23,6 +27,7 @@ const BORDER_STYLE: Partial<ExcelJS.Borders> = {
 };
 
 const DEBT_TYPE_LABELS: Record<DebtType, string> = {
+  cash_card: 'บัตรกดเงินสด',
   bnpl: 'Shopee / TikTok PayLater',
   installment_0: 'ผ่อน 0%',
   credit_card: 'บัตรเครดิต',
@@ -647,11 +652,14 @@ export class ExcelExportService {
         { key: 'colH', width: 14 },
         { key: 'colI', width: 16 },
         { key: 'colJ', width: 28 },
+        { key: 'colK', width: 18 },
+        { key: 'colL', width: 20 },
+        { key: 'colM', width: 22 },
       ];
 
       this.styleBanner(
         debtSheet,
-        'A1:J1',
+        'A1:M1',
         `รายการหนี้สินและผ่อนชำระ (${APP_METADATA.APP_NAME})`,
         'FFBE123C'
       );
@@ -668,6 +676,9 @@ export class ExcelExportService {
         'วันครบกำหนด',
         'สถานะ',
         'หมายเหตุ',
+        'ดอกเบี้ย/วัน (บาท)',
+        'ดอกเบี้ย/เดือน (บาท)',
+        'ดอกเบี้ยที่จ่ายสะสม (บาท)',
       ];
       this.styleHeaderRow(dHeader, 'FFE11D48');
 
@@ -687,6 +698,19 @@ export class ExcelExportService {
           .filter(Boolean)
           .join(' | ');
 
+        const effectiveApr = debt.isZeroPercent ? 0 : debt.interestRateAPR;
+        const dailyInterest =
+          debt.isActive && debt.remainingBalance > 0
+            ? calculateDailyInterest(debt.remainingBalance, effectiveApr)
+            : 0;
+        const monthlyInterest =
+          debt.isActive && debt.remainingBalance > 0
+            ? calculateAccruedInterest(debt.remainingBalance, effectiveApr, 30)
+            : 0;
+        const totalInterestPaid = round2(
+          (debt.paymentHistory ?? []).reduce((sum, rec) => sum + rec.interestPaid, 0)
+        );
+
         row.values = [
           idx + 1,
           sanitizeForExcel(debt.name),
@@ -698,6 +722,9 @@ export class ExcelExportService {
           `ทุกวันที่ ${debt.dueDayOfMonth}`,
           debt.isActive ? 'กำลังผ่อนชำระ' : 'ปิดยอดแล้ว',
           sanitizeForExcel(combinedNotes || '-'),
+          dailyInterest,
+          monthlyInterest,
+          totalInterestPaid,
         ];
 
         row.getCell(1).alignment = { horizontal: 'center' };
@@ -712,6 +739,12 @@ export class ExcelExportService {
         row.getCell(7).alignment = { horizontal: 'right' };
         row.getCell(8).alignment = { horizontal: 'center' };
         row.getCell(9).alignment = { horizontal: 'center' };
+        row.getCell(11).numFmt = '#,##0.00';
+        row.getCell(11).alignment = { horizontal: 'right' };
+        row.getCell(12).numFmt = '#,##0.00';
+        row.getCell(12).alignment = { horizontal: 'right' };
+        row.getCell(13).numFmt = '#,##0.00';
+        row.getCell(13).alignment = { horizontal: 'right' };
         this.applyZebraAndBorders(row, idx);
       });
     }

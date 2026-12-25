@@ -61,7 +61,11 @@ import { TransactionRepository } from '../services/storage/TransactionRepository
 import { CategoryRepository } from '../services/storage/CategoryRepository';
 import { BudgetRepository } from '../services/storage/BudgetRepository';
 import { SavingsGoalRepository } from '../services/storage/SavingsGoalRepository';
-import { DebtRepository } from '../services/storage/DebtRepository';
+import {
+  DebtRepository,
+  type RecordDebtDrawdownOptions,
+  type RecordDebtPaymentOptions,
+} from '../services/storage/DebtRepository';
 import { PlannerTaskRepository } from '../services/storage/PlannerTaskRepository';
 import { PlannerJournalRepository } from '../services/storage/PlannerJournalRepository';
 import { SalaryPlanRepository } from '../services/storage/SalaryPlanRepository';
@@ -185,7 +189,12 @@ export interface FinanceContextType {
     id: string,
     amount: number,
     alsoLogExpense?: boolean,
-    targetMonth?: string
+    optionsOrTargetMonth?: string | RecordDebtPaymentOptions
+  ) => Promise<boolean>;
+  recordDebtDrawdown: (
+    id: string,
+    amount: number,
+    options?: RecordDebtDrawdownOptions & { alsoLogIncome?: boolean }
   ) => Promise<boolean>;
 
   // Planner Task Actions
@@ -329,7 +338,11 @@ function buildWorkspaceSnapshot(): WorkspaceSnapshot {
     transactions: TransactionRepository.getAll(),
     budgets: BudgetRepository.getAll(),
     savingsGoals: SavingsGoalRepository.getAll(),
-    debts: DebtRepository.getAll(),
+    debts: DebtRepository.getAll().map((d) => ({
+      ...d,
+      paymentHistory: d.paymentHistory ?? [],
+      drawdownHistory: d.drawdownHistory ?? [],
+    })),
     plannerTasks: PlannerTaskRepository.getAll(),
     plannerJournal: PlannerJournalRepository.getState(),
     recurringTransactions: RecurringRepository.getAll(),
@@ -1088,16 +1101,25 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       id: string,
       amount: number,
       alsoLogExpense = true,
-      targetMonth?: string
+      optionsOrTargetMonth?: string | RecordDebtPaymentOptions
     ): Promise<boolean> => {
       const existingDebt = DebtRepository.getById(id);
-      const result = DebtRepository.recordPayment(id, amount, targetMonth);
+      const result = DebtRepository.recordPayment(id, amount, optionsOrTargetMonth);
       if (!result.success) {
         addToast(result.error.message, 'error', 5000);
         return false;
       }
 
       setDebts(DebtRepository.getAll());
+
+      const opts =
+        typeof optionsOrTargetMonth === 'string' ? undefined : optionsOrTargetMonth;
+      const usedSplit =
+        opts?.useInterestSplit === true ||
+        opts?.interestPaid !== undefined ||
+        opts?.feePaid !== undefined;
+      const latestRecord =
+        result.data.paymentHistory?.[result.data.paymentHistory.length - 1];
 
       if (alsoLogExpense) {
         const allCategories = CategoryRepository.getAll();
@@ -1108,12 +1130,20 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           allCategories.find((c) => c.type === 'expense');
 
         if (debtCategory) {
+          const debtName = existingDebt?.name ?? result.data.name;
+          const description =
+            usedSplit && latestRecord
+              ? `ชำระหนี้: ${debtName} (เงินต้น ฿${latestRecord.principalPaid.toLocaleString()} / ดอกเบี้ย ฿${latestRecord.interestPaid.toLocaleString()}${latestRecord.feePaid > 0 ? ` / ค่าธรรมเนียม ฿${latestRecord.feePaid.toLocaleString()}` : ''})`.slice(
+                  0,
+                  255
+                )
+              : `ชำระหนี้: ${debtName}`;
           const txRes = TransactionRepository.create({
             type: 'expense',
             amount: round2(amount),
-            date: getTodayDateString(),
+            date: opts?.paymentDate ?? getTodayDateString(),
             categoryId: debtCategory.id,
-            description: `ชำระหนี้: ${existingDebt?.name ?? result.data.name}`,
+            description,
           });
           if (txRes.success) {
             setTransactions(TransactionRepository.getAll());
@@ -1130,6 +1160,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       if (result.data.remainingBalance === 0) {
         SoundSynthesizer.playCelebrationSound();
         addToast(`ปิดยอดหนี้ "${result.data.name}" ครบสมบูรณ์แล้ว!`, 'success', 5000);
+      } else if (usedSplit && latestRecord) {
+        addToast(
+          `ชำระหนี้ "${result.data.name}" ฿${amount.toLocaleString()} (ตัดต้น ฿${latestRecord.principalPaid.toLocaleString()} / ดอกเบี้ย ฿${latestRecord.interestPaid.toLocaleString()})`,
+          'success',
+          4500
+        );
       } else {
         addToast(
           `ชำระหนี้ "${result.data.name}" จำนวน ฿${amount.toLocaleString()} สำเร็จ`,
@@ -1137,6 +1173,62 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         );
       }
 
+      scheduleCloudPush();
+      return true;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const recordDebtDrawdown = useCallback(
+    async (
+      id: string,
+      amount: number,
+      options?: RecordDebtDrawdownOptions & { alsoLogIncome?: boolean }
+    ): Promise<boolean> => {
+      const result = DebtRepository.recordDrawdown(id, amount, {
+        date: options?.date,
+        note: options?.note,
+      });
+      if (!result.success) {
+        addToast(result.error.message, 'error', 5000);
+        return false;
+      }
+
+      setDebts(DebtRepository.getAll());
+
+      if (options?.alsoLogIncome) {
+        const allCategories = CategoryRepository.getAll();
+        const incomeCategory =
+          allCategories.find((c) => c.id === 'cat-inc-other') ||
+          allCategories.find((c) => c.type === 'income');
+
+        if (incomeCategory) {
+          const txRes = TransactionRepository.create({
+            type: 'income',
+            amount: round2(amount),
+            date: options.date ?? getTodayDateString(),
+            categoryId: incomeCategory.id,
+            description: `เบิกใช้วงเงิน: ${result.data.name}${options.note ? ` (${options.note})` : ''}`.slice(
+              0,
+              255
+            ),
+          });
+          if (txRes.success) {
+            setTransactions(TransactionRepository.getAll());
+          } else {
+            addToast(
+              `บันทึกยอดใช้วงเงินแล้ว แต่บันทึกรายรับไม่สำเร็จ: ${txRes.error.message}`,
+              'warning',
+              5000
+            );
+          }
+        }
+      }
+
+      addToast(
+        `บันทึกการใช้วงเงิน "${result.data.name}" เพิ่ม ฿${amount.toLocaleString()} สำเร็จ`,
+        'success'
+      );
       scheduleCloudPush();
       return true;
     },
@@ -1980,6 +2072,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         updateDebt,
         deleteDebt,
         recordDebtPayment,
+        recordDebtDrawdown,
         addPlannerTask,
         updatePlannerTask,
         deletePlannerTask,

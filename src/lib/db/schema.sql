@@ -73,6 +73,13 @@ CREATE TABLE IF NOT EXISTS cpk_debts (
   is_zero_percent BOOLEAN NOT NULL DEFAULT FALSE,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   notes TEXT,
+  credit_limit NUMERIC(14, 2),
+  statement_day INT,
+  min_payment_pct NUMERIC(5, 2),
+  min_payment_floor NUMERIC(14, 2),
+  last_payment_date TEXT,
+  payment_history JSONB NOT NULL DEFAULT '[]'::jsonb,
+  drawdown_history JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -80,6 +87,13 @@ CREATE TABLE IF NOT EXISTS cpk_debts (
 ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS provider TEXT;
 ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS payment_mode TEXT NOT NULL DEFAULT 'fixed';
 ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS monthly_schedule JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS credit_limit NUMERIC(14, 2);
+ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS statement_day INT;
+ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS min_payment_pct NUMERIC(5, 2);
+ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS min_payment_floor NUMERIC(14, 2);
+ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS last_payment_date TEXT;
+ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS payment_history JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS drawdown_history JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 CREATE TABLE IF NOT EXISTS cpk_planner_tasks (
   id TEXT PRIMARY KEY,

@@ -1,4 +1,6 @@
 import { Pool, type PoolClient } from 'pg';
+import { DebtDrawdownRecordSchema, DebtPaymentRecordSchema } from '../../types/debt';
+import type { DebtDrawdownRecord, DebtPaymentRecord } from '../../types/debt';
 import {
   DEFAULT_SYNC_SALARY_PLAN,
   DEFAULT_SYNC_SENSORY_SETTINGS,
@@ -117,12 +119,26 @@ const SCHEMA_STATEMENTS: readonly string[] = [
     is_zero_percent BOOLEAN NOT NULL DEFAULT FALSE,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     notes TEXT,
+    credit_limit NUMERIC(14, 2),
+    statement_day INT,
+    min_payment_pct NUMERIC(5, 2),
+    min_payment_floor NUMERIC(14, 2),
+    last_payment_date TEXT,
+    payment_history JSONB NOT NULL DEFAULT '[]'::jsonb,
+    drawdown_history JSONB NOT NULL DEFAULT '[]'::jsonb,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
   `ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS provider TEXT`,
   `ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS payment_mode TEXT NOT NULL DEFAULT 'fixed'`,
   `ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS monthly_schedule JSONB NOT NULL DEFAULT '[]'::jsonb`,
+  `ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS credit_limit NUMERIC(14, 2)`,
+  `ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS statement_day INT`,
+  `ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS min_payment_pct NUMERIC(5, 2)`,
+  `ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS min_payment_floor NUMERIC(14, 2)`,
+  `ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS last_payment_date TEXT`,
+  `ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS payment_history JSONB NOT NULL DEFAULT '[]'::jsonb`,
+  `ALTER TABLE cpk_debts ADD COLUMN IF NOT EXISTS drawdown_history JSONB NOT NULL DEFAULT '[]'::jsonb`,
   `CREATE TABLE IF NOT EXISTS cpk_planner_tasks (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
@@ -348,6 +364,13 @@ interface RawDebtRow {
   is_zero_percent: boolean;
   is_active: boolean;
   notes: string | null;
+  credit_limit: string | number | null;
+  statement_day: number | null;
+  min_payment_pct: string | number | null;
+  min_payment_floor: string | number | null;
+  last_payment_date: string | null;
+  payment_history: unknown;
+  drawdown_history: unknown;
   created_at: string;
   updated_at: string;
 }
@@ -445,6 +468,30 @@ function parseMonthlySchedule(raw: unknown): SyncDebtMonthlyScheduleItem[] {
   return items;
 }
 
+function parseJsonArray<T>(
+  raw: unknown,
+  validate: (item: unknown) => { success: true; data: T } | { success: false }
+): T[] {
+  const parsedValue = typeof raw === 'string' ? safeJsonParse(raw) : raw;
+  if (!Array.isArray(parsedValue)) return [];
+  const items: T[] = [];
+  for (const item of parsedValue) {
+    const validated = validate(item);
+    if (validated.success) {
+      items.push(validated.data);
+    }
+  }
+  return items;
+}
+
+function parsePaymentHistory(raw: unknown): DebtPaymentRecord[] {
+  return parseJsonArray(raw, (item) => DebtPaymentRecordSchema.safeParse(item));
+}
+
+function parseDrawdownHistory(raw: unknown): DebtDrawdownRecord[] {
+  return parseJsonArray(raw, (item) => DebtDrawdownRecordSchema.safeParse(item));
+}
+
 /**
  * Reads the complete workspace snapshot from PostgreSQL.
  * Returns `data: null` when `revision === 0` (brand-new database) so the client
@@ -495,7 +542,7 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
         'SELECT id, name, target_amount, current_amount, deadline, color, icon, notes, created_at, updated_at FROM cpk_savings_goals ORDER BY created_at ASC, id ASC'
       ),
       client.query<RawDebtRow>(
-        'SELECT id, name, debt_type, provider, payment_mode, monthly_schedule, total_amount, remaining_balance, interest_rate_apr, monthly_payment, due_day_of_month, remaining_months, total_months, is_zero_percent, is_active, notes, created_at, updated_at FROM cpk_debts ORDER BY is_active DESC, created_at ASC, id ASC'
+        'SELECT id, name, debt_type, provider, payment_mode, monthly_schedule, total_amount, remaining_balance, interest_rate_apr, monthly_payment, due_day_of_month, remaining_months, total_months, is_zero_percent, is_active, notes, credit_limit, statement_day, min_payment_pct, min_payment_floor, last_payment_date, payment_history, drawdown_history, created_at, updated_at FROM cpk_debts ORDER BY is_active DESC, created_at ASC, id ASC'
       ),
       client.query<RawPlannerTaskRow>(
         'SELECT id, title, date, time, life_category, priority, is_completed, estimated_cost, linked_category_id, linked_transaction_id, notes, created_at, updated_at FROM cpk_planner_tasks ORDER BY date ASC, time ASC NULLS LAST, created_at ASC, id ASC'
@@ -575,6 +622,21 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
         isZeroPercent: Boolean(row.is_zero_percent),
         isActive: Boolean(row.is_active),
         ...(row.notes !== null ? { notes: row.notes } : {}),
+        ...(row.credit_limit !== null && row.credit_limit !== undefined
+          ? { creditLimit: Number(row.credit_limit) }
+          : {}),
+        ...(row.statement_day !== null && row.statement_day !== undefined
+          ? { statementDay: Number(row.statement_day) }
+          : {}),
+        ...(row.min_payment_pct !== null && row.min_payment_pct !== undefined
+          ? { minPaymentPct: Number(row.min_payment_pct) }
+          : {}),
+        ...(row.min_payment_floor !== null && row.min_payment_floor !== undefined
+          ? { minPaymentFloor: Number(row.min_payment_floor) }
+          : {}),
+        ...(row.last_payment_date ? { lastPaymentDate: row.last_payment_date } : {}),
+        paymentHistory: parsePaymentHistory(row.payment_history),
+        drawdownHistory: parseDrawdownHistory(row.drawdown_history),
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       };
@@ -820,6 +882,13 @@ export async function writeWorkspaceToDb(data: WorkspaceSnapshot): Promise<Works
         'is_zero_percent',
         'is_active',
         'notes',
+        'credit_limit',
+        'statement_day',
+        'min_payment_pct',
+        'min_payment_floor',
+        'last_payment_date',
+        'payment_history',
+        'drawdown_history',
         'created_at',
         'updated_at',
       ],
@@ -840,10 +909,17 @@ export async function writeWorkspaceToDb(data: WorkspaceSnapshot): Promise<Works
         d.isZeroPercent,
         d.isActive,
         d.notes ?? null,
+        d.creditLimit ?? null,
+        d.statementDay ?? null,
+        d.minPaymentPct ?? null,
+        d.minPaymentFloor ?? null,
+        d.lastPaymentDate ?? null,
+        JSON.stringify(d.paymentHistory),
+        JSON.stringify(d.drawdownHistory),
         d.createdAt,
         d.updatedAt,
       ]),
-      new Set([5])
+      new Set([5, 21, 22])
     );
 
     await batchInsert(

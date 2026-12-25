@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isValidCalendarDate, isValidMonthString, round2 } from '../utils/dateUtils';
 
 export const DebtTypeSchema = z.enum([
+  'cash_card',
   'bnpl',
   'installment_0',
   'credit_card',
@@ -34,6 +35,45 @@ export const DebtMonthlyScheduleItemSchema = z.object({
 
 export type DebtMonthlyScheduleItem = z.infer<typeof DebtMonthlyScheduleItemSchema>;
 export type DebtMonthlyScheduleItemInput = z.input<typeof DebtMonthlyScheduleItemSchema>;
+
+const DateStringSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'รูปแบบวันที่ต้องเป็น YYYY-MM-DD')
+  .refine(isValidCalendarDate, 'วันที่ไม่ถูกต้อง');
+
+const MonthStringSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}$/, 'รูปแบบเดือนต้องเป็น YYYY-MM')
+  .refine(isValidMonthString, 'เดือนไม่ถูกต้อง');
+
+export const DebtPaymentRecordSchema = z.object({
+  id: z.string().min(1),
+  date: DateStringSchema,
+  totalPaid: z.number().nonnegative().max(999999999.99),
+  interestPaid: z.number().nonnegative().max(999999999.99),
+  feePaid: z.number().nonnegative().max(999999999.99).default(0),
+  principalPaid: z.number().nonnegative().max(999999999.99),
+  balanceAfter: z.number().nonnegative().max(999999999.99),
+  targetMonth: MonthStringSchema.optional(),
+  note: z.string().max(120, 'หมายเหตุต้องไม่เกิน 120 ตัวอักษร').optional(),
+});
+
+export type DebtPaymentRecord = z.infer<typeof DebtPaymentRecordSchema>;
+
+export const DebtDrawdownRecordSchema = z.object({
+  id: z.string().min(1),
+  date: DateStringSchema,
+  amount: z.number().positive().max(999999999.99),
+  balanceAfter: z.number().nonnegative().max(999999999.99),
+  note: z.string().max(120, 'หมายเหตุต้องไม่เกิน 120 ตัวอักษร').optional(),
+});
+
+export type DebtDrawdownRecord = z.infer<typeof DebtDrawdownRecordSchema>;
+
+const CreditLimitSchema = z.number().min(0, 'วงเงินต้องไม่ติดลบ').max(999999999.99);
+const StatementDaySchema = z.number().int().min(1).max(31);
+const MinPaymentPctSchema = z.number().min(0).max(100);
+const MinPaymentFloorSchema = z.number().min(0).max(999999999.99);
 
 export const DebtItemSchema = z.object({
   id: z.string().min(1),
@@ -68,6 +108,13 @@ export const DebtItemSchema = z.object({
   isZeroPercent: z.boolean().default(false),
   isActive: z.boolean().default(true),
   notes: z.string().max(255).optional(),
+  creditLimit: CreditLimitSchema.optional(),
+  statementDay: StatementDaySchema.optional(),
+  minPaymentPct: MinPaymentPctSchema.optional(),
+  minPaymentFloor: MinPaymentFloorSchema.optional(),
+  lastPaymentDate: DateStringSchema.optional(),
+  paymentHistory: z.array(DebtPaymentRecordSchema).optional(),
+  drawdownHistory: z.array(DebtDrawdownRecordSchema).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -105,10 +152,17 @@ const DebtFieldsBaseSchema = z.object({
   totalMonths: z.number().int().min(1).optional(),
   isZeroPercent: z.boolean(),
   isActive: z.boolean(),
+  creditLimit: CreditLimitSchema.optional(),
+  statementDay: StatementDaySchema.optional(),
+  minPaymentPct: MinPaymentPctSchema.optional(),
+  minPaymentFloor: MinPaymentFloorSchema.optional(),
+  lastPaymentDate: DateStringSchema.optional(),
   notes: z.string().max(255).optional(),
 });
 
 export const CreateDebtDTOSchema = DebtFieldsBaseSchema.extend({
+  paymentHistory: z.array(DebtPaymentRecordSchema).default([]),
+  drawdownHistory: z.array(DebtDrawdownRecordSchema).default([]),
   paymentMode: DebtPaymentModeSchema.default('fixed'),
   monthlySchedule: z.array(DebtMonthlyScheduleItemSchema).default([]),
   interestRateAPR: z
@@ -129,9 +183,87 @@ export const UpdateDebtDTOSchema = DebtFieldsBaseSchema.partial().extend({
   remainingMonths: z.number().int().min(0).nullable().optional(),
   totalMonths: z.number().int().min(1).nullable().optional(),
   notes: z.string().max(255).nullable().optional(),
+  creditLimit: CreditLimitSchema.nullable().optional(),
+  statementDay: StatementDaySchema.nullable().optional(),
+  minPaymentPct: MinPaymentPctSchema.nullable().optional(),
+  minPaymentFloor: MinPaymentFloorSchema.nullable().optional(),
+  lastPaymentDate: DateStringSchema.nullable().optional(),
+  paymentHistory: z.array(DebtPaymentRecordSchema).optional(),
+  drawdownHistory: z.array(DebtDrawdownRecordSchema).optional(),
 });
 
 export type UpdateDebtDTO = z.input<typeof UpdateDebtDTOSchema>;
+
+export interface ThaiDebtProductPreset {
+  key: 'umay_plus' | 'seasycash' | 'spaylater' | 'tiktok_paylater' | 'credit_card';
+  label: string;
+  provider: string;
+  debtType: DebtType;
+  paymentMode: DebtPaymentMode;
+  isZeroPercent: boolean;
+  referenceApr: number;
+  minPaymentPct?: number;
+  minPaymentFloor?: number;
+  tip: string;
+}
+
+/** Quick-pick presets for popular Thai credit / BNPL products (reference APRs, not guaranteed offers). */
+export const THAI_DEBT_PRODUCT_PRESETS: readonly ThaiDebtProductPreset[] = [
+  {
+    key: 'umay_plus',
+    label: 'บัตรกดเงินสด ยูเมะพลัส (Umay+)',
+    provider: 'ยูเมะพลัส (Umay+)',
+    debtType: 'cash_card',
+    paymentMode: 'fixed',
+    isZeroPercent: false,
+    referenceApr: 25,
+    minPaymentPct: 3,
+    minPaymentFloor: 200,
+    tip: 'คิดดอกเบี้ย+ค่าธรรมเนียมวงเงินรายวันสูงสุด 25%/ปี (พรีเมียร์ ~19.8%) ขั้นต่ำ 3% หรือ 200฿',
+  },
+  {
+    key: 'seasycash',
+    label: 'Shopee SEasyCash (เงินกู้)',
+    provider: 'Shopee SEasyCash',
+    debtType: 'personal_loan',
+    paymentMode: 'variable',
+    isZeroPercent: false,
+    referenceApr: 25,
+    tip: 'สินเชื่อดิจิทัลสูงสุด 25%/ปี หรือนาโนไฟแนนซ์ 33%/ปี ลดต้นลดดอก กดหลายสัญญาได้',
+  },
+  {
+    key: 'spaylater',
+    label: 'Shopee SPayLater',
+    provider: 'Shopee SPayLater',
+    debtType: 'bnpl',
+    paymentMode: 'variable',
+    isZeroPercent: false,
+    referenceApr: 25,
+    tip: 'จ่ายเต็ม 1 เดือน 0% / ผ่อน 2–12 เดือน สูงสุด 15–25%/ปี ยอดแต่ละเดือนไม่เท่ากัน',
+  },
+  {
+    key: 'tiktok_paylater',
+    label: 'TikTok PayLater',
+    provider: 'TikTok PayLater',
+    debtType: 'bnpl',
+    paymentMode: 'variable',
+    isZeroPercent: false,
+    referenceApr: 25,
+    tip: 'สูงสุด 25%/ปี (~2.08%/เดือน) ลดต้นลดดอก แม้ผ่อน 1 เดือนก็คิดดอกเบี้ยทันที',
+  },
+  {
+    key: 'credit_card',
+    label: 'บัตรเครดิตไทย',
+    provider: 'บัตรเครดิต',
+    debtType: 'credit_card',
+    paymentMode: 'fixed',
+    isZeroPercent: false,
+    referenceApr: 16,
+    minPaymentPct: 8,
+    minPaymentFloor: 500,
+    tip: 'สูงสุด 16%/ปี ขั้นต่ำ 8% (ธปท.) จ่ายเต็มปลอดดอกเบี้ย 45–55 วัน จ่ายไม่เต็มคิดดอกเบี้ยย้อนหลัง',
+  },
+];
 
 export interface DebtMonthPaymentInfo {
   amount: number;

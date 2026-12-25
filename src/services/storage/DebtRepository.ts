@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import {
+  DebtDrawdownRecord,
+  DebtPaymentRecord,
   DebtItem,
   DebtItemSchema,
   DebtMonthlyScheduleItem,
@@ -10,16 +12,35 @@ import {
   recomputeVariableDebtTotals,
 } from '../../types/debt';
 import { StorageResult } from '../../types/storage';
+import { calculateDaysSinceDate, calculatePaymentSplit } from '../analytics/DebtInterestEngine';
 import { StorageService } from './StorageService';
 import { STORAGE_KEYS } from '../../constants/storageKeys';
 import {
   generateId,
   getTodayDateString,
+  isValidCalendarDate,
   isValidMonthString,
   round2,
 } from '../../utils/dateUtils';
 
 const DebtListSchema = z.array(DebtItemSchema);
+
+/** Keep localStorage bounded: only the latest N history entries are retained per debt. */
+const MAX_PAYMENT_HISTORY = 500;
+
+export interface RecordDebtPaymentOptions {
+  targetMonth?: string;
+  interestPaid?: number;
+  feePaid?: number;
+  paymentDate?: string;
+  note?: string;
+  useInterestSplit?: boolean;
+}
+
+export interface RecordDebtDrawdownOptions {
+  date?: string;
+  note?: string;
+}
 
 function normalizeMonthlySchedule(
   schedule: DebtMonthlyScheduleItem[]
@@ -38,14 +59,25 @@ function normalizeMonthlySchedule(
   return Array.from(byMonth.values()).sort((a, b) => a.month.localeCompare(b.month));
 }
 
+function resolveNullable<T>(next: T | null | undefined, current: T | undefined): T | undefined {
+  if (next === null) return undefined;
+  return next !== undefined ? next : current;
+}
+
 export class DebtRepository {
   public static getAll(): DebtItem[] {
     const list = StorageService.getCollectionSafe(STORAGE_KEYS.DEBTS, DebtItemSchema);
-    return [...list].sort((a, b) => {
-      if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
-      if (a.dueDayOfMonth !== b.dueDayOfMonth) return a.dueDayOfMonth - b.dueDayOfMonth;
-      return b.createdAt.localeCompare(a.createdAt);
-    });
+    return list
+      .map((d) => ({
+        ...d,
+        paymentHistory: d.paymentHistory ?? [],
+        drawdownHistory: d.drawdownHistory ?? [],
+      }))
+      .sort((a, b) => {
+        if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
+        if (a.dueDayOfMonth !== b.dueDayOfMonth) return a.dueDayOfMonth - b.dueDayOfMonth;
+        return b.createdAt.localeCompare(a.createdAt);
+      });
   }
 
   public static getById(id: string): DebtItem | undefined {
@@ -116,6 +148,15 @@ export class DebtRepository {
       isZeroPercent,
       isActive: remainingBalance > 0 ? data.isActive : false,
       notes: data.notes !== undefined ? data.notes.trim() : undefined,
+      ...(data.creditLimit !== undefined ? { creditLimit: round2(data.creditLimit) } : {}),
+      ...(data.statementDay !== undefined ? { statementDay: data.statementDay } : {}),
+      ...(data.minPaymentPct !== undefined ? { minPaymentPct: data.minPaymentPct } : {}),
+      ...(data.minPaymentFloor !== undefined
+        ? { minPaymentFloor: round2(data.minPaymentFloor) }
+        : {}),
+      ...(data.lastPaymentDate !== undefined ? { lastPaymentDate: data.lastPaymentDate } : {}),
+      paymentHistory: data.paymentHistory,
+      drawdownHistory: data.drawdownHistory,
       createdAt: now,
       updatedAt: now,
     };
@@ -263,6 +304,13 @@ export class DebtRepository {
           : data.notes !== undefined
             ? data.notes.trim()
             : current.notes,
+      creditLimit: resolveNullable(data.creditLimit, current.creditLimit),
+      statementDay: resolveNullable(data.statementDay, current.statementDay),
+      minPaymentPct: resolveNullable(data.minPaymentPct, current.minPaymentPct),
+      minPaymentFloor: resolveNullable(data.minPaymentFloor, current.minPaymentFloor),
+      lastPaymentDate: resolveNullable(data.lastPaymentDate, current.lastPaymentDate),
+      paymentHistory: data.paymentHistory ?? current.paymentHistory ?? [],
+      drawdownHistory: data.drawdownHistory ?? current.drawdownHistory ?? [],
       updatedAt: new Date().toISOString(),
     };
 
@@ -304,17 +352,21 @@ export class DebtRepository {
   }
 
   /**
-   * Record a payment against a debt:
-   * - For `variable` debts with a monthlySchedule: marks the matching `targetMonth`
-   *   (or earliest unpaid schedule entry) as paid (or reduces its remaining amount on partial payment),
-   *   then recomputes remainingBalance, remainingMonths, monthlyPayment, and isActive.
-   * - For `fixed` debts: reduces remainingBalance (clamped at 0), decrements remainingMonths,
-   *   and marks inactive when fully paid off.
+   * Record a payment against a debt.
+   *
+   * Backward compatible: `recordPayment(id, amount)` and `recordPayment(id, amount, 'YYYY-MM')`
+   * keep the legacy behaviour (whole amount reduces the balance, interestPaid = 0) while still
+   * appending a `paymentHistory` record.
+   *
+   * With `useInterestSplit` (or explicit `interestPaid` / `feePaid`) the payment is allocated using
+   * the BoT order: fees -> accrued interest -> principal, and only the principal portion reduces
+   * `remainingBalance` of fixed/revolving debts. Variable debts mark the schedule month as paid
+   * but still record the interest / principal split in `paymentHistory`.
    */
   public static recordPayment(
     id: string,
     amount: number,
-    targetMonth?: string
+    optionsOrTargetMonth?: string | RecordDebtPaymentOptions
   ): StorageResult<DebtItem> {
     if (!Number.isFinite(amount) || amount <= 0) {
       return {
@@ -325,6 +377,11 @@ export class DebtRepository {
         },
       };
     }
+
+    const options: RecordDebtPaymentOptions =
+      typeof optionsOrTargetMonth === 'string'
+        ? { targetMonth: optionsOrTargetMonth }
+        : (optionsOrTargetMonth ?? {});
 
     const debt = this.getById(id);
     if (!debt) {
@@ -337,12 +394,60 @@ export class DebtRepository {
       };
     }
 
+    const paymentDate = options.paymentDate ?? getTodayDateString();
+    if (!isValidCalendarDate(paymentDate)) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'วันที่ชำระหนี้ไม่ถูกต้อง',
+        },
+      };
+    }
+
     const paidAmount = round2(amount);
+    const useSplit =
+      options.useInterestSplit === true ||
+      options.interestPaid !== undefined ||
+      options.feePaid !== undefined;
+
+    let feePaid = 0;
+    let interestPaid = 0;
+    let principalPaid = round2(Math.min(debt.remainingBalance, paidAmount));
+    if (useSplit) {
+      const split = calculatePaymentSplit(debt.remainingBalance, debt.interestRateAPR, paidAmount, {
+        days: calculateDaysSinceDate(debt.lastPaymentDate, paymentDate),
+        customInterest: options.interestPaid,
+        feePaid: options.feePaid,
+        isZeroPercent: debt.isZeroPercent,
+      });
+      feePaid = split.feePaid;
+      interestPaid = split.interestPaid;
+      principalPaid = split.principalPaid;
+    }
+
+    const validTargetMonth =
+      options.targetMonth && isValidMonthString(options.targetMonth)
+        ? options.targetMonth
+        : undefined;
+    const trimmedNote = options.note?.trim().slice(0, 120);
+
+    const buildRecord = (balanceAfter: number, resolvedMonth?: string): DebtPaymentRecord => ({
+      id: generateId(),
+      date: paymentDate,
+      totalPaid: paidAmount,
+      interestPaid,
+      feePaid,
+      principalPaid,
+      balanceAfter: Math.max(0, round2(balanceAfter)),
+      ...(resolvedMonth ? { targetMonth: resolvedMonth } : {}),
+      ...(trimmedNote ? { note: trimmedNote } : {}),
+    });
+    const nextHistory = (record: DebtPaymentRecord): DebtPaymentRecord[] =>
+      [...(debt.paymentHistory ?? []), record].slice(-MAX_PAYMENT_HISTORY);
 
     if (debt.paymentMode === 'variable' && debt.monthlySchedule.length > 0) {
       const sortedSchedule = normalizeMonthlySchedule(debt.monthlySchedule);
-      const validTargetMonth =
-        targetMonth && isValidMonthString(targetMonth) ? targetMonth : undefined;
 
       let targetIdx = validTargetMonth
         ? sortedSchedule.findIndex((item) => item.month === validTargetMonth && !item.isPaid)
@@ -361,7 +466,7 @@ export class DebtRepository {
             return {
               ...item,
               isPaid: true,
-              paidAt: getTodayDateString(),
+              paidAt: paymentDate,
             };
           }
           return {
@@ -377,11 +482,15 @@ export class DebtRepository {
           remainingMonths: totals.remainingMonths,
           monthlyPayment: totals.nextMonthlyPayment,
           isActive: totals.remainingBalance > 0,
+          lastPaymentDate: paymentDate,
+          paymentHistory: nextHistory(
+            buildRecord(totals.remainingBalance, validTargetMonth ?? entry.month)
+          ),
         });
       }
     }
 
-    const nextBalance = Math.max(0, round2(debt.remainingBalance - paidAmount));
+    const nextBalance = Math.max(0, round2(debt.remainingBalance - principalPaid));
     const nextRemainingMonths =
       debt.remainingMonths !== undefined
         ? nextBalance === 0
@@ -393,6 +502,67 @@ export class DebtRepository {
       remainingBalance: nextBalance,
       remainingMonths: nextRemainingMonths,
       isActive: nextBalance === 0 ? false : debt.isActive,
+      lastPaymentDate: paymentDate,
+      paymentHistory: nextHistory(buildRecord(nextBalance, validTargetMonth)),
+    });
+  }
+
+  /**
+   * Record a new drawdown (e.g. cash-card withdrawal / extra BNPL purchase) that increases the balance.
+   */
+  public static recordDrawdown(
+    id: string,
+    amount: number,
+    options: RecordDebtDrawdownOptions = {}
+  ): StorageResult<DebtItem> {
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'ยอดกดเงิน/ใช้วงเงินต้องมากกว่า 0',
+        },
+      };
+    }
+
+    const debt = this.getById(id);
+    if (!debt) {
+      return {
+        success: false,
+        error: {
+          code: 'NOT_FOUND',
+          message: 'ไม่พบรายการหนี้สิน',
+        },
+      };
+    }
+
+    const date = options.date ?? getTodayDateString();
+    if (!isValidCalendarDate(date)) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'วันที่กดเงิน/ใช้วงเงินไม่ถูกต้อง',
+        },
+      };
+    }
+
+    const drawAmount = round2(amount);
+    const newBalance = round2(debt.remainingBalance + drawAmount);
+    const trimmedNote = options.note?.trim().slice(0, 120);
+    const record: DebtDrawdownRecord = {
+      id: generateId(),
+      date,
+      amount: drawAmount,
+      balanceAfter: newBalance,
+      ...(trimmedNote ? { note: trimmedNote } : {}),
+    };
+
+    return this.update(id, {
+      remainingBalance: newBalance,
+      totalAmount: Math.max(debt.totalAmount, newBalance),
+      isActive: true,
+      drawdownHistory: [...(debt.drawdownHistory ?? []), record].slice(-MAX_PAYMENT_HISTORY),
     });
   }
 
@@ -417,6 +587,8 @@ export class DebtRepository {
       remainingBalance: round2(d.remainingBalance),
       interestRateAPR: round2(d.interestRateAPR),
       monthlyPayment: round2(d.monthlyPayment),
+      paymentHistory: d.paymentHistory ?? [],
+      drawdownHistory: d.drawdownHistory ?? [],
     }));
 
     return StorageService.setItem(STORAGE_KEYS.DEBTS, normalized);

@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import {
+  DebtDrawdownRecordSchema,
   DebtMonthlyScheduleItemSchema,
   DebtPaymentModeSchema,
+  DebtPaymentRecordSchema,
   type DebtMonthlyScheduleItem,
   type DebtPaymentMode,
 } from '../../types/debt';
@@ -78,6 +80,7 @@ export const SyncSavingsGoalSchema = z.object({
 export type SyncSavingsGoal = z.infer<typeof SyncSavingsGoalSchema>;
 
 export const SyncDebtTypeSchema = z.enum([
+  'cash_card',
   'bnpl',
   'installment_0',
   'credit_card',
@@ -112,6 +115,16 @@ export const SyncDebtSchema = z.object({
   isZeroPercent: z.boolean(),
   isActive: z.boolean(),
   notes: z.string().max(500).optional(),
+  creditLimit: z.number().finite().min(0).max(999999999.99).optional(),
+  statementDay: z.number().int().min(1).max(31).optional(),
+  minPaymentPct: z.number().finite().min(0).max(100).optional(),
+  minPaymentFloor: z.number().finite().min(0).max(999999999.99).optional(),
+  lastPaymentDate: z
+    .string()
+    .regex(DATE_REGEX, 'lastPaymentDate must be in YYYY-MM-DD format')
+    .optional(),
+  paymentHistory: z.array(DebtPaymentRecordSchema).default([]),
+  drawdownHistory: z.array(DebtDrawdownRecordSchema).default([]),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
 });
