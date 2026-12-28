@@ -9,6 +9,7 @@ import { round2 } from '../../utils/dateUtils';
 const STORAGE_KEY_LABELS: Record<string, string> = {
   [STORAGE_KEYS.TRANSACTIONS]: 'รายการธุรกรรม',
   [STORAGE_KEYS.CATEGORIES]: 'หมวดหมู่',
+  [STORAGE_KEYS.BOOKS]: 'สมุดบัญชี',
   [STORAGE_KEYS.BUDGETS]: 'งบประมาณรายเดือน',
   [STORAGE_KEYS.SAVINGS_GOALS]: 'เป้าหมายการออม',
   [STORAGE_KEYS.DEBTS]: 'หนี้สินและผ่อนชำระ',
@@ -17,6 +18,7 @@ const STORAGE_KEY_LABELS: Record<string, string> = {
   [STORAGE_KEYS.SALARY_SETTINGS]: 'แผนจัดสรรเงินเดือน',
   [STORAGE_KEYS.RECURRING]: 'รายการประจำ',
   [STORAGE_KEYS.SENSORY_SETTINGS]: 'การตั้งค่าเสียงและสัมผัส',
+  [STORAGE_KEYS.PRIVACY_MODE]: 'โหมดซ่อนยอดเงิน',
   [STORAGE_KEYS.THEME]: 'ธีมการแสดงผล',
   [STORAGE_KEYS.SCHEMA_VERSION]: 'เวอร์ชันโครงสร้างข้อมูล',
 };

@@ -24,15 +24,21 @@ CREATE TABLE IF NOT EXISTS cpk_transactions (
   date TEXT NOT NULL,
   category_id TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
+  book_id TEXT NOT NULL DEFAULT 'book-default',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+ALTER TABLE cpk_transactions ADD COLUMN IF NOT EXISTS book_id TEXT NOT NULL DEFAULT 'book-default';
 
 CREATE INDEX IF NOT EXISTS idx_cpk_transactions_date
   ON cpk_transactions (date DESC);
 
 CREATE INDEX IF NOT EXISTS idx_cpk_transactions_category
   ON cpk_transactions (category_id);
+
+CREATE INDEX IF NOT EXISTS idx_cpk_transactions_book
+  ON cpk_transactions (book_id);
 
 CREATE TABLE IF NOT EXISTS cpk_budgets (
   id TEXT PRIMARY KEY,

@@ -1,6 +1,7 @@
 export const STORAGE_KEYS = {
   TRANSACTIONS: 'cpk_transactions_v1',
   CATEGORIES: 'cpk_categories_v1',
+  BOOKS: 'cpk_books_v1',
   BUDGETS: 'cpk_budgets_v1',
   SAVINGS_GOALS: 'cpk_savings_goals_v1',
   DEBTS: 'cpk_debts_v1',
@@ -9,6 +10,7 @@ export const STORAGE_KEYS = {
   SALARY_SETTINGS: 'cpk_salary_settings_v1',
   RECURRING: 'cpk_recurring_v1',
   SENSORY_SETTINGS: 'cpk_sensory_settings_v1',
+  PRIVACY_MODE: 'cpk_privacy_mode',
   THEME: 'cpk_theme',
   SCHEMA_VERSION: 'cpk_schema_version',
 } as const;

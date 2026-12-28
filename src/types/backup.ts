@@ -8,6 +8,7 @@ import { PlannerJournalStateSchema, PlannerTaskSchema } from './planner';
 import { RecurringTransactionSchema } from './recurringTransaction';
 import { SalaryPlanSettingsSchema } from './salaryPlan';
 import { SensorySettingsSchema } from './sensory';
+import { AccountBookSchema } from './book';
 
 export const BackupVersionSchema = z.union([
   z.literal(1),
@@ -37,6 +38,7 @@ export const BackupDataSchema = z
     metadata: BackupMetadataSchema.optional(),
     transactions: z.array(TransactionSchema),
     categories: z.array(CategorySchema),
+    books: z.array(AccountBookSchema).optional(),
     budgets: z.array(MonthlyBudgetSchema).optional().default([]),
     savingsGoals: z.array(SavingsGoalSchema).optional().default([]),
     debts: z.array(DebtItemSchema).optional().default([]),
@@ -75,6 +77,7 @@ export interface BackupDataV2 extends BackupData {
 
 export interface RestoreSummary {
   categories: number;
+  books: number;
   transactions: number;
   budgets: number;
   savingsGoals: number;

@@ -17,6 +17,7 @@ export const TransactionSchema = z.object({
   date: CalendarDateSchema,
   categoryId: z.string().min(1),
   description: z.string().max(255).default(''),
+  bookId: z.string().min(1).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -29,6 +30,7 @@ const TransactionFieldsBaseSchema = z.object({
   date: CalendarDateSchema,
   categoryId: z.string().min(1),
   description: z.string().max(255).optional(),
+  bookId: z.string().min(1).optional(),
 });
 
 export const CreateTransactionSchema = TransactionFieldsBaseSchema.extend({

@@ -1,10 +1,12 @@
 import { Pool, type PoolClient } from 'pg';
+import { DEFAULT_BOOK_ID } from '../../types/book';
 import { DebtDrawdownRecordSchema, DebtPaymentRecordSchema } from '../../types/debt';
 import type { DebtDrawdownRecord, DebtPaymentRecord } from '../../types/debt';
 import {
   DEFAULT_SYNC_SALARY_PLAN,
   DEFAULT_SYNC_SENSORY_SETTINGS,
   DEFAULT_SYNC_THEME,
+  SyncAccountBooksListSchema,
   SyncCategoryBucketSchema,
   SyncDebtMonthlyScheduleItemSchema,
   SyncDebtPaymentModeSchema,
@@ -75,13 +77,17 @@ const SCHEMA_STATEMENTS: readonly string[] = [
     date TEXT NOT NULL,
     category_id TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
+    book_id TEXT NOT NULL DEFAULT 'book-default',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
+  `ALTER TABLE cpk_transactions ADD COLUMN IF NOT EXISTS book_id TEXT NOT NULL DEFAULT 'book-default'`,
   `CREATE INDEX IF NOT EXISTS idx_cpk_transactions_date
     ON cpk_transactions (date DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_cpk_transactions_category
     ON cpk_transactions (category_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_cpk_transactions_book
+    ON cpk_transactions (book_id)`,
   `CREATE TABLE IF NOT EXISTS cpk_budgets (
     id TEXT PRIMARY KEY,
     month TEXT NOT NULL UNIQUE,
@@ -321,6 +327,7 @@ interface RawTransactionRow {
   date: string;
   category_id: string;
   description: string;
+  book_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -533,7 +540,7 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
         'SELECT id, name, type, color, icon, bucket, is_system, created_at FROM cpk_categories ORDER BY is_system DESC, created_at ASC, id ASC'
       ),
       client.query<RawTransactionRow>(
-        'SELECT id, type, amount, date, category_id, description, created_at, updated_at FROM cpk_transactions ORDER BY date DESC, created_at DESC, id ASC'
+        'SELECT id, type, amount, date, category_id, description, book_id, created_at, updated_at FROM cpk_transactions ORDER BY date DESC, created_at DESC, id ASC'
       ),
       client.query<RawBudgetRow>(
         'SELECT id, month, total_budget, category_limits, created_at, updated_at FROM cpk_budgets ORDER BY month DESC'
@@ -576,6 +583,7 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
       date: row.date,
       categoryId: row.category_id,
       description: row.description ?? '',
+      bookId: row.book_id || DEFAULT_BOOK_ID,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));
@@ -707,11 +715,16 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
         ? SyncPlannerJournalSchema.safeParse(rawPlannerJournal)
         : null;
 
+    const rawBooks = settingsMap.get('books');
+    const parsedBooks =
+      rawBooks !== undefined ? SyncAccountBooksListSchema.safeParse(rawBooks) : null;
+
     return {
       revision,
       updatedAt: toIsoString(metaRow.updated_at),
       data: {
         categories,
+        ...(parsedBooks?.success ? { books: parsedBooks.data } : {}),
         transactions,
         budgets,
         savingsGoals,
@@ -805,7 +818,17 @@ export async function writeWorkspaceToDb(data: WorkspaceSnapshot): Promise<Works
     await batchInsert(
       client,
       'cpk_transactions',
-      ['id', 'type', 'amount', 'date', 'category_id', 'description', 'created_at', 'updated_at'],
+      [
+        'id',
+        'type',
+        'amount',
+        'date',
+        'category_id',
+        'description',
+        'book_id',
+        'created_at',
+        'updated_at',
+      ],
       parsed.transactions.map((t) => [
         t.id,
         t.type,
@@ -813,6 +836,7 @@ export async function writeWorkspaceToDb(data: WorkspaceSnapshot): Promise<Works
         t.date,
         t.categoryId,
         t.description,
+        t.bookId ?? DEFAULT_BOOK_ID,
         t.createdAt,
         t.updatedAt,
       ])
@@ -1004,6 +1028,10 @@ export async function writeWorkspaceToDb(data: WorkspaceSnapshot): Promise<Works
 
     if (parsed.plannerJournal !== undefined) {
       settingsEntries.push(['plannerJournal', parsed.plannerJournal]);
+    }
+
+    if (parsed.books !== undefined) {
+      settingsEntries.push(['books', parsed.books]);
     }
 
     for (const [key, value] of settingsEntries) {

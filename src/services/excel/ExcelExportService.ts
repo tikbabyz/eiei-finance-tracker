@@ -6,6 +6,7 @@ import {
 } from '../../types/excel';
 import { Transaction } from '../../types/transaction';
 import { Category } from '../../types/category';
+import { AccountBook, DEFAULT_BOOK_ID } from '../../types/book';
 import { MonthlyBudget } from '../../types/budget';
 import { SavingsGoal } from '../../types/savingsGoal';
 import { DebtItem, DebtType } from '../../types/debt';
@@ -59,7 +60,12 @@ export interface ExcelExportExtraData {
   savingsGoals?: SavingsGoal[];
   debts?: DebtItem[];
   plannerTasks?: PlannerTask[];
+  books?: AccountBook[];
 }
+
+export type ExcelExportPayloadWithBooks = ExcelExportPayload & {
+  books?: AccountBook[];
+};
 
 export class ExcelExportService {
   private static styleBanner(
@@ -198,7 +204,7 @@ export class ExcelExportService {
       }
     }
 
-    const payload: ExcelExportPayload = {
+    const payload: ExcelExportPayloadWithBooks = {
       summary: this.buildSummaryFromTransactions(transactions),
       incomeTransactions,
       expenseTransactions,
@@ -213,9 +219,10 @@ export class ExcelExportService {
       savingsGoals: extra?.savingsGoals,
       debts: extra?.debts,
       plannerTasks: extra?.plannerTasks,
+      books: extra?.books,
     };
 
-    return this.generateExcelBlob(payload);
+    return this.generateExcelBlob(payload, extra?.books);
   }
 
   /**
@@ -227,10 +234,18 @@ export class ExcelExportService {
    * 5. หนี้สินและผ่อนชำระ (when debts provided & non-empty)
    * 6. แผนชีวิตประจำวัน (when plannerTasks provided & non-empty)
    */
-  public static async generateExcelBlob(payload: ExcelExportPayload): Promise<Blob> {
+  public static async generateExcelBlob(
+    payload: ExcelExportPayloadWithBooks,
+    books?: AccountBook[]
+  ): Promise<Blob> {
     const workbook = new ExcelJS.Workbook();
     workbook.creator = APP_METADATA.APP_NAME;
     workbook.created = new Date();
+
+    const resolvedBooks = books ?? payload.books;
+    const bookNameMap = new Map<string, string>();
+    bookNameMap.set(DEFAULT_BOOK_ID, 'สมุดหลัก');
+    resolvedBooks?.forEach((b) => bookNameMap.set(b.id, b.name));
 
     const categoryNameMap = new Map<string, string>();
     payload.categories?.forEach((c) => categoryNameMap.set(c.id, c.name));
@@ -408,17 +423,26 @@ export class ExcelExportService {
       { key: 'colD', width: 24 }, // หมวดหมู่
       { key: 'colE', width: 38 }, // รายละเอียด
       { key: 'colF', width: 20 }, // จำนวนเงิน (บาท)
+      { key: 'colG', width: 20 }, // สมุดบัญชี
     ];
 
     this.styleBanner(
       txSheet,
-      'A1:F1',
+      'A1:G1',
       `รายละเอียดรายการธุรกรรมทั้งหมด (${APP_METADATA.APP_NAME})`,
       'FF0F766E'
     );
 
     const txHeaderRow = txSheet.getRow(3);
-    txHeaderRow.values = ['ลำดับ', 'วันที่', 'ประเภท', 'หมวดหมู่', 'รายละเอียด', 'จำนวนเงิน (บาท)'];
+    txHeaderRow.values = [
+      'ลำดับ',
+      'วันที่',
+      'ประเภท',
+      'หมวดหมู่',
+      'รายละเอียด',
+      'จำนวนเงิน (บาท)',
+      'สมุดบัญชี',
+    ];
     this.styleHeaderRow(txHeaderRow, 'FF0D9488');
 
     const allTransactions = [...payload.incomeTransactions, ...payload.expenseTransactions].sort(
@@ -442,6 +466,7 @@ export class ExcelExportService {
         totalExp += item.amount;
       }
 
+      const bookName = bookNameMap.get(item.bookId ?? DEFAULT_BOOK_ID) || 'สมุดหลัก';
       const row = txSheet.getRow(txRowIdx);
       row.values = [
         i + 1,
@@ -450,6 +475,7 @@ export class ExcelExportService {
         sanitizeForExcel(item.categoryName),
         sanitizeForExcel(item.description || '-'),
         round2(item.amount),
+        sanitizeForExcel(bookName),
       ];
 
       row.getCell(1).alignment = { horizontal: 'center' };
@@ -464,6 +490,7 @@ export class ExcelExportService {
       row.getCell(6).font = {
         color: { argb: isIncome ? 'FF065F46' : 'FF991B1B' },
       };
+      row.getCell(7).alignment = { horizontal: 'center' };
 
       this.applyZebraAndBorders(row, i);
       txRowIdx++;
@@ -494,6 +521,7 @@ export class ExcelExportService {
       row.getCell(6).numFmt = '#,##0.00';
       row.getCell(6).font = { bold: true, size: 12, color: { argb: total.fontColor } };
       row.getCell(6).alignment = { horizontal: 'right', vertical: 'middle' };
+      row.getCell(7).value = '';
       row.height = 24;
       row.eachCell((cell) => {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: total.fillColor } };

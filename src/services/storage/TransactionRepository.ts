@@ -6,6 +6,7 @@ import {
   TransactionSchema,
 } from '../../types/transaction';
 import { StorageResult } from '../../types/storage';
+import { DEFAULT_BOOK_ID } from '../../types/book';
 import { StorageService } from './StorageService';
 import { STORAGE_KEYS } from '../../constants/storageKeys';
 import { generateId, round2 } from '../../utils/dateUtils';
@@ -37,6 +38,7 @@ export class TransactionRepository {
       date: dto.date,
       categoryId: dto.categoryId,
       description: (dto.description || '').trim(),
+      bookId: dto.bookId?.trim() || DEFAULT_BOOK_ID,
       createdAt: now,
       updatedAt: now,
     };
@@ -85,6 +87,10 @@ export class TransactionRepository {
       amount: dto.amount !== undefined ? round2(dto.amount) : currentItem.amount,
       description:
         dto.description !== undefined ? dto.description.trim() : currentItem.description,
+      bookId:
+        dto.bookId !== undefined
+          ? dto.bookId.trim() || DEFAULT_BOOK_ID
+          : currentItem.bookId,
       updatedAt: new Date().toISOString(),
     };
 
@@ -130,6 +136,51 @@ export class TransactionRepository {
   public static countByCategoryId(categoryId: string): number {
     const list = this.getAll();
     return list.filter((item) => item.categoryId === categoryId).length;
+  }
+
+  public static countByBookId(bookId: string): number {
+    const list = this.getAll();
+    return list.filter((item) => (item.bookId ?? DEFAULT_BOOK_ID) === bookId).length;
+  }
+
+  public static reassignBook(
+    fromBookId: string,
+    toBookId: string = DEFAULT_BOOK_ID
+  ): StorageResult<number> {
+    const sourceId = fromBookId.trim();
+    const targetId = toBookId.trim() || DEFAULT_BOOK_ID;
+
+    if (!sourceId || sourceId === targetId) {
+      return { success: true, data: 0 };
+    }
+
+    const currentList = this.getAll();
+    const now = new Date().toISOString();
+    let reassignedCount = 0;
+
+    const updatedList = currentList.map((item) => {
+      const effectiveBookId = item.bookId ?? DEFAULT_BOOK_ID;
+      if (effectiveBookId === sourceId) {
+        reassignedCount += 1;
+        return {
+          ...item,
+          bookId: targetId,
+          updatedAt: now,
+        };
+      }
+      return item;
+    });
+
+    if (reassignedCount === 0) {
+      return { success: true, data: 0 };
+    }
+
+    const saveResult = StorageService.setItem(STORAGE_KEYS.TRANSACTIONS, updatedList);
+    if (!saveResult.success) {
+      return saveResult;
+    }
+
+    return { success: true, data: reassignedCount };
   }
 
   public static bulkSet(transactions: Transaction[]): StorageResult<boolean> {

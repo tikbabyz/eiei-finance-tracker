@@ -7,6 +7,7 @@ import { PlannerJournalState, PlannerTask } from '../../types/planner';
 import { RecurringTransaction } from '../../types/recurringTransaction';
 import { SalaryPlanSettings } from '../../types/salaryPlan';
 import { SensorySettings } from '../../types/sensory';
+import { AccountBook } from '../../types/book';
 import {
   BackupData,
   BackupDataInput,
@@ -18,6 +19,7 @@ import { StorageResult, ThemeMode } from '../../types/storage';
 import { StorageService } from '../storage/StorageService';
 import { TransactionRepository } from '../storage/TransactionRepository';
 import { CategoryRepository } from '../storage/CategoryRepository';
+import { BookRepository } from '../storage/BookRepository';
 import { BudgetRepository } from '../storage/BudgetRepository';
 import { SavingsGoalRepository } from '../storage/SavingsGoalRepository';
 import { DebtRepository } from '../storage/DebtRepository';
@@ -30,6 +32,7 @@ import { APP_METADATA, STORAGE_KEYS } from '../../constants/storageKeys';
 import { getTodayDateString } from '../../utils/dateUtils';
 
 export interface ExportBackupOptions {
+  books?: AccountBook[];
   debts?: DebtItem[];
   plannerTasks?: PlannerTask[];
   plannerJournal?: PlannerJournalState;
@@ -63,6 +66,7 @@ export class BackupRestoreService {
         exportedAt,
       },
       categories,
+      books: options?.books ?? BookRepository.getAll(),
       transactions,
       budgets,
       savingsGoals,
@@ -175,6 +179,15 @@ export class BackupRestoreService {
       return categoryResult;
     }
 
+    const bookResult =
+      data.books !== undefined
+        ? BookRepository.bulkSet(data.books)
+        : BookRepository.resetToDefaults();
+    if (!bookResult.success) {
+      rollback();
+      return bookResult;
+    }
+
     const transactionResult = TransactionRepository.bulkSet(data.transactions);
     if (!transactionResult.success) {
       rollback();
@@ -261,6 +274,7 @@ export class BackupRestoreService {
       success: true,
       data: {
         categories: data.categories.length,
+        books: bookResult.data.length,
         transactions: data.transactions.length,
         budgets: data.budgets.length,
         savingsGoals: data.savingsGoals.length,

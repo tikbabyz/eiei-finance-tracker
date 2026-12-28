@@ -18,6 +18,13 @@ import {
 } from '../types/transaction';
 import { Category, CreateCategoryDTO, UpdateCategoryDTO } from '../types/category';
 import {
+  AccountBook,
+  CreateBookDTO,
+  DEFAULT_BOOK_ID,
+  UpdateBookDTO,
+  createDefaultBook,
+} from '../types/book';
+import {
   CategoryBreakdownItem,
   FinancialSummary,
   TransactionFilter,
@@ -59,6 +66,7 @@ import { STORAGE_KEYS } from '../constants/storageKeys';
 import { StorageService } from '../services/storage/StorageService';
 import { TransactionRepository } from '../services/storage/TransactionRepository';
 import { CategoryRepository } from '../services/storage/CategoryRepository';
+import { BookRepository } from '../services/storage/BookRepository';
 import { BudgetRepository } from '../services/storage/BudgetRepository';
 import { SavingsGoalRepository } from '../services/storage/SavingsGoalRepository';
 import {
@@ -99,18 +107,24 @@ export interface AuthStatus {
 }
 
 export interface QuickAddPreset {
+  mode?: 'expense' | 'income' | 'debt';
   type?: TransactionType;
   amount?: number;
   categoryId?: string;
   date?: string;
   description?: string;
   linkedTaskId?: string;
+  bookId?: string;
+  debtId?: string;
+  editTransaction?: Transaction;
 }
 
 export interface FinanceContextType {
   // Core Data State
   transactions: Transaction[];
   categories: Category[];
+  books: AccountBook[];
+  activeBookId: string;
   budgets: MonthlyBudget[];
   savingsGoals: SavingsGoal[];
   debts: DebtItem[];
@@ -125,6 +139,7 @@ export interface FinanceContextType {
   filter: TransactionFilter;
   activeTab: TabType;
   theme: ThemeMode;
+  isPrivacyMode: boolean;
   toasts: ToastMessage[];
   isExporting: boolean;
   isMounted: boolean;
@@ -142,6 +157,7 @@ export interface FinanceContextType {
   showLocalUploadPrompt: boolean;
 
   // Computed Analytics & Budget Summaries
+  bookScopedTransactions: Transaction[];
   filteredTransactions: Transaction[];
   summary: FinancialSummary;
   expenseBreakdown: CategoryBreakdownItem[];
@@ -156,8 +172,15 @@ export interface FinanceContextType {
   setFilter: React.Dispatch<React.SetStateAction<TransactionFilter>>;
   setSelectedBudgetMonth: (month: string) => void;
   toggleTheme: () => void;
+  togglePrivacyMode: () => void;
   addToast: (message: string, type?: ToastType, duration?: number) => void;
   removeToast: (id: string) => void;
+
+  // Account Book Actions
+  setActiveBookId: (id: string) => void;
+  addBook: (dto: CreateBookDTO) => Promise<boolean>;
+  updateBook: (id: string, dto: UpdateBookDTO) => Promise<boolean>;
+  deleteBook: (id: string) => Promise<boolean>;
 
   // Transaction Actions
   addTransaction: (dto: CreateTransactionDTO) => Promise<boolean>;
@@ -286,6 +309,38 @@ const FinanceContext = createContext<FinanceContextType | undefined>(undefined);
 const emptySubscribe = () => () => {};
 const CLOUD_SYNC_DEBOUNCE_MS = 700;
 
+const privacyListeners = new Set<() => void>();
+
+function subscribePrivacyMode(listener: () => void): () => void {
+  privacyListeners.add(listener);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEYS.PRIVACY_MODE || event.key === null) {
+      listener();
+    }
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', onStorage);
+  }
+  return () => {
+    privacyListeners.delete(listener);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('storage', onStorage);
+    }
+  };
+}
+
+function getPrivacyModeSnapshot(): boolean {
+  return StorageService.getRawItem(STORAGE_KEYS.PRIVACY_MODE) === 'true';
+}
+
+function getPrivacyModeServerSnapshot(): boolean {
+  return false;
+}
+
+function emitPrivacyModeChange(): void {
+  privacyListeners.forEach((listener) => listener());
+}
+
 function normalizeActiveTab(tab: TabType): TabType {
   if (tab === 'budget') return 'planner';
   if (tab === 'categories' || tab === 'export') return 'settings';
@@ -335,6 +390,7 @@ function detectInitialTheme(): ThemeMode {
 function buildWorkspaceSnapshot(): WorkspaceSnapshot {
   return {
     categories: CategoryRepository.getAll(),
+    books: BookRepository.getAll(),
     transactions: TransactionRepository.getAll(),
     budgets: BudgetRepository.getAll(),
     savingsGoals: SavingsGoalRepository.getAll(),
@@ -369,6 +425,7 @@ function hasLocalUserData(): boolean {
   }
   if (RecurringRepository.getAll().length > 0) return true;
   if (CategoryRepository.getAll().some((cat) => !cat.isSystem)) return true;
+  if (BookRepository.getAll().some((book) => !book.isDefault)) return true;
   return false;
 }
 
@@ -377,6 +434,11 @@ function hydrateLocalRepositoriesFromSnapshot(snapshot: WorkspaceSnapshot): void
     CategoryRepository.bulkSet(snapshot.categories);
   } else {
     CategoryRepository.resetToDefaults();
+  }
+  if (snapshot.books !== undefined) {
+    BookRepository.bulkSet(snapshot.books);
+  } else {
+    BookRepository.resetToDefaults();
   }
   TransactionRepository.bulkSet(snapshot.transactions);
   BudgetRepository.saveAll(snapshot.budgets);
@@ -445,9 +507,19 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     () => false
   );
 
+  const isPrivacyMode = useSyncExternalStore(
+    subscribePrivacyMode,
+    getPrivacyModeSnapshot,
+    getPrivacyModeServerSnapshot
+  );
+
   // Core Data State
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [books, setBooks] = useState<AccountBook[]>(() => [
+    createDefaultBook('2026-01-01T00:00:00.000Z'),
+  ]);
+  const [activeBookId, setActiveBookId] = useState<string>(DEFAULT_BOOK_ID);
   const [budgets, setBudgets] = useState<MonthlyBudget[]>([]);
   const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
   const [debts, setDebts] = useState<DebtItem[]>([]);
@@ -545,6 +617,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   // 2. Reload all React states from local repositories
   const reloadAllFromLocal = useCallback((applyThemeFromStorage = false) => {
     setCategories(CategoryRepository.getAll());
+    const loadedBooks = BookRepository.getAll();
+    setBooks(loadedBooks);
+    setActiveBookId((prev) =>
+      prev === 'all' || loadedBooks.some((b) => b.id === prev) ? prev : DEFAULT_BOOK_ID
+    );
     setTransactions(TransactionRepository.getAll());
     setBudgets(BudgetRepository.getAll());
     setSavingsGoals(SavingsGoalRepository.getAll());
@@ -773,11 +850,23 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     scheduleCloudPush();
   }, [scheduleCloudPush]);
 
+  const togglePrivacyMode = useCallback(() => {
+    const next = !getPrivacyModeSnapshot();
+    StorageService.setRawItem(STORAGE_KEYS.PRIVACY_MODE, next ? 'true' : 'false');
+    emitPrivacyModeChange();
+  }, []);
+
   // 7. Computed State (Memoized & Deferred until Client Mount)
+  const bookScopedTransactions = useMemo(() => {
+    if (!isMounted) return [];
+    if (activeBookId === 'all') return transactions;
+    return transactions.filter((tx) => (tx.bookId ?? DEFAULT_BOOK_ID) === activeBookId);
+  }, [transactions, activeBookId, isMounted]);
+
   const filteredTransactions = useMemo(() => {
     if (!isMounted) return [];
-    return AnalyticsEngine.filterTransactions(transactions, filter, categories);
-  }, [transactions, filter, categories, isMounted]);
+    return AnalyticsEngine.filterTransactions(bookScopedTransactions, filter, categories);
+  }, [bookScopedTransactions, filter, categories, isMounted]);
 
   const summary = useMemo<FinancialSummary>(() => {
     if (!isMounted) {
@@ -828,10 +917,67 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   // 8. Transaction Actions
   const addTransaction = useCallback(
     async (dto: CreateTransactionDTO): Promise<boolean> => {
-      const result = TransactionRepository.create(dto);
+      const resolvedBookId =
+        dto.bookId?.trim() || (activeBookId !== 'all' ? activeBookId : DEFAULT_BOOK_ID);
+      const result = TransactionRepository.create({
+        ...dto,
+        bookId: resolvedBookId,
+      });
       if (result.success) {
         setTransactions(TransactionRepository.getAll());
         addToast('บันทึกรายการสำเร็จแล้ว', 'success');
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 5000);
+      return false;
+    },
+    [activeBookId, addToast, scheduleCloudPush]
+  );
+
+  // 8b. Account Book Actions
+  const addBook = useCallback(
+    async (dto: CreateBookDTO): Promise<boolean> => {
+      const result = BookRepository.create(dto);
+      if (result.success) {
+        setBooks(BookRepository.getAll());
+        addToast(`สร้างสมุดบัญชี "${result.data.name}" สำเร็จ`, 'success');
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 5000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const updateBook = useCallback(
+    async (id: string, dto: UpdateBookDTO): Promise<boolean> => {
+      const result = BookRepository.update(id, dto);
+      if (result.success) {
+        setBooks(BookRepository.getAll());
+        addToast('แก้ไขสมุดบัญชีสำเร็จ', 'success');
+        scheduleCloudPush();
+        return true;
+      }
+      addToast(result.error.message, 'error', 5000);
+      return false;
+    },
+    [addToast, scheduleCloudPush]
+  );
+
+  const deleteBook = useCallback(
+    async (id: string): Promise<boolean> => {
+      const result = BookRepository.delete(id);
+      if (result.success) {
+        setBooks(BookRepository.getAll());
+        setTransactions(TransactionRepository.getAll());
+        setActiveBookId((prev) => (prev === id ? DEFAULT_BOOK_ID : prev));
+        const movedMsg =
+          result.data.reassignedCount > 0
+            ? ` (ย้าย ${result.data.reassignedCount} รายการกลับสมุดหลักแล้ว)`
+            : '';
+        addToast(`ลบสมุดบัญชีเรียบร้อยแล้ว${movedMsg}`, 'info');
         scheduleCloudPush();
         return true;
       }
@@ -1839,7 +1985,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         },
       };
 
-      const blob = await ExcelExportService.generateExcelBlob(payload);
+      const blob = await ExcelExportService.generateExcelBlob({ ...payload, books });
       const dateStr = getTodayDateString();
       ExcelExportService.downloadExcelBlob(blob, `รายงานรายรับรายจ่าย_CPK_${dateStr}.xlsx`);
       addToast('ส่งออกไฟล์ Excel เรียบร้อยแล้ว', 'success');
@@ -1849,7 +1995,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsExporting(false);
     }
-  }, [filteredTransactions, categories, filter, summary, expenseBreakdown, addToast]);
+  }, [filteredTransactions, categories, books, filter, summary, expenseBreakdown, addToast]);
 
   const exportBackupJson = useCallback(() => {
     const backup = BackupRestoreService.exportBackup(
@@ -1858,6 +2004,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       budgets,
       savingsGoals,
       {
+        books,
         debts,
         plannerTasks,
         plannerJournal,
@@ -1872,6 +2019,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   }, [
     transactions,
     categories,
+    books,
     budgets,
     savingsGoals,
     debts,
@@ -1908,6 +2056,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
   const resetToDefaults = useCallback(() => {
     CategoryRepository.resetToDefaults();
+    BookRepository.resetToDefaults();
+    setActiveBookId(DEFAULT_BOOK_ID);
     TransactionRepository.bulkSet([]);
     BudgetRepository.saveAll([]);
     SavingsGoalRepository.saveAll([]);
@@ -2018,6 +2168,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       value={{
         transactions,
         categories,
+        books,
+        activeBookId,
         budgets,
         savingsGoals,
         debts,
@@ -2030,6 +2182,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         filter,
         activeTab,
         theme,
+        isPrivacyMode,
         toasts,
         isExporting,
         isMounted,
@@ -2041,6 +2194,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         syncStatus,
         lastSyncedAt,
         showLocalUploadPrompt,
+        bookScopedTransactions,
         filteredTransactions,
         summary,
         expenseBreakdown,
@@ -2052,8 +2206,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         setFilter,
         setSelectedBudgetMonth,
         toggleTheme,
+        togglePrivacyMode,
         addToast,
         removeToast,
+        setActiveBookId,
+        addBook,
+        updateBook,
+        deleteBook,
         addTransaction,
         updateTransaction,
         deleteTransaction,

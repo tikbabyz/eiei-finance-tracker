@@ -14,6 +14,7 @@ import {
   type PlacedSticker,
   type PlannerJournalState,
 } from '../../types/planner';
+import { AccountBookSchema, type AccountBook } from '../../types/book';
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_REGEX = /^\d{4}-\d{2}$/;
@@ -44,10 +45,15 @@ export const SyncTransactionSchema = z.object({
   date: z.string().regex(DATE_REGEX, 'Date must be in YYYY-MM-DD format'),
   categoryId: z.string().min(1).max(128),
   description: z.string().max(255).default(''),
+  bookId: z.string().min(1).max(128).optional(),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
 });
 export type SyncTransaction = z.infer<typeof SyncTransactionSchema>;
+
+export const SyncAccountBookSchema = AccountBookSchema;
+export type SyncAccountBook = AccountBook;
+export const SyncAccountBooksListSchema = z.array(SyncAccountBookSchema);
 
 export const SyncCategoryBudgetLimitSchema = z.object({
   categoryId: z.string().min(1).max(128),
@@ -236,6 +242,7 @@ export type SyncPlannerJournal = PlannerJournalState;
 
 export const WorkspaceSnapshotSchema = z.object({
   categories: z.array(SyncCategorySchema),
+  books: SyncAccountBooksListSchema.optional(),
   transactions: z.array(SyncTransactionSchema),
   budgets: z.array(SyncBudgetSchema),
   savingsGoals: z.array(SyncSavingsGoalSchema),
