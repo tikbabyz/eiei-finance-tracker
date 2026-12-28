@@ -34,6 +34,7 @@ import {
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { BookFormModal } from './BookFormModal';
 import { CollapsibleBudgetStrip } from './CollapsibleBudgetStrip';
+import { SavingsGoalsCarousel } from './SavingsGoalsCarousel';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 
 export interface DashboardHeroCardProps {
@@ -539,21 +540,12 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
         </div>
       </div>
 
-      {/* 2. Bento Row 1: Left Stacked Wallet Bank-Card Deck (~350px) | Right Compact Cashflow + Inline Budget (1fr) */}
-      <div
-        className="tt-bento-row-1"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '0.75rem',
-          alignItems: 'stretch',
-        }}
-      >
-        {/* LEFT: Stacked Wallet Bank-Card Deck */}
+      {/* 2. Bento Row 1 (3-Column Desktop): Stacked Wallet Book Deck | Compact Cashflow + Sparkline | Saving Goals Pebble Cards */}
+      <div className="tt-bento-row-1" style={{ gap: '0.75rem' }}>
+        {/* COL 1: Stacked Wallet Bank-Card Deck */}
         <div
           className="tt-wallet-deck"
           style={{
-            flex: '1 1 350px',
             maxWidth: '100%',
             padding: '0.85rem 0.95rem 0.95rem',
             gap: '0.68rem',
@@ -969,18 +961,17 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
           </div>
         </div>
 
-        {/* RIGHT: Compact Monthly Cashflow + Sparkline + Embedded Budget Strip */}
+        {/* COL 2: Compact Monthly Cashflow + Sparkline + Embedded Budget Strip */}
         <div
           className="fintech-card"
           style={{
-            flex: '999 1 400px',
             maxWidth: '100%',
             minWidth: 0,
-            padding: '0.9rem 1.05rem',
+            padding: '0.88rem 1rem',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            gap: '0.68rem',
+            gap: '0.62rem',
           }}
         >
           {/* Top Row: Status Pill + Savings Rate */}
@@ -1329,6 +1320,9 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
           {/* Integrated Compact Monthly Budget Progress Strip */}
           <CollapsibleBudgetStrip selectedMonth={selectedMonth} embedded />
         </div>
+
+        {/* COL 3: Saving Goals Pebble Cards (Always Visible Beside Book & Cashflow) */}
+        <SavingsGoalsCarousel compactRowCard />
       </div>
 
       {/* Create / Edit Book Modal */}

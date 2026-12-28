@@ -2195,28 +2195,189 @@ textarea {
   align-items: stretch;
 }
 
-@media (min-width: 960px) {
+@media (min-width: 768px) {
   .tt-bento-row-1 {
-    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
-    gap: 1.1rem;
+    grid-template-columns: minmax(290px, 340px) minmax(0, 1fr);
+    gap: 0.9rem;
+  }
+
+  .tt-bento-goals-col {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 960px) {
+  .tt-bento-row-2 {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+    gap: 1rem;
+  }
+}
+
+@media (min-width: 1120px) {
+  .tt-bento-row-1 {
+    grid-template-columns: minmax(285px, 325px) minmax(0, 1.05fr) minmax(290px, 0.95fr);
+    gap: 1rem;
+  }
+
+  .tt-bento-goals-col {
+    grid-column: auto;
   }
 
   .tt-bento-row-2 {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 0.78fr);
     gap: 1.1rem;
   }
 }
 
-@media (min-width: 1280px) {
-  .tt-bento-row-1 {
-    grid-template-columns: minmax(0, 1.45fr) minmax(340px, 0.85fr);
-    gap: 1.25rem;
-  }
+/* Saving Goals Pebble Card System (Row 1 Panel, Carousel & Advisor Cards) */
+.tt-goal-pebble-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.88rem 0.95rem;
+  border-radius: var(--radius-xl);
+  background-color: var(--bg-card);
+  border: 1.5px solid var(--border-card);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+  overflow: hidden;
+}
 
-  .tt-bento-row-2 {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-    gap: 1.25rem;
-  }
+.tt-goal-pebble-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.68rem;
+  overflow-x: auto;
+  padding: 0.35rem 0.1rem 0.45rem;
+  scroll-snap-type: x proximity;
+}
+
+.tt-goal-pebble-card {
+  position: relative;
+  flex: 0 0 auto;
+  width: 138px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.52rem;
+  padding: 0.72rem 0.78rem 0.76rem;
+  border-radius: 22px 54px 22px 22px;
+  background-color: var(--bg-surface-elevated);
+  border: 1.5px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+  text-align: left;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease,
+    box-shadow 0.18s ease;
+  touch-action: manipulation;
+}
+
+.tt-goal-pebble-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent-primary-border);
+  box-shadow: var(--shadow-md);
+}
+
+.tt-goal-pebble-card:focus-visible {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
+}
+
+.tt-goal-pebble-card-lg {
+  border-radius: 24px 62px 24px 24px !important;
+  box-shadow: var(--shadow-sm);
+}
+
+.tt-goal-pebble-add {
+  flex: 0 0 auto;
+  width: 118px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.85rem 0.7rem;
+  border-radius: 22px 54px 22px 22px;
+  border: 1.5px dashed var(--accent-primary-border);
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: center;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease,
+    background-color 0.16s ease;
+  touch-action: manipulation;
+}
+
+.tt-goal-pebble-add:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-primary);
+}
+
+.tt-goal-pebble-halo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 4px rgba(255, 255, 255, 0.55);
+}
+
+.tt-goal-pct-bar {
+  position: relative;
+  width: 100%;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  user-select: none;
+}
+
+.tt-goal-pct-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tt-goal-pct-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+}
+
+.tt-goal-pct-label-base {
+  color: var(--text-primary);
+  z-index: 1;
+}
+
+.tt-goal-pct-label-fill {
+  color: #ffffff;
+  z-index: 2;
+  transition: clip-path 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark .tt-goal-pebble-card,
+[data-theme='dark'] .tt-goal-pebble-card {
+  background-color: var(--surface-2);
+  border-color: var(--border-color);
+}
+
+.dark .tt-goal-pct-bar,
+[data-theme='dark'] .tt-goal-pct-bar {
+  background-color: var(--surface-0);
+  border-color: var(--border-subtle);
 }
 
 /* Stacked Wallet Bank-Card Deck */

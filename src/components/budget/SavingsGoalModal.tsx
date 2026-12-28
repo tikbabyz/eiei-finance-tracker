@@ -7,7 +7,8 @@ import { Button } from '../ui/Button';
 import { DateInput } from '../ui/DateInput';
 import { SavingsGoal } from '../../types/savingsGoal';
 import { useFinance } from '../../context/FinanceContext';
-import { CategoryIcon } from '../ui/CategoryIcon';
+import { GoalIllustration } from './GoalIllustration';
+import { calculateGoalPercent, GoalPercentPillBar } from './GoalPercentPillBar';
 import { useTranslation } from '../../i18n/useTranslation';
 
 export interface SavingsGoalModalProps {
@@ -151,6 +152,46 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
         </div>
       )}
 
+      {/* Live Pebble Card Preview */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '0.65rem',
+          borderRadius: 'var(--radius-lg)',
+          backgroundColor: 'var(--surface-2)',
+          border: '1px dashed var(--border-color)',
+        }}
+      >
+        <div
+          className="tt-goal-pebble-card"
+          style={{ width: '164px', cursor: 'default', pointerEvents: 'none' }}
+        >
+          <GoalIllustration icon={icon} size={50} accentColor={color} />
+          <div
+            style={{
+              fontSize: '0.84rem',
+              fontWeight: 600,
+              color: 'var(--text-primary)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {name.trim() || bi('เป้าหมายการออม', 'Saving Goal')}
+          </div>
+          <GoalPercentPillBar
+            percentage={calculateGoalPercent(
+              Number.parseFloat(currentAmount) || 0,
+              Number.parseFloat(targetAmount) || 100
+            )}
+            color={color}
+            height={20}
+          />
+        </div>
+      </div>
+
       {/* Goal Name */}
       <div>
         <label
@@ -260,8 +301,8 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
                 onClick={() => setIcon(ic)}
                 aria-label={bi(`เลือกไอคอน ${ic}`, `Select icon ${ic}`)}
                 style={{
-                  height: '38px',
-                  borderRadius: 'var(--radius-sm)',
+                  height: '46px',
+                  borderRadius: 'var(--radius-md)',
                   border: isSelected
                     ? `2px solid ${color}`
                     : '1px solid var(--border-color)',
@@ -274,10 +315,11 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                <CategoryIcon
+                <GoalIllustration
                   icon={ic}
-                  size={18}
-                  color={isSelected ? color : 'var(--text-secondary)'}
+                  size={34}
+                  accentColor={color}
+                  showHalo={false}
                 />
               </button>
             );

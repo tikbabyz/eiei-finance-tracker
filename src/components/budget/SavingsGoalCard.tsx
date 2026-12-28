@@ -5,7 +5,8 @@ import { SavingsGoal } from '../../types/savingsGoal';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { PlusCircle, MinusCircle, Edit2, Trash2, Calendar, Sparkles } from 'lucide-react';
-import { CategoryIcon } from '../ui/CategoryIcon';
+import { GoalIllustration } from './GoalIllustration';
+import { calculateGoalPercent, GoalPercentPillBar } from './GoalPercentPillBar';
 import { TiltCard } from '../ui/TiltCard';
 import {
   getTodayDateString,
@@ -34,10 +35,7 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
   const { bi, formatDate, locale } = useTranslation();
   const numLocale = locale === 'en' ? 'en-US' : 'th-TH';
 
-  const percentage =
-    goal.targetAmount > 0
-      ? Math.min(100, Math.round((goal.currentAmount / goal.targetAmount) * 100))
-      : 0;
+  const percentage = calculateGoalPercent(goal.currentAmount, goal.targetAmount);
 
   const isCompleted = goal.currentAmount >= goal.targetAmount;
   const remainingAmount = Math.max(0, goal.targetAmount - goal.currentAmount);
@@ -68,6 +66,7 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
   return (
     <TiltCard style={{ height: '100%' }}>
       <Card
+        className="tt-goal-pebble-card-lg"
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -97,25 +96,11 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
                 minWidth: 0,
               }}
             >
-              <div
-                style={{
-                  width: '40px',
-                  height: '40px',
-                  borderRadius: 'var(--radius-md)',
-                  backgroundColor: `color-mix(in srgb, ${goalColor} 14%, transparent)`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <CategoryIcon
-                  icon={goal.icon || 'PiggyBank'}
-                  name={goal.name}
-                  color={goalColor}
-                  size={22}
-                />
-              </div>
+              <GoalIllustration
+                icon={goal.icon || 'PiggyBank'}
+                size={54}
+                accentColor={goalColor}
+              />
 
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
@@ -232,26 +217,13 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
               </span>
             </div>
 
-            {/* Progress Bar */}
-            <div
-              style={{
-                width: '100%',
-                height: '9px',
-                backgroundColor: 'var(--bg-surface-2)',
-                borderRadius: 'var(--radius-pill)',
-                overflow: 'hidden',
-              }}
-            >
-              <div
-                style={{
-                  width: `${percentage}%`,
-                  height: '100%',
-                  backgroundColor: goalColor,
-                  borderRadius: 'var(--radius-pill)',
-                  transition: 'width 0.4s ease',
-                }}
-              />
-            </div>
+            {/* Thick Pill Progress Bar with Centered Percentage */}
+            <GoalPercentPillBar
+              percentage={percentage}
+              color={isCompleted ? undefined : goalColor}
+              height={22}
+              ariaLabel={`${goal.name} ${percentage}%`}
+            />
 
             <div
               style={{

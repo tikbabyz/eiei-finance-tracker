@@ -5,6 +5,8 @@ import { BackupRestoreService } from '../../src/services/backup/BackupRestoreSer
 import { StorageService } from '../../src/services/storage/StorageService';
 import { Transaction } from '../../src/types/transaction';
 import { Category } from '../../src/types/category';
+import { calculateGoalPercent } from '../../src/components/budget/GoalPercentPillBar';
+import { GOAL_ILLUSTRATION_KEYS, hasGoalIllustration } from '../../src/components/budget/GoalIllustration';
 
 describe('Budget & Financial Goals (US-15, US-16, US-17, US-18)', () => {
   beforeEach(() => {
@@ -282,6 +284,30 @@ describe('Budget & Financial Goals (US-15, US-16, US-17, US-18)', () => {
       expect(BudgetRepository.getByMonth('2026-10')?.totalBudget).toBe(25000);
       expect(SavingsGoalRepository.getAll()).toHaveLength(1);
       expect(SavingsGoalRepository.getAll()[0].name).toBe('ซื้อคอนโด');
+    });
+  });
+
+  describe('Saving Goal Pebble UI Helpers (Percent & Illustrations)', () => {
+    it('should calculate clamped goal percentages accurately for centered pill bar', () => {
+      expect(calculateGoalPercent(0, 10000)).toBe(0);
+      expect(calculateGoalPercent(2200, 10000)).toBe(22);
+      expect(calculateGoalPercent(5000, 10000)).toBe(50);
+      expect(calculateGoalPercent(9400, 10000)).toBe(94);
+      expect(calculateGoalPercent(10000, 10000)).toBe(100);
+      expect(calculateGoalPercent(15000, 10000)).toBe(100);
+      expect(calculateGoalPercent(-500, 10000)).toBe(0);
+      expect(calculateGoalPercent(5000, 0)).toBe(0);
+    });
+
+    it('should provide custom pastel SVG illustrations for core goal icon presets', () => {
+      expect(GOAL_ILLUSTRATION_KEYS).toContain('Car');
+      expect(GOAL_ILLUSTRATION_KEYS).toContain('Laptop');
+      expect(GOAL_ILLUSTRATION_KEYS).toContain('GraduationCap');
+      expect(GOAL_ILLUSTRATION_KEYS).toContain('PiggyBank');
+      expect(hasGoalIllustration('Car')).toBe(true);
+      expect(hasGoalIllustration('Laptop')).toBe(true);
+      expect(hasGoalIllustration('GraduationCap')).toBe(true);
+      expect(hasGoalIllustration('UnknownIcon')).toBe(false);
     });
   });
 });
