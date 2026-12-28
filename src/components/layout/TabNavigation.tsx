@@ -18,6 +18,7 @@ type PrimaryTabId = 'dashboard' | 'transactions' | 'planner' | 'advisor' | 'sett
 interface TabItem {
   id: PrimaryTabId;
   label: string;
+  mobileLabel: string;
   icon: React.ReactNode;
   mobileIcon: React.ReactNode;
   badge?: number;
@@ -26,7 +27,7 @@ interface TabItem {
 function normalizePrimaryTab(tab: TabType): PrimaryTabId {
   switch (tab) {
     case 'budget':
-      return 'planner';
+      return 'advisor';
     case 'categories':
     case 'export':
       return 'settings';
@@ -42,7 +43,7 @@ function normalizePrimaryTab(tab: TabType): PrimaryTabId {
 }
 
 export const TabNavigation: React.FC = () => {
-  const { activeTab, setActiveTab, transactions, plannerTasks } = useFinance();
+  const { activeTab, setActiveTab, bookScopedTransactions, plannerTasks, debts } = useFinance();
   const desktopTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const mobileTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -53,42 +54,53 @@ export const TabNavigation: React.FC = () => {
     return plannerTasks.filter((task) => task.date === todayStr && !task.isCompleted).length;
   }, [plannerTasks]);
 
+  const activeDebtsCount = useMemo(
+    () => debts.filter((debt) => debt.isActive && debt.remainingBalance > 0).length,
+    [debts]
+  );
+
   const tabs: TabItem[] = useMemo(
     () => [
       {
         id: 'dashboard',
         label: 'ภาพรวม',
+        mobileLabel: 'ภาพรวม',
         icon: <LayoutDashboard size={17} strokeWidth={2.1} aria-hidden="true" />,
         mobileIcon: <LayoutDashboard size={19} strokeWidth={2.1} aria-hidden="true" />,
       },
       {
         id: 'transactions',
         label: 'ธุรกรรม',
+        mobileLabel: 'ธุรกรรม',
         icon: <ArrowLeftRight size={17} strokeWidth={2.1} aria-hidden="true" />,
         mobileIcon: <ArrowLeftRight size={19} strokeWidth={2.1} aria-hidden="true" />,
-        badge: transactions.length > 0 ? transactions.length : undefined,
+        badge: bookScopedTransactions.length > 0 ? bookScopedTransactions.length : undefined,
       },
       {
         id: 'planner',
-        label: 'วางแผน',
+        label: 'แพลนเนอร์',
+        mobileLabel: 'แพลนเนอร์',
         icon: <CalendarCheck2 size={17} strokeWidth={2.1} aria-hidden="true" />,
         mobileIcon: <CalendarCheck2 size={19} strokeWidth={2.1} aria-hidden="true" />,
         badge: pendingTodayTasksCount > 0 ? pendingTodayTasksCount : undefined,
       },
       {
         id: 'advisor',
-        label: 'ที่ปรึกษา',
+        label: 'หนี้ & ที่ปรึกษา',
+        mobileLabel: 'หนี้&แผน',
         icon: <Sparkles size={17} strokeWidth={2.1} aria-hidden="true" />,
         mobileIcon: <Sparkles size={19} strokeWidth={2.1} aria-hidden="true" />,
+        badge: activeDebtsCount > 0 ? activeDebtsCount : undefined,
       },
       {
         id: 'settings',
         label: 'ตั้งค่า',
+        mobileLabel: 'ตั้งค่า',
         icon: <Settings size={17} strokeWidth={2.1} aria-hidden="true" />,
         mobileIcon: <Settings size={19} strokeWidth={2.1} aria-hidden="true" />,
       },
     ],
-    [transactions.length, pendingTodayTasksCount]
+    [bookScopedTransactions.length, pendingTodayTasksCount, activeDebtsCount]
   );
 
   const handleSelectTab = (tabId: PrimaryTabId) => {
@@ -187,7 +199,7 @@ export const TabNavigation: React.FC = () => {
                   </span>
                 )}
               </span>
-              <span>{tab.label}</span>
+              <span>{tab.mobileLabel}</span>
             </button>
           );
         })}

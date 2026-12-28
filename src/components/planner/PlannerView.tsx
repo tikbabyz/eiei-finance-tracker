@@ -5,9 +5,6 @@ import {
   CalendarCheck2,
   CalendarDays,
   CalendarRange,
-  CreditCard,
-  Target,
-  Wallet,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { CashflowPlannerEngine } from '../../services/analytics/CashflowPlannerEngine';
@@ -16,15 +13,11 @@ import { MochiSticker } from './MochiStickers';
 import { CashflowCalendarPanel } from './CashflowCalendarPanel';
 import { WeeklyMochiSpread } from './WeeklyMochiSpread';
 import { DailyLifePlannerPanel } from './DailyLifePlannerPanel';
-import { DebtManagerPanel } from './DebtManagerPanel';
-import { RecurringListPanel } from './RecurringListPanel';
-import { SalaryPlannerCard } from '../budget/SalaryPlannerCard';
-import { BudgetOverviewCard } from '../budget/BudgetOverviewCard';
-import { SavingsGoalsSection } from '../budget/BudgetGoalsView';
+import { maskCurrency } from '../../utils/calculatorUtils';
 import { getCurrentMonthString, getTodayDateString } from '../../utils/dateUtils';
 import './mochi-planner.css';
 
-type PlannerSubTab = 'monthly' | 'weekly' | 'daily' | 'debts' | 'budget' | 'goals';
+type PlannerSubTab = 'monthly' | 'weekly' | 'daily';
 
 export function PlannerView() {
   const {
@@ -36,6 +29,7 @@ export function PlannerView() {
     salaryPlan,
     budgets,
     savingsGoals,
+    isPrivacyMode,
   } = useFinance();
 
   const todayStr = getTodayDateString();
@@ -108,11 +102,6 @@ export function PlannerView() {
     [plannerTasks, todayStr]
   );
 
-  const activeDebtsCount = useMemo(
-    () => debts.filter((d) => d.isActive && d.remainingBalance > 0).length,
-    [debts]
-  );
-
   const overdueCommitmentsCount = todayCalendar.overdueItems.length;
 
   const safeStatusClass =
@@ -126,58 +115,37 @@ export function PlannerView() {
     key: PlannerSubTab;
     label: string;
     icon: React.ReactNode;
-    group: 'notebook' | 'finance';
     badge?: number;
     badgeDanger?: boolean;
   }> = [
     {
       key: 'monthly',
       label: 'รายเดือน',
-      icon: <CalendarDays size={15} />,
-      group: 'notebook',
+      icon: <CalendarDays size={15} aria-hidden="true" />,
       badge: overdueCommitmentsCount > 0 ? overdueCommitmentsCount : undefined,
       badgeDanger: overdueCommitmentsCount > 0,
     },
     {
       key: 'weekly',
       label: 'รายสัปดาห์',
-      icon: <CalendarRange size={15} />,
-      group: 'notebook',
+      icon: <CalendarRange size={15} aria-hidden="true" />,
     },
     {
       key: 'daily',
       label: 'รายวัน',
-      icon: <CalendarCheck2 size={15} />,
-      group: 'notebook',
+      icon: <CalendarCheck2 size={15} aria-hidden="true" />,
       badge: pendingTodayCount > 0 ? pendingTodayCount : undefined,
     },
-    {
-      key: 'debts',
-      label: 'หนี้สิน & ผ่อน',
-      icon: <CreditCard size={15} />,
-      group: 'finance',
-      badge: activeDebtsCount > 0 ? activeDebtsCount : undefined,
-    },
-    {
-      key: 'budget',
-      label: 'งบ & เงินเดือน',
-      icon: <Wallet size={15} />,
-      group: 'finance',
-    },
-    {
-      key: 'goals',
-      label: 'เป้าออม & ประจำ',
-      icon: <Target size={15} />,
-      group: 'finance',
-    },
   ];
+
+  const safeAmountFormatted = `${todayCalendar.safeToSpend.safeToSpendPerDay < 0 ? '-' : ''}฿${Math.abs(todayCalendar.safeToSpend.safeToSpendPerDay).toLocaleString('th-TH')}`;
 
   return (
     <div
       className="mochi-planner-scope animate-fade-in"
       style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}
     >
-      {/* Unified Compact Stationery Top Bar: Brand + 6 View Tabs + Safe-to-Spend Pill */}
+      {/* Pure 3-Spread Stationery Notebook Top Bar */}
       <header className="mochi-planner-toolbar mochi-planner-topbar" style={{ marginBottom: 0 }}>
         <div className="mochi-topbar-brand">
           <MochiSticker id="mochi_bear" size={28} decorative />
@@ -190,78 +158,61 @@ export function PlannerView() {
             role="tablist"
             aria-label="มุมมองสมุดวางแผน CPK Planner"
           >
-            {tabs.map((tab, idx) => {
+            {tabs.map((tab) => {
               const isActive = activeSubTab === tab.key;
-              const prevGroup = idx > 0 ? tabs[idx - 1].group : tab.group;
-              const showGroupDivider = idx > 0 && prevGroup !== tab.group;
-
               return (
-                <React.Fragment key={tab.key}>
-                  {showGroupDivider && (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  data-testid={`planner-tab-${tab.key}`}
+                  onClick={() => {
+                    SoundSynthesizer.playClickSound();
+                    setActiveSubTab(tab.key);
+                  }}
+                  className={`mochi-view-tab ${isActive ? 'is-active' : ''}`.trim()}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                  {tab.badge !== undefined && (
                     <span
-                      aria-hidden="true"
+                      className="stat-number"
                       style={{
-                        width: '1.5px',
-                        height: '16px',
-                        backgroundColor: 'var(--mochi-border-strong)',
-                        margin: '0 0.16rem',
-                        flexShrink: 0,
+                        fontSize: '0.65rem',
+                        fontWeight: 700,
+                        padding: '0.04rem 0.36rem',
                         borderRadius: '999px',
+                        backgroundColor: tab.badgeDanger
+                          ? 'var(--mochi-expense-bg)'
+                          : isActive
+                            ? 'var(--mochi-paper)'
+                            : 'var(--mochi-pink-soft)',
+                        color: tab.badgeDanger
+                          ? 'var(--mochi-expense)'
+                          : 'var(--mochi-pink-deep)',
                       }}
-                    />
+                    >
+                      {tab.badge}
+                    </span>
                   )}
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => {
-                      SoundSynthesizer.playClickSound();
-                      setActiveSubTab(tab.key);
-                    }}
-                    className={`mochi-view-tab ${isActive ? 'is-active' : ''}`.trim()}
-                  >
-                    {tab.icon}
-                    <span>{tab.label}</span>
-                    {tab.badge !== undefined && (
-                      <span
-                        className="stat-number"
-                        style={{
-                          fontSize: '0.65rem',
-                          fontWeight: 700,
-                          padding: '0.04rem 0.36rem',
-                          borderRadius: '999px',
-                          backgroundColor: tab.badgeDanger
-                            ? 'var(--mochi-expense-bg)'
-                            : isActive
-                              ? 'var(--mochi-paper)'
-                              : 'var(--mochi-pink-soft)',
-                          color: tab.badgeDanger
-                            ? 'var(--mochi-expense)'
-                            : 'var(--mochi-pink-deep)',
-                        }}
-                      >
-                        {tab.badge}
-                      </span>
-                    )}
-                  </button>
-                </React.Fragment>
+                </button>
               );
             })}
           </div>
         </div>
 
-        {/* Live Safe-to-Spend per Day Cute Pastel Pill */}
+        {/* Live Safe-to-Spend per Day Pastel Pill */}
         <div className={`mochi-safe-pill ${safeStatusClass}`}>
           <MochiSticker id="coin_star" size={16} decorative />
           <span className="mochi-safe-pill-label">ใช้ได้/วัน</span>
           <strong className="stat-number">
-            {todayCalendar.safeToSpend.safeToSpendPerDay < 0 ? '-' : ''}฿
-            {Math.abs(todayCalendar.safeToSpend.safeToSpendPerDay).toLocaleString('th-TH')}
+            {maskCurrency(safeAmountFormatted, isPrivacyMode)}
           </strong>
         </div>
       </header>
 
-      {/* Active Spread / Financial Tool Content */}
+      {/* Active Notebook Spread Content */}
       <div role="tabpanel">
         {activeSubTab === 'monthly' && (
           <CashflowCalendarPanel
@@ -279,69 +230,6 @@ export function PlannerView() {
             safeToSpend={todayCalendar.safeToSpend}
             todayStr={todayStr}
           />
-        )}
-
-        {activeSubTab === 'debts' && (
-          <div className="mochi-notebook" style={{ padding: '1rem 1.15rem' }}>
-            <div className="mochi-page-header" style={{ marginBottom: '1rem' }}>
-              <div className="mochi-page-title-wrap">
-                <MochiSticker id="book" size={30} decorative />
-                <div>
-                  <h2 className="mochi-page-title" style={{ margin: 0, fontSize: '1.08rem' }}>
-                    จัดการหนี้สิน &amp; ค่างวดผ่อนชำระ
-                  </h2>
-                  <p style={{ margin: '0.12rem 0 0 0', fontSize: '0.76rem', color: 'var(--mochi-ink-soft)' }}>
-                    ติดตามยอดคงเหลือและวันครบกำหนดงวดผ่อนที่จะแสดงอัตโนมัติบนปฏิทินวางแผน
-                  </p>
-                </div>
-              </div>
-            </div>
-            <DebtManagerPanel />
-          </div>
-        )}
-
-        {activeSubTab === 'budget' && (
-          <div className="mochi-notebook" style={{ padding: '1rem 1.15rem' }}>
-            <div className="mochi-page-header" style={{ marginBottom: '1rem' }}>
-              <div className="mochi-page-title-wrap">
-                <MochiSticker id="piggy_bank" size={30} decorative />
-                <div>
-                  <h2 className="mochi-page-title" style={{ margin: 0, fontSize: '1.08rem' }}>
-                    วางแผนงบประมาณ &amp; จัดสรรเงินเดือน
-                  </h2>
-                  <p style={{ margin: '0.12rem 0 0 0', fontSize: '0.76rem', color: 'var(--mochi-ink-soft)' }}>
-                    กำหนดเป้ารายได้ งบรายเดือน และสัดส่วนการออมเพื่อคำนวณ Safe-to-Spend รายวัน
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <SalaryPlannerCard />
-              <BudgetOverviewCard />
-            </div>
-          </div>
-        )}
-
-        {activeSubTab === 'goals' && (
-          <div className="mochi-notebook" style={{ padding: '1rem 1.15rem' }}>
-            <div className="mochi-page-header" style={{ marginBottom: '1rem' }}>
-              <div className="mochi-page-title-wrap">
-                <MochiSticker id="gift" size={30} decorative />
-                <div>
-                  <h2 className="mochi-page-title" style={{ margin: 0, fontSize: '1.08rem' }}>
-                    เป้าหมายการออม &amp; รายการประจำ
-                  </h2>
-                  <p style={{ margin: '0.12rem 0 0 0', fontSize: '0.76rem', color: 'var(--mochi-ink-soft)' }}>
-                    ตั้งเป้าเก็บเงินในฝันและบิลประจำเดือนที่จะปรากฏเตือนบนสมุดวางแผน
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <SavingsGoalsSection />
-              <RecurringListPanel />
-            </div>
-          </div>
         )}
       </div>
     </div>
