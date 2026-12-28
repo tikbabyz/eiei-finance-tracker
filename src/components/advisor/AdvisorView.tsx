@@ -1,20 +1,36 @@
 'use client';
 
-import React, { useMemo } from 'react';
-import { Sparkles, Activity, CreditCard, PiggyBank } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Activity,
+  CreditCard,
+  HeartPulse,
+  PiggyBank,
+  Sparkles,
+  Wallet,
+} from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { HealthScoreEngine } from '../../services/analytics/HealthScoreEngine';
 import { SalaryAdvisorEngine } from '../../services/analytics/SalaryAdvisorEngine';
+import { DebtManagerPanel } from '../planner/DebtManagerPanel';
+import { RecurringListPanel } from '../planner/RecurringListPanel';
+import { BudgetOverviewCard } from '../budget/BudgetOverviewCard';
+import { SalaryPlannerCard } from '../budget/SalaryPlannerCard';
+import { SavingsGoalsSection } from '../budget/BudgetGoalsView';
 import { FinancialHealthCard } from './FinancialHealthCard';
 import { InterestBurnCard } from './InterestBurnCard';
 import { DebtPayoffComparatorCard } from './DebtPayoffComparatorCard';
 import { GoalFeasibilityCard } from './GoalFeasibilityCard';
+import { maskCurrency } from '../../utils/calculatorUtils';
+import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import {
   formatThaiMonthAD,
   getCurrentMonthString,
   getTodayDateString,
   round2,
 } from '../../utils/dateUtils';
+
+type AdvisorSubTab = 'debts' | 'budget' | 'health';
 
 export function AdvisorView() {
   const {
@@ -25,7 +41,11 @@ export function AdvisorView() {
     recurringTransactions,
     budgets,
     salaryPlan,
+    isPrivacyMode,
   } = useFinance();
+
+  const [activeSubTab, setActiveSubTab] = useState<AdvisorSubTab>('debts');
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const currentMonth = getCurrentMonthString();
   const todayStr = getTodayDateString();
@@ -115,10 +135,57 @@ export function AdvisorView() {
     [debts]
   );
 
+  const subTabs: Array<{
+    key: AdvisorSubTab;
+    label: string;
+    icon: React.ReactNode;
+    badge?: string | number;
+  }> = [
+    {
+      key: 'debts',
+      label: 'หนี้สิน & ดอกเบี้ย',
+      icon: <CreditCard size={15} aria-hidden="true" />,
+      badge: activeDebtsCount > 0 ? activeDebtsCount : undefined,
+    },
+    {
+      key: 'budget',
+      label: 'งบ & เงินเดือน',
+      icon: <Wallet size={15} aria-hidden="true" />,
+    },
+    {
+      key: 'health',
+      label: 'เป้าออม & สุขภาพ',
+      icon: <HeartPulse size={15} aria-hidden="true" />,
+      badge: `${healthReport.overallScore}`,
+    },
+  ];
+
+  const handleSelectSubTab = (key: AdvisorSubTab) => {
+    if (activeSubTab !== key) {
+      SoundSynthesizer.playClickSound();
+      setActiveSubTab(key);
+    }
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % subTabs.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + subTabs.length) % subTabs.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = subTabs.length - 1;
+
+    if (nextIdx !== null) {
+      e.preventDefault();
+      handleSelectSubTab(subTabs[nextIdx].key);
+      tabRefs.current[nextIdx]?.focus();
+    }
+  };
+
   return (
     <div
       className="animate-fade-in"
-      style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}
+      data-testid="advisor-hub-view"
     >
       {/* Header + Quick Summary Pills */}
       <div
@@ -127,48 +194,47 @@ export function AdvisorView() {
           alignItems: 'flex-end',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '0.9rem',
+          gap: '0.85rem',
         }}
       >
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Sparkles size={20} color="var(--color-primary)" />
+            <Sparkles size={20} color="var(--color-primary)" aria-hidden="true" />
             <h1
               style={{
-                fontSize: '1.5rem',
+                fontSize: '1.45rem',
                 fontWeight: 700,
                 color: 'var(--text-primary)',
                 margin: 0,
               }}
             >
-              ที่ปรึกษาการเงินอัจฉริยะ
+              หนี้ &amp; ที่ปรึกษา
             </h1>
           </div>
-          <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-            วิเคราะห์สุขภาพการเงิน กลยุทธ์ปลดหนี้ และแผนเป้าหมายการออมประจำเดือน{' '}
-            {formatThaiMonthAD(currentMonth)}
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.18rem' }}>
+            ศูนย์รวมจัดการหนี้สิน ดอกเบี้ย งบประมาณ เงินเดือน เป้าออม และสุขภาพการเงิน ({formatThaiMonthAD(currentMonth)})
           </p>
         </div>
 
         {/* Quick Summary Pills */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
           <span
             className="stat-number"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.38rem 0.75rem',
+              gap: '0.32rem',
+              padding: '0.34rem 0.72rem',
               borderRadius: 'var(--radius-pill)',
               backgroundColor: 'var(--bg-card)',
               border: '1px solid var(--border-color)',
-              fontSize: '0.8rem',
+              fontSize: '0.78rem',
               fontWeight: 600,
               color: 'var(--text-primary)',
             }}
           >
-            <Activity size={14} color="var(--color-primary)" />
-            คะแนนสุขภาพ: {healthReport.overallScore}/100
+            <Activity size={13} color="var(--color-primary)" aria-hidden="true" />
+            สุขภาพ: {healthReport.overallScore}/100
           </span>
 
           <span
@@ -176,12 +242,12 @@ export function AdvisorView() {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.38rem 0.75rem',
+              gap: '0.32rem',
+              padding: '0.34rem 0.72rem',
               borderRadius: 'var(--radius-pill)',
               backgroundColor: 'var(--bg-card)',
               border: '1px solid var(--border-color)',
-              fontSize: '0.8rem',
+              fontSize: '0.78rem',
               fontWeight: 600,
               color:
                 healthReport.debtServiceRatioPct > 40
@@ -191,7 +257,7 @@ export function AdvisorView() {
                     : 'var(--text-primary)',
             }}
           >
-            <CreditCard size={14} />
+            <CreditCard size={13} aria-hidden="true" />
             DSR {healthReport.debtServiceRatioPct.toFixed(1)}% ({activeDebtsCount} หนี้)
           </span>
 
@@ -200,37 +266,109 @@ export function AdvisorView() {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.38rem 0.75rem',
+              gap: '0.32rem',
+              padding: '0.34rem 0.72rem',
               borderRadius: 'var(--radius-pill)',
               backgroundColor: 'var(--bg-card)',
               border: '1px solid var(--border-color)',
-              fontSize: '0.8rem',
+              fontSize: '0.78rem',
               fontWeight: 600,
               color: 'var(--color-income)',
             }}
           >
-            <PiggyBank size={14} />
-            กำลังออม ฿{monthlySavingsCapacity.toLocaleString('th-TH')}/ด.
+            <PiggyBank size={13} aria-hidden="true" />
+            กำลังออม {maskCurrency(`฿${monthlySavingsCapacity.toLocaleString('th-TH')}`, isPrivacyMode)}/ด.
           </span>
         </div>
       </div>
 
-      {/* Focused High-Signal Advisor Cards */}
-      <FinancialHealthCard report={healthReport} />
+      {/* Cohesive 3-Tab Financial Hub Switcher */}
+      <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+        <div
+          className="cpk-advisor-subtabs no-scrollbar"
+          role="tablist"
+          aria-label="หมวดหมู่เครื่องมือหนี้และที่ปรึกษาการเงิน"
+        >
+          {subTabs.map((tab, idx) => {
+            const isActive = activeSubTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                ref={(el) => {
+                  tabRefs.current[idx] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`advisor-subtab-${tab.key}`}
+                aria-selected={isActive}
+                tabIndex={isActive ? 0 : -1}
+                data-testid={`advisor-subtab-${tab.key}`}
+                onClick={() => handleSelectSubTab(tab.key)}
+                onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                className={`cpk-advisor-subtab ${isActive ? 'is-active' : ''}`}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+                {tab.badge !== undefined && (
+                  <span
+                    className="stat-number"
+                    style={{
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      padding: '0.08rem 0.46rem',
+                      borderRadius: 'var(--radius-pill)',
+                      backgroundColor: isActive
+                        ? 'rgba(255, 255, 255, 0.25)'
+                        : 'var(--accent-primary-soft)',
+                      color: isActive ? 'var(--text-on-primary)' : 'var(--accent-primary)',
+                    }}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-      <InterestBurnCard debts={debts} currentMonth={currentMonth} />
+      {/* Sub-Tab Panel Content */}
+      <div
+        role="tabpanel"
+        aria-labelledby={`advisor-subtab-${activeSubTab}`}
+        style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}
+      >
+        {activeSubTab === 'debts' && (
+          <>
+            <DebtManagerPanel />
+            <InterestBurnCard debts={debts} currentMonth={currentMonth} />
+            <DebtPayoffComparatorCard
+              debts={debts}
+              monthlyIncome={effectiveMonthlyIncome}
+              referenceMonth={currentMonth}
+            />
+          </>
+        )}
 
-      <DebtPayoffComparatorCard
-        debts={debts}
-        monthlyIncome={effectiveMonthlyIncome}
-        referenceMonth={currentMonth}
-      />
+        {activeSubTab === 'budget' && (
+          <>
+            <BudgetOverviewCard />
+            <SalaryPlannerCard />
+            <RecurringListPanel />
+          </>
+        )}
 
-      <GoalFeasibilityCard
-        report={goalFeasibilityReport}
-        capacityBasisLabel={capacityBasisLabel}
-      />
+        {activeSubTab === 'health' && (
+          <>
+            <SavingsGoalsSection />
+            <GoalFeasibilityCard
+              report={goalFeasibilityReport}
+              capacityBasisLabel={capacityBasisLabel}
+            />
+            <FinancialHealthCard report={healthReport} />
+          </>
+        )}
+      </div>
     </div>
   );
 }

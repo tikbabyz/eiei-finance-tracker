@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import { CalendarCheck2, CheckSquare, Square, ArrowRight, Clock, Coins } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { CashflowPlannerEngine } from '../../services/analytics/CashflowPlannerEngine';
+import { maskCurrency } from '../../utils/calculatorUtils';
 import {
   formatThaiDateAD,
   getCurrentMonthString,
@@ -28,6 +29,7 @@ export const TodayPlanWidget: React.FC = () => {
     budgets,
     savingsGoals,
     salaryPlan,
+    isPrivacyMode,
     togglePlannerTask,
     setActiveTab,
   } = useFinance();
@@ -87,7 +89,7 @@ export const TodayPlanWidget: React.FC = () => {
   ]);
 
   const isOverDailySafe = todayEstimatedCost > 0 && todayEstimatedCost > safeToSpendPerDay;
-  const visibleTasks = todayTasks.slice(0, 5);
+  const visibleTasks = todayTasks.slice(0, 4);
   const allDone = todayTasks.length > 0 && completedCount === todayTasks.length;
 
   const handleToggle = async (id: string, currentlyCompleted: boolean) => {
@@ -106,30 +108,30 @@ export const TodayPlanWidget: React.FC = () => {
       className="fintech-card"
       data-testid="today-plan-widget"
       style={{
-        padding: '1.35rem',
+        padding: '1.05rem 1.15rem',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        gap: '0.9rem',
+        gap: '0.75rem',
       }}
     >
       <div>
-        {/* Header */}
+        {/* Compact Header */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '0.5rem',
-            marginBottom: '0.8rem',
+            gap: '0.45rem',
+            marginBottom: '0.65rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <CalendarCheck2 size={18} color="var(--color-primary)" aria-hidden="true" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.48rem' }}>
+            <CalendarCheck2 size={17} color="var(--color-primary)" aria-hidden="true" />
             <div>
-              <h3 style={{ fontSize: '1.025rem', fontWeight: 600 }}>แผนวันนี้</h3>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>แผนวันนี้</h3>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                 {formatThaiDateAD(todayStr)}
               </span>
             </div>
@@ -138,9 +140,9 @@ export const TodayPlanWidget: React.FC = () => {
           <span
             className="stat-number"
             style={{
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              padding: '0.2rem 0.65rem',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              padding: '0.18rem 0.58rem',
               borderRadius: 'var(--radius-pill)',
               backgroundColor: allDone ? 'var(--color-income-bg)' : 'var(--color-primary-bg)',
               color: allDone ? 'var(--color-income)' : 'var(--color-primary)',
@@ -150,42 +152,42 @@ export const TodayPlanWidget: React.FC = () => {
           </span>
         </div>
 
-        {/* Estimated Cost vs Safe-to-Spend Strip */}
+        {/* Compact Estimated Cost vs Safe-to-Spend Strip */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '0.5rem',
-            padding: '0.6rem 0.85rem',
+            gap: '0.45rem',
+            padding: '0.48rem 0.72rem',
             borderRadius: '10px',
             backgroundColor: isOverDailySafe ? 'var(--color-warning-bg)' : 'var(--bg-surface-2)',
             border: isOverDailySafe
               ? '1px solid var(--color-warning-border)'
               : '1px solid var(--border-subtle)',
-            fontSize: '0.78rem',
-            marginBottom: '0.85rem',
+            fontSize: '0.75rem',
+            marginBottom: '0.68rem',
           }}
         >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-secondary)' }}>
-            <Coins size={14} color={isOverDailySafe ? 'var(--color-warning)' : 'var(--color-primary)'} aria-hidden="true" />
-            <span>ค่าใช้จ่ายแผนวันนี้:</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem', color: 'var(--text-secondary)' }}>
+            <Coins size={13} color={isOverDailySafe ? 'var(--color-warning)' : 'var(--color-primary)'} aria-hidden="true" />
+            <span>แผนจ่ายวันนี้:</span>
             <strong
               className="stat-number"
               style={{ color: isOverDailySafe ? 'var(--color-warning)' : 'var(--text-primary)' }}
             >
-              ฿{todayEstimatedCost.toLocaleString('th-TH')}
+              {maskCurrency(`฿${todayEstimatedCost.toLocaleString('th-TH')}`, isPrivacyMode)}
             </strong>
           </span>
           <span className="stat-number" style={{ color: 'var(--text-muted)' }}>
-            Safe-to-Spend:{' '}
+            Safe/วัน:{' '}
             <strong
               style={{
                 color: safeToSpendPerDay >= 0 ? 'var(--color-income)' : 'var(--color-expense)',
               }}
             >
-              ฿{Math.round(safeToSpendPerDay).toLocaleString('th-TH')}/วัน
+              {maskCurrency(`฿${Math.round(safeToSpendPerDay).toLocaleString('th-TH')}`, isPrivacyMode)}
             </strong>
           </span>
         </div>
@@ -194,18 +196,18 @@ export const TodayPlanWidget: React.FC = () => {
         {visibleTasks.length === 0 ? (
           <div
             style={{
-              padding: '1.5rem 1rem',
+              padding: '1.15rem 0.85rem',
               textAlign: 'center',
-              borderRadius: '12px',
+              borderRadius: '11px',
               border: '1px dashed var(--border-color)',
               color: 'var(--text-muted)',
-              fontSize: '0.85rem',
+              fontSize: '0.82rem',
             }}
           >
-            ยังไม่มีกิจกรรมในแผนวันนี้ — เพิ่มงานหรือรายการที่ต้องทำในหน้าวางแผนได้เลย
+            ยังไม่มีกิจกรรมในแผนวันนี้ — เพิ่มงานได้ในแท็บแพลนเนอร์
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.38rem' }}>
             {visibleTasks.map((task) => (
               <div
                 key={task.id}
@@ -213,9 +215,9 @@ export const TodayPlanWidget: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  gap: '0.65rem',
-                  padding: '0.55rem 0.7rem',
-                  borderRadius: '10px',
+                  gap: '0.55rem',
+                  padding: '0.45rem 0.62rem',
+                  borderRadius: '9px',
                   backgroundColor: task.isCompleted ? 'var(--bg-surface-2)' : 'var(--bg-card)',
                   border: '1px solid var(--border-subtle)',
                   opacity: task.isCompleted ? 0.72 : 1,
@@ -230,23 +232,23 @@ export const TodayPlanWidget: React.FC = () => {
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '0.55rem',
+                    gap: '0.48rem',
                     flex: 1,
                     minWidth: 0,
                     textAlign: 'left',
-                    padding: '0.15rem 0',
+                    padding: '0.1rem 0',
                   }}
                 >
                   {task.isCompleted ? (
-                    <CheckSquare size={18} color="var(--color-income)" style={{ flexShrink: 0 }} aria-hidden="true" />
+                    <CheckSquare size={17} color="var(--color-income)" style={{ flexShrink: 0 }} aria-hidden="true" />
                   ) : (
-                    <Square size={18} color="var(--text-muted)" style={{ flexShrink: 0 }} aria-hidden="true" />
+                    <Square size={17} color="var(--text-muted)" style={{ flexShrink: 0 }} aria-hidden="true" />
                   )}
 
                   <span
                     style={{
-                      width: '7px',
-                      height: '7px',
+                      width: '6px',
+                      height: '6px',
                       borderRadius: '50%',
                       backgroundColor: PRIORITY_COLORS[task.priority],
                       flexShrink: 0,
@@ -257,7 +259,7 @@ export const TodayPlanWidget: React.FC = () => {
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div
                       style={{
-                        fontSize: '0.85rem',
+                        fontSize: '0.82rem',
                         fontWeight: 500,
                         color: 'var(--text-primary)',
                         textDecoration: task.isCompleted ? 'line-through' : 'none',
@@ -274,12 +276,12 @@ export const TodayPlanWidget: React.FC = () => {
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '0.25rem',
-                          fontSize: '0.72rem',
+                          gap: '0.2rem',
+                          fontSize: '0.68rem',
                           color: 'var(--text-muted)',
                         }}
                       >
-                        <Clock size={11} aria-hidden="true" />
+                        <Clock size={10} aria-hidden="true" />
                         <span>{task.time} น.</span>
                       </div>
                     )}
@@ -290,29 +292,29 @@ export const TodayPlanWidget: React.FC = () => {
                   <span
                     className="stat-number"
                     style={{
-                      fontSize: '0.78rem',
+                      fontSize: '0.76rem',
                       fontWeight: 600,
                       color: task.linkedTransactionId ? 'var(--color-income)' : 'var(--text-secondary)',
                       flexShrink: 0,
                     }}
                   >
-                    ฿{task.estimatedCost.toLocaleString('th-TH')}
+                    {maskCurrency(`฿${task.estimatedCost.toLocaleString('th-TH')}`, isPrivacyMode)}
                   </span>
                 )}
               </div>
             ))}
 
-            {todayTasks.length > 5 && (
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'center', paddingTop: '0.2rem' }}>
-                และอีก {todayTasks.length - 5} กิจกรรมในวันนี้
+            {todayTasks.length > 4 && (
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textAlign: 'center', paddingTop: '0.15rem' }}>
+                และอีก {todayTasks.length - 4} กิจกรรมในวันนี้
               </div>
             )}
           </div>
         )}
       </div>
 
-      {/* Footer Action */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '0.25rem' }}>
+      {/* Compact Footer Action */}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button
           type="button"
           onClick={() => {
@@ -322,14 +324,14 @@ export const TodayPlanWidget: React.FC = () => {
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '0.3rem',
-            fontSize: '0.82rem',
+            gap: '0.28rem',
+            fontSize: '0.78rem',
             fontWeight: 600,
             color: 'var(--color-primary)',
           }}
         >
-          <span>เปิดแผนทั้งหมด</span>
-          <ArrowRight size={14} aria-hidden="true" />
+          <span>เปิดแพลนเนอร์ทั้งหมด</span>
+          <ArrowRight size={13} aria-hidden="true" />
         </button>
       </div>
     </div>

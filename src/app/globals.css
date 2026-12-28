@@ -1250,3 +1250,507 @@ textarea {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   18. Redesigned Pastel Dashboard, Multi-Books, Icon-Ring Donut & Advisor Hub
+   ========================================================================== */
+
+/* 18.1 Dashboard Hero Shell & Rosy Pastel Book Switcher Strip */
+.cpk-hero-shell {
+  border-radius: var(--radius-xl);
+  background: linear-gradient(135deg, #fce7f0 0%, #fdf2ec 55%, #f5eefc 100%);
+  border: 1.5px solid var(--accent-primary-border);
+  box-shadow: var(--shadow-sm);
+  padding: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.dark .cpk-hero-shell,
+[data-theme='dark'] .cpk-hero-shell {
+  background: linear-gradient(135deg, rgba(240, 143, 179, 0.14) 0%, rgba(48, 39, 43, 0.9) 55%, rgba(183, 164, 234, 0.12) 100%);
+  border-color: var(--accent-primary-border);
+}
+
+.cpk-book-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  overflow-x: auto;
+  padding: 0.12rem 0.1rem;
+  scroll-snap-type: x proximity;
+}
+
+.cpk-book-tile {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 253, 249, 0.78);
+  border: 1.5px solid var(--border-color);
+  padding: 0.2rem 0.3rem;
+  flex-shrink: 0;
+  scroll-snap-align: start;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+
+.dark .cpk-book-tile,
+[data-theme='dark'] .cpk-book-tile {
+  background-color: rgba(37, 30, 33, 0.85);
+}
+
+.cpk-book-tile:hover {
+  border-color: var(--accent-primary-border);
+  transform: translateY(-1px);
+}
+
+.cpk-book-tile.is-active {
+  background-color: var(--bg-card);
+  border-color: var(--accent-primary);
+  box-shadow: 0 6px 14px -6px rgba(232, 114, 154, 0.45);
+}
+
+.cpk-book-tile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.22rem 0.55rem 0.22rem 0.24rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.cpk-book-tile.is-active .cpk-book-tile-btn {
+  color: var(--text-primary);
+}
+
+.cpk-book-tile-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cpk-book-edit-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cpk-book-edit-btn:hover {
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary);
+}
+
+.cpk-book-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.36rem 0.78rem;
+  border-radius: var(--radius-pill);
+  border: 1.5px dashed var(--accent-primary-border);
+  background-color: rgba(255, 253, 249, 0.56);
+  color: var(--accent-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.dark .cpk-book-add-btn,
+[data-theme='dark'] .cpk-book-add-btn {
+  background-color: rgba(240, 143, 179, 0.08);
+}
+
+.cpk-book-add-btn:hover {
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary);
+}
+
+/* 18.2 Elevated Paper Hero Card */
+.cpk-hero-card {
+  background-color: var(--bg-card);
+  border: 1.5px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cpk-hero-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1.5px dashed var(--border-subtle);
+}
+
+.cpk-month-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.32rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-2);
+  border: 1.5px solid var(--border-color);
+}
+
+.cpk-month-step-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.cpk-month-step-btn:hover {
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary);
+}
+
+.cpk-hero-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.15rem;
+  align-items: stretch;
+}
+
+@media (min-width: 820px) {
+  .cpk-hero-body {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 1.35rem;
+  }
+}
+
+.cpk-hero-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.cpk-hero-metric-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.18rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-md);
+  background-color: var(--surface-2);
+  border: 1.5px solid var(--border-subtle);
+  text-align: left;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
+}
+
+.cpk-hero-metric-btn:hover {
+  border-color: var(--border-hover);
+  background-color: var(--bg-card-hover);
+  transform: translateY(-1px);
+}
+
+.cpk-hero-sparkline-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: var(--radius-md);
+  background-color: var(--surface-2);
+  border: 1.5px solid var(--border-subtle);
+}
+
+.cpk-hero-daily-pills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+/* 18.3 Collapsible Monthly Budget Strip */
+.cpk-budget-strip {
+  background-color: var(--bg-card);
+  border: 1.5px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+  padding: 0.78rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.cpk-budget-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.cpk-budget-bar-track {
+  position: relative;
+  width: 100%;
+  height: 9px;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-2);
+  overflow: hidden;
+}
+
+.cpk-budget-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width 0.35s ease;
+}
+
+/* 18.4 Horizontal Savings Goals Carousel */
+.cpk-goals-carousel {
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding: 0.15rem 0.05rem 0.3rem;
+  scroll-snap-type: x proximity;
+}
+
+.cpk-goal-pill-card {
+  min-width: 196px;
+  max-width: 230px;
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.82rem 0.95rem;
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-card);
+  border: 1.5px solid var(--border-card);
+  box-shadow: var(--shadow-xs);
+  text-align: left;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+
+.cpk-goal-pill-card:hover {
+  border-color: var(--accent-primary-border);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.cpk-goal-add-card {
+  min-width: 138px;
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  padding: 0.85rem 0.9rem;
+  border-radius: var(--radius-lg);
+  border: 1.5px dashed var(--accent-primary-border);
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.cpk-goal-add-card:hover {
+  border-color: var(--accent-primary);
+  transform: translateY(-1px);
+}
+
+/* 18.5 Unified Analytics Chart Card + Icon-Ring Donut */
+.cpk-unified-chart-card {
+  background-color: var(--bg-card);
+  border: 1.5px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 1.2rem 1.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cpk-donut-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: center;
+}
+
+@media (min-width: 900px) {
+  .cpk-donut-layout {
+    grid-template-columns: minmax(290px, 340px) minmax(0, 1fr);
+    gap: 1.6rem;
+  }
+}
+
+.cpk-donut-stage {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+}
+
+.cpk-donut-badge {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--bg-card);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(74, 55, 52, 0.16);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+  z-index: 2;
+}
+
+.dark .cpk-donut-badge,
+[data-theme='dark'] .cpk-donut-badge {
+  border-color: var(--surface-1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.cpk-donut-badge.is-active {
+  transform: translate(-50%, -50%) scale(1.16);
+  box-shadow: 0 6px 16px rgba(232, 114, 154, 0.42);
+  z-index: 4;
+}
+
+.cpk-donut-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+
+.cpk-donut-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.55rem 0.72rem;
+  border-radius: var(--radius-md);
+  background-color: var(--surface-2);
+  border: 1.5px solid transparent;
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.cpk-donut-row:hover {
+  border-color: var(--border-hover);
+  background-color: var(--accent-primary-soft);
+}
+
+.cpk-donut-row.is-active {
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary);
+}
+
+/* 18.6 Unified Financial Advisor Hub Sub-Tabs */
+.cpk-advisor-subtabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.32rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-card);
+  border: 1.5px solid var(--border-color);
+  box-shadow: var(--shadow-xs);
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.cpk-advisor-subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1.05rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.855rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cpk-advisor-subtab:hover:not(.is-active) {
+  background-color: var(--accent-primary-soft);
+  color: var(--text-primary);
+}
+
+.cpk-advisor-subtab.is-active {
+  background: var(--color-primary-gradient);
+  color: var(--text-on-primary);
+  font-weight: 600;
+  box-shadow: 0 6px 14px -6px rgba(232, 114, 154, 0.5);
+}
+
+/* 18.7 Calculator Entry Sheet Polish */
+.cpk-calc-sheet {
+  border-radius: var(--radius-xl);
+  background-color: var(--bg-card);
+  border: 1.5px solid var(--border-color);
+  box-shadow: var(--shadow-xl);
+}
+
+.cpk-calc-key {
+  border-radius: var(--radius-md);
+  background-color: var(--surface-2);
+  border: 1.5px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-weight: 600;
+  transition: background-color 0.12s ease, transform 0.1s ease, border-color 0.12s ease;
+  touch-action: manipulation;
+}
+
+.cpk-calc-key:hover:not(:disabled) {
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary-border);
+}
+
+.cpk-calc-key:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+@media (max-width: 767px) {
+  .cpk-hero-shell {
+    padding: 0.55rem;
+  }
+
+  .cpk-hero-card {
+    padding: 0.95rem 1rem;
+  }
+
+  .cpk-unified-chart-card {
+    padding: 1rem;
+  }
+
+  .cpk-goal-pill-card {
+    min-width: 178px;
+  }
+}

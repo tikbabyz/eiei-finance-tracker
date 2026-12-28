@@ -1,37 +1,39 @@
 'use client';
 
-import React from 'react';
-import { TimeFilterBar } from './TimeFilterBar';
-import { SummaryCards } from './SummaryCards';
-import { SixMonthCashflowChart } from './SixMonthCashflowChart';
-import { SpendingDonutChart } from './SpendingDonutChart';
+import React, { useState } from 'react';
+import { getCurrentMonthString } from '../../utils/dateUtils';
+import { DashboardHeroCard } from './DashboardHeroCard';
+import { CollapsibleBudgetStrip } from './CollapsibleBudgetStrip';
+import { SavingsGoalsCarousel } from './SavingsGoalsCarousel';
+import { UnifiedChartsCard } from './UnifiedChartsCard';
 import { TodayPlanWidget } from './TodayPlanWidget';
 import { UpcomingBillsStrip } from './UpcomingBillsStrip';
-import { BudgetMiniWidget } from '../budget/BudgetMiniWidget';
 
 export const DashboardView: React.FC = () => {
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthString());
+
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-      {/* 1. Time Period Filter Bar */}
-      <TimeFilterBar />
+    <div
+      className="animate-fade-in"
+      style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}
+    >
+      {/* 1. Rosy Pastel Book Switcher + Hero Monthly Summary & Sparkline Card */}
+      <DashboardHeroCard selectedMonth={selectedMonth} onChangeMonth={setSelectedMonth} />
 
-      {/* 2. Hero KPI Cards + Safe-to-Spend & Health Score */}
-      <SummaryCards />
+      {/* 2. Collapsible Monthly Budget Strip */}
+      <CollapsibleBudgetStrip selectedMonth={selectedMonth} />
 
-      {/* 3. Analytics Charts Row: 6M Cashflow + Category Donut */}
-      <div className="grid-charts" style={{ marginTop: 0 }}>
-        <SixMonthCashflowChart />
-        <SpendingDonutChart />
-      </div>
+      {/* 3. Horizontal Savings Goals Carousel */}
+      <SavingsGoalsCarousel />
 
-      {/* 4. Action Row: Today Plan + Upcoming Bills */}
-      <div className="grid-charts" style={{ marginBottom: '1.35rem' }}>
+      {/* 4. Unified Analytics Card (Expense / Income Icon-Ring Donut + 6M Cashflow) */}
+      <UnifiedChartsCard selectedMonth={selectedMonth} />
+
+      {/* 5. Compact 2-Column Action Row: Today Plan + Upcoming Bills & Daily Interest Burn */}
+      <div className="grid-charts" style={{ marginTop: 0, marginBottom: '0.5rem' }}>
         <TodayPlanWidget />
         <UpcomingBillsStrip />
       </div>
-
-      {/* 5. Monthly Budget Mini Widget */}
-      <BudgetMiniWidget />
     </div>
   );
 };
