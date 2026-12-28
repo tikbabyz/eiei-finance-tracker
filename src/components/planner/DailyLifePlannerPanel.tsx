@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   CalendarArrowUp,
   CalendarCheck2,
   Check,
@@ -19,6 +18,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { Button } from '../ui/Button';
 import { DateInput } from '../ui/DateInput';
 import { Modal } from '../ui/Modal';
@@ -27,7 +27,6 @@ import {
   MAX_PLACED_STICKERS_PER_DAY,
   MochiStickerId,
   PlannerTask,
-  SafeToSpendBreakdown,
   TaskPriority,
 } from '../../types/planner';
 import {
@@ -48,9 +47,6 @@ import {
 } from './InteractiveStickerLayer';
 import {
   addDays,
-  formatRelativeThaiDate,
-  formatThaiDateAD,
-  formatThaiMonthAD,
   getTodayDateString,
   round2,
 } from '../../utils/dateUtils';
@@ -111,12 +107,10 @@ function sortPlannerTasks(tasks: PlannerTask[]): PlannerTask[] {
 }
 
 export interface DailyLifePlannerPanelProps {
-  safeToSpend: SafeToSpendBreakdown;
   todayStr?: string;
 }
 
 export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
-  safeToSpend,
   todayStr: propTodayStr,
 }) => {
   const {
@@ -133,6 +127,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
     logPlannerTaskExpense,
     deletePlannerTask,
   } = useFinance();
+  const { isEn, t, bi, formatDate, formatMonth, formatRelativeDate } = useTranslation();
 
   const todayStr = propTodayStr || getTodayDateString();
   const tomorrowStr = addDays(todayStr, 1);
@@ -227,12 +222,6 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
       }, 0)
     );
   }, [scopedTasks]);
-
-  const dailySafeBudget = safeToSpend.safeToSpendPerDay;
-  const comparisonBudget =
-    scopeMode === 'week' ? round2(dailySafeBudget * 7) : dailySafeBudget;
-  const isOverBudget =
-    comparisonBudget < 0 || plannedEstimatedCost > comparisonBudget;
 
   const handleSelectScope = (mode: DateScopeMode) => {
     SoundSynthesizer.playClickSound();
@@ -408,8 +397,8 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
             aria-checked={task.isCompleted}
             aria-label={
               task.isCompleted
-                ? `ยกเลิกเสร็จสิ้น ${task.title}`
-                : `ทำเครื่องหมายเสร็จสิ้น ${task.title}`
+                ? bi(`ยกเลิกเสร็จสิ้น ${task.title}`, `Mark ${task.title} incomplete`)
+                : bi(`ทำเครื่องหมายเสร็จสิ้น ${task.title}`, `Mark ${task.title} complete`)
             }
             onClick={() => void handleToggle(task)}
             className="mochi-priority-check"
@@ -462,7 +451,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
             >
               <span className={`mochi-pill ${pillClass}`}>
                 {catMeta.renderIcon(11)}
-                <span>{catMeta.label}</span>
+                <span>{isEn ? catMeta.labelEn : catMeta.label}</span>
               </span>
 
               <span
@@ -474,7 +463,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                       : 'mochi-pill-butter'
                 }`}
               >
-                {priMeta.label}
+                {isEn ? priMeta.labelEn : priMeta.label}
               </span>
 
               {hasCost && (
@@ -483,14 +472,16 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                   style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
                   <Wallet size={10} />
-                  <span>คาดใช้ ฿{(task.estimatedCost ?? 0).toLocaleString('th-TH')}</span>
+                  <span>
+                    {bi('คาดใช้', 'Est.')} ฿{(task.estimatedCost ?? 0).toLocaleString('th-TH')}
+                  </span>
                 </span>
               )}
 
               {isLinked && (
                 <span className="mochi-pill mochi-pill-mint">
                   <CheckCircle2 size={11} />
-                  <span>บันทึกรายจ่ายแล้ว</span>
+                  <span>{bi('บันทึกรายจ่ายแล้ว', 'Expense logged')}</span>
                 </span>
               )}
             </div>
@@ -527,10 +518,16 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               className="mochi-btn mochi-btn-soft mochi-btn-sm"
               onClick={() => void handleLogExpense(task)}
               disabled={isBusy}
-              title="บันทึกรายจ่ายนี้ลงในรายการธุรกรรมทันที"
+              title={bi(
+                'บันทึกรายจ่ายนี้ลงในรายการธุรกรรมทันที',
+                'Log this expense to transactions now'
+              )}
             >
               <Receipt size={13} />
-              <span>ลงรายจ่าย ฿{(task.estimatedCost ?? 0).toLocaleString('th-TH')}</span>
+              <span>
+                {bi('ลงรายจ่าย', 'Log Expense')} ฿
+                {(task.estimatedCost ?? 0).toLocaleString('th-TH')}
+              </span>
             </button>
           )}
 
@@ -540,10 +537,10 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               className="mochi-btn mochi-btn-sm"
               onClick={() => void handleMoveTomorrow(task)}
               disabled={isBusy}
-              title="เลื่อนกิจกรรมนี้ไปวันพรุ่งนี้"
+              title={bi('เลื่อนกิจกรรมนี้ไปวันพรุ่งนี้', 'Move this task to tomorrow')}
             >
               <CalendarArrowUp size={13} />
-              <span>เลื่อนไปพรุ่งนี้</span>
+              <span>{t('planner.moveToTomorrow')}</span>
             </button>
           )}
 
@@ -553,8 +550,8 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               setEditingTask(task);
               setIsTaskModalOpen(true);
             }}
-            aria-label={`แก้ไข ${task.title}`}
-            title="แก้ไขแผนงาน"
+            aria-label={bi(`แก้ไข ${task.title}`, `Edit ${task.title}`)}
+            title={t('planner.editTask')}
             className="mochi-icon-btn"
           >
             <Edit2 size={14} />
@@ -563,8 +560,8 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
           <button
             type="button"
             onClick={() => setDeletingTask(task)}
-            aria-label={`ลบ ${task.title}`}
-            title="ลบแผนงาน"
+            aria-label={bi(`ลบ ${task.title}`, `Delete ${task.title}`)}
+            title={bi('ลบแผนงาน', 'Delete task')}
             className="mochi-icon-btn"
             style={{ color: 'var(--mochi-expense)' }}
           >
@@ -577,8 +574,11 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
 
   const scopeDisplayLabel =
     scopeMode === 'week'
-      ? `สัปดาห์นี้ (${formatThaiDateAD(todayStr)} – ${formatThaiDateAD(weekEndStr)})`
-      : `${formatRelativeThaiDate(activeTargetDate, todayStr)} · ${formatThaiDateAD(activeTargetDate)}`;
+      ? bi(
+          `สัปดาห์นี้ (${formatDate(todayStr)} – ${formatDate(weekEndStr)})`,
+          `Next 7 Days (${formatDate(todayStr)} – ${formatDate(weekEndStr)})`
+        )
+      : `${formatRelativeDate(activeTargetDate, todayStr)} · ${formatDate(activeTargetDate)}`;
 
   return (
     <div className="mochi-notebook">
@@ -591,7 +591,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               <MochiSticker id="mochi_coffee" size={36} decorative />
               <div style={{ minWidth: 0 }}>
                 <h2 className="mochi-page-title" style={{ margin: 0, fontSize: '1.12rem' }}>
-                  สมุดวางแผนรายวัน
+                  {bi('สมุดวางแผนรายวัน', 'Daily Life Planner')}
                 </h2>
                 <p
                   style={{
@@ -609,9 +609,9 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
               {(
                 [
-                  { key: 'today', label: 'วันนี้' },
-                  { key: 'tomorrow', label: 'พรุ่งนี้' },
-                  { key: 'week', label: '7 วัน' },
+                  { key: 'today', label: t('common.today') },
+                  { key: 'tomorrow', label: t('common.tomorrow') },
+                  { key: 'week', label: bi('7 วัน', '7 Days') },
                 ] as const
               ).map((pill) => {
                 const active = scopeMode === pill.key;
@@ -631,14 +631,14 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => handleStepDay(-1)}
-                  aria-label="วันก่อนหน้า"
-                  title="วันก่อนหน้า"
+                  aria-label={bi('วันก่อนหน้า', 'Previous day')}
+                  title={bi('วันก่อนหน้า', 'Previous day')}
                   className="mochi-icon-btn"
                 >
                   <ChevronLeft size={15} />
                 </button>
                 <DateInput
-                  ariaLabel="เลือกวันที่แผนประจำวัน"
+                  ariaLabel={bi('เลือกวันที่แผนประจำวัน', 'Pick daily planner date')}
                   value={activeTargetDate}
                   onChange={handlePickDate}
                   compact
@@ -646,8 +646,8 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => handleStepDay(1)}
-                  aria-label="วันถัดไป"
-                  title="วันถัดไป"
+                  aria-label={bi('วันถัดไป', 'Next day')}
+                  title={bi('วันถัดไป', 'Next day')}
                   className="mochi-icon-btn"
                 >
                   <ChevronRight size={15} />
@@ -665,7 +665,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                 color: 'var(--mochi-ink-strong)',
               }}
             >
-              สติกเกอร์ประจำวัน ({formatThaiDateAD(stickerTargetDate)}):
+              {bi('สติกเกอร์ประจำวัน', 'Daily Stickers')} ({formatDate(stickerTargetDate)}):
             </span>
 
             {dayPlacedStickers.length > 0 ? (
@@ -678,7 +678,10 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                       setSelectedStickerId(st.instanceId);
                       setIsStickerModalOpen(true);
                     }}
-                    title="แตะเพื่อจัดวาง / ย่อ-ขยาย / หมุนสติกเกอร์วันนี้"
+                    title={bi(
+                      'แตะเพื่อจัดวาง / ย่อ-ขยาย / หมุนสติกเกอร์วันนี้',
+                      'Tap to arrange, resize, or rotate stickers'
+                    )}
                     style={{
                       background: 'var(--mochi-paper)',
                       border: '1px solid var(--mochi-border)',
@@ -695,7 +698,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               </div>
             ) : (
               <span style={{ fontSize: '0.75rem', color: 'var(--mochi-ink-muted)' }}>
-                ยังไม่ได้แปะสติกเกอร์วันนี้
+                {bi('ยังไม่ได้แปะสติกเกอร์วันนี้', 'No stickers placed today')}
               </span>
             )}
 
@@ -709,7 +712,10 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               }}
             >
               <SmilePlus size={14} />
-              <span>ตกแต่งสติกเกอร์ ({dayPlacedStickers.length}/{MAX_PLACED_STICKERS_PER_DAY})</span>
+              <span>
+                {bi('ตกแต่งสติกเกอร์', 'Decorate Stickers')} ({dayPlacedStickers.length}/
+                {MAX_PLACED_STICKERS_PER_DAY})
+              </span>
             </button>
           </div>
 
@@ -726,7 +732,8 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                 }}
               >
                 <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--mochi-ink-strong)' }}>
-                  เพิ่มแผนกิจกรรมด่วน ({formatRelativeThaiDate(stickerTargetDate, todayStr)})
+                  {bi('เพิ่มแผนกิจกรรมด่วน', 'Quick Add Task')} (
+                  {formatRelativeDate(stickerTargetDate, todayStr)})
                 </span>
                 <button
                   type="button"
@@ -736,7 +743,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                     setIsTaskModalOpen(true);
                   }}
                 >
-                  + เพิ่มแบบละเอียด
+                  {bi('+ เพิ่มแบบละเอียด', '+ Detailed Form')}
                 </button>
               </div>
 
@@ -750,12 +757,15 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               >
                 <input
                   type="text"
-                  placeholder="เช่น ประชุมทีม, ซื้อของเข้าบ้าน, ออกกำลังกาย, จ่ายค่าเน็ต"
+                  placeholder={bi(
+                    'เช่น ประชุมทีม, ซื้อของเข้าบ้าน, ออกกำลังกาย, จ่ายค่าเน็ต',
+                    'e.g., Team meeting, Groceries, Workout, Pay internet bill'
+                  )}
                   value={quickTitle}
                   onChange={(e) => setQuickTitle(e.target.value)}
                   maxLength={120}
                   className="mochi-input"
-                  aria-label="ชื่อแผนกิจกรรมใหม่"
+                  aria-label={bi('ชื่อแผนกิจกรรมใหม่', 'New task title')}
                 />
                 <button
                   type="submit"
@@ -763,7 +773,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                   disabled={isQuickAdding || !quickTitle.trim()}
                 >
                   <Plus size={15} />
-                  <span>เพิ่มแผน</span>
+                  <span>{bi('เพิ่มแผน', 'Add')}</span>
                 </button>
               </div>
 
@@ -782,7 +792,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                       }}
                     >
                       {cat.renderIcon(12)}
-                      <span>{cat.label}</span>
+                      <span>{isEn ? cat.labelEn : cat.label}</span>
                     </button>
                   );
                 })}
@@ -792,7 +802,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
                 <input
                   type="time"
-                  aria-label="เวลา (ไม่บังคับ)"
+                  aria-label={bi('เวลา (ไม่บังคับ)', 'Time (optional)')}
                   value={quickTime}
                   onChange={(e) => setQuickTime(e.target.value)}
                   className="mochi-input"
@@ -810,7 +820,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                         onClick={() => setQuickPriority(pKey)}
                         className={`mochi-btn mochi-btn-sm ${active ? 'mochi-btn-soft' : ''}`.trim()}
                       >
-                        {meta.label}
+                        {isEn ? meta.labelEn : meta.label}
                       </button>
                     );
                   })}
@@ -834,8 +844,8 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                     type="number"
                     min="0"
                     step="any"
-                    placeholder="คาดใช้ (บาท)"
-                    aria-label="ค่าใช้จ่ายประมาณการ"
+                    placeholder={bi('คาดใช้ (บาท)', 'Est. cost')}
+                    aria-label={t('planner.estimatedCost')}
                     value={quickCost}
                     onChange={(e) => setQuickCost(e.target.value)}
                     className="mochi-input stat-number"
@@ -846,7 +856,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
             </form>
           </div>
 
-          {/* Chronological Mochi Timeline */}
+          {/* Chronological Timeline */}
           {scopedTasks.length === 0 ? (
             <div
               className="mochi-sidebar-card"
@@ -863,10 +873,13 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               <MochiSticker id="mochi_sleepy" size={52} decorative />
               <div>
                 <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 0.2rem 0' }}>
-                  ยังไม่มีแผนกิจกรรมสำหรับช่วงเวลานี้
+                  {bi('ยังไม่มีแผนกิจกรรมสำหรับช่วงเวลานี้', 'No tasks planned for this period')}
                 </h3>
                 <p style={{ fontSize: '0.82rem', color: 'var(--mochi-ink-muted)', margin: 0, maxWidth: '380px' }}>
-                  เริ่มจดแผนแรกของวัน เช่น นัดหมาย ออกกำลังกาย หรือธุระที่มีค่าใช้จ่าย เพื่อจัดระเบียบชีวิตและการเงินไปพร้อมกัน
+                  {bi(
+                    'เริ่มจดแผนแรกของวัน เช่น นัดหมาย ออกกำลังกาย หรือธุระที่มีค่าใช้จ่าย เพื่อจัดระเบียบชีวิตและการเงินไปพร้อมกัน',
+                    'Add your first task such as an appointment, workout, or errand with an estimated cost to stay organized.'
+                  )}
                 </p>
               </div>
               <button
@@ -878,7 +891,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                 }}
               >
                 <Plus size={14} />
-                <span>เพิ่มแผนแรกของวันนี้</span>
+                <span>{bi('เพิ่มแผนแรกของวันนี้', 'Add First Task')}</span>
               </button>
             </div>
           ) : scopeMode === 'week' ? (
@@ -894,10 +907,11 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                     }}
                   >
                     <h4 style={{ fontSize: '0.84rem', fontWeight: 700, margin: 0 }}>
-                      {formatRelativeThaiDate(dateKey, todayStr)} — {formatThaiDateAD(dateKey)}
+                      {formatRelativeDate(dateKey, todayStr)} — {formatDate(dateKey)}
                     </h4>
                     <span style={{ fontSize: '0.73rem', color: 'var(--mochi-ink-muted)' }}>
-                      {dayTasks.filter((t) => t.isCompleted).length}/{dayTasks.length} เสร็จแล้ว
+                      {dayTasks.filter((t) => t.isCompleted).length}/{dayTasks.length}{' '}
+                      {t('planner.completed')}
                     </span>
                   </div>
                   <div className="mochi-timeline">{dayTasks.map(renderTaskRow)}</div>
@@ -909,45 +923,53 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
           )}
         </div>
 
-        {/* RIGHT COMPANION PAGE: Safe-to-Spend + Washi Memo + Quote */}
-        <aside className="mochi-daily-side" aria-label="สรุปการเงินและโน้ตประจำเดือน">
-          {/* Compact Daily Safe-to-Spend & Progress Cute Card */}
+        {/* RIGHT COMPANION PAGE: Daily Progress & Planned Estimate + Washi Memo + Quote */}
+        <aside
+          className="mochi-daily-side"
+          aria-label={bi('ความคืบหน้าและโน้ตประจำเดือน', 'Daily progress and monthly notes')}
+        >
+          {/* Daily Progress & Planned Estimate Card */}
           <div className="mochi-sidebar-card" style={{ paddingTop: '1.05rem' }}>
             <span className="mochi-washi mochi-washi-blue mochi-washi-right" aria-hidden="true" />
             <div className="mochi-card-heading">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                <MochiSticker id="piggy_bank" size={24} decorative />
-                <span>งบใช้ได้ปลอดภัย &amp; ความคืบหน้า</span>
+                <MochiSticker id="sparkle" size={22} decorative />
+                <span>{bi('ความคืบหน้า & งบประมาณแผน', 'Daily Progress & Estimate')}</span>
               </span>
             </div>
 
             <div className="mochi-daily-summary-grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
               <div className="mochi-daily-stat-card">
                 <span style={{ fontSize: '0.7rem', color: 'var(--mochi-ink-muted)' }}>
-                  Safe-to-Spend / วัน
+                  {bi('แผนที่เสร็จแล้ว', 'Tasks Completed')}
                 </span>
                 <strong
                   className="stat-number"
                   style={{
                     fontSize: '1.08rem',
                     fontWeight: 800,
-                    color: dailySafeBudget >= 0 ? 'var(--mochi-income)' : 'var(--mochi-expense)',
+                    color:
+                      totalCount > 0 && completedCount === totalCount
+                        ? 'var(--mochi-income)'
+                        : 'var(--mochi-pink-deep)',
                   }}
                 >
-                  {dailySafeBudget < 0 ? '-' : ''}฿{Math.abs(dailySafeBudget).toLocaleString('th-TH')}
+                  {completedCount}/{totalCount}
                 </strong>
               </div>
 
               <div className="mochi-daily-stat-card">
                 <span style={{ fontSize: '0.7rem', color: 'var(--mochi-ink-muted)' }}>
-                  {scopeMode === 'week' ? 'แผน 7 วันคาดใช้' : 'แผนวันนี้คาดใช้'}
+                  {scopeMode === 'week'
+                    ? bi('แผน 7 วันคาดใช้', '7-Day Est. Cost')
+                    : bi('แผนวันนี้คาดใช้', 'Planned Est. Cost')}
                 </span>
                 <strong
                   className="stat-number"
                   style={{
                     fontSize: '1.08rem',
                     fontWeight: 800,
-                    color: isOverBudget ? 'var(--mochi-expense)' : 'var(--mochi-ink-strong)',
+                    color: 'var(--mochi-ink-strong)',
                   }}
                 >
                   ฿{plannedEstimatedCost.toLocaleString('th-TH')}
@@ -955,7 +977,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               </div>
             </div>
 
-            {/* Budget Status Whisper */}
+            {/* Encouraging Progress Whisper */}
             <div
               style={{
                 display: 'flex',
@@ -964,19 +986,28 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                 marginTop: '0.6rem',
                 padding: '0.48rem 0.65rem',
                 borderRadius: '10px',
-                backgroundColor: isOverBudget
-                  ? 'var(--mochi-expense-bg)'
-                  : 'var(--mochi-mint-soft)',
-                color: isOverBudget ? 'var(--mochi-expense)' : 'var(--mochi-income)',
+                backgroundColor:
+                  totalCount > 0 && completedCount === totalCount
+                    ? 'var(--mochi-mint-soft)'
+                    : 'var(--mochi-pink-soft)',
+                color:
+                  totalCount > 0 && completedCount === totalCount
+                    ? 'var(--mochi-income)'
+                    : 'var(--mochi-pink-deep)',
                 fontSize: '0.75rem',
                 fontWeight: 600,
               }}
             >
-              {isOverBudget ? <AlertTriangle size={14} /> : <Sparkles size={14} />}
+              <Sparkles size={14} />
               <span>
-                {isOverBudget
-                  ? 'แผนใช้จ่ายเกิน Safe-to-Spend ลองปรับลำดับความสำคัญนะ'
-                  : 'แผนใช้จ่ายอยู่ในกรอบ Safe-to-Spend สบายใจได้เลย ✿'}
+                {totalCount === 0
+                  ? bi('เริ่มเพิ่มแผนแรกเพื่อจัดระเบียบวันของคุณ ✿', 'Add your first task to plan your day ✿')
+                  : completedCount === totalCount
+                    ? bi('ทำครบทุกแผนแล้ว เก่งมากเลย! ✿', 'All tasks completed — great job! ✿')
+                    : bi(
+                        `เหลืออีก ${totalCount - completedCount} แผนที่รอดำเนินการ`,
+                        `${totalCount - completedCount} task(s) remaining`
+                      )}
               </span>
             </div>
 
@@ -994,7 +1025,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                   <CalendarCheck2 size={14} color="var(--mochi-pink-accent)" />
-                  ความคืบหน้ากิจกรรม
+                  {bi('ความคืบหน้ากิจกรรม', 'Task Progress')}
                 </span>
                 <span className="stat-number" style={{ color: 'var(--mochi-pink-deep)' }}>
                   {completedCount}/{totalCount} ({completionPct}%)
@@ -1033,7 +1064,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               <MochiSticker id="ribbon_bow" size={24} decorative />
             </span>
             <div className="mochi-card-heading" style={{ marginTop: '0.15rem' }}>
-              <span>MEMO · {formatThaiMonthAD(activeMonth)}</span>
+              <span>MEMO · {formatMonth(activeMonth)}</span>
             </div>
             <textarea
               className="mochi-memo-textarea"
@@ -1041,8 +1072,11 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               onChange={(e) => handleMemoChange(e.target.value)}
               onBlur={handleMemoBlur}
               maxLength={1000}
-              placeholder="จดโน้ตสั้นๆ ประจำเดือน (ซิงก์กับหน้าปฏิทินรายเดือนอัตโนมัติ)..."
-              aria-label="โน้ตประจำเดือนในหน้ารายวัน"
+              placeholder={bi(
+                'จดโน้ตสั้นๆ ประจำเดือน (ซิงก์กับหน้าปฏิทินรายเดือนอัตโนมัติ)...',
+                'Jot down monthly notes (synced automatically with the monthly calendar)...'
+              )}
+              aria-label={bi('โน้ตประจำเดือนในหน้ารายวัน', 'Monthly memo')}
             />
           </div>
 
@@ -1052,7 +1086,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
             <div className="mochi-card-heading">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                 <MochiSticker id="pink_heart" size={20} decorative />
-                <span>QUOTE · ขอบคุณวันนี้</span>
+                <span>{bi('QUOTE · ขอบคุณวันนี้', 'QUOTE · Daily Gratitude')}</span>
               </span>
             </div>
             <textarea
@@ -1062,8 +1096,11 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               onBlur={handleQuoteBlur}
               maxLength={240}
               rows={2}
-              placeholder="เริ่มต้นทุกวันด้วยความสุขและขอบคุณตัวเอง ✿"
-              aria-label="คำคมหรือกำลังใจประจำวัน"
+              placeholder={bi(
+                'เริ่มต้นทุกวันด้วยความสุขและขอบคุณตัวเอง ✿',
+                'Start every day with joy and gratitude ✿'
+              )}
+              aria-label={bi('คำคมหรือกำลังใจประจำวัน', 'Daily quote or gratitude')}
             />
           </div>
         </aside>
@@ -1081,7 +1118,10 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <MochiSticker id="sparkle" size={24} decorative />
-            <span>ตกแต่งสติกเกอร์วันที่ {formatThaiDateAD(stickerTargetDate)}</span>
+            <span>
+              {bi('ตกแต่งสติกเกอร์วันที่', 'Decorate Stickers for')}{' '}
+              {formatDate(stickerTargetDate)}
+            </span>
           </div>
         }
       >
@@ -1119,7 +1159,12 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
             {dayPlacedStickers.length === 0 && (
               <div className="mochi-day-stage-empty">
                 <MochiSticker id="sparkle" size={30} decorative />
-                <span>แตะหรือลากสติกเกอร์ด้านล่างมาวางบนกระดานนี้ได้เลย ✨</span>
+                <span>
+                  {bi(
+                    'แตะหรือลากสติกเกอร์ด้านล่างมาวางบนกระดานนี้ได้เลย ✨',
+                    'Tap or drag stickers below onto this board ✨'
+                  )}
+                </span>
               </div>
             )}
             <InteractiveStickerLayer
@@ -1135,7 +1180,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
 
           <MochiStickerPackSheet
             selectedStickers={dayPlacedStickers.map((s) => s.stickerId)}
-            selectedDateLabel={formatThaiDateAD(stickerTargetDate)}
+            selectedDateLabel={formatDate(stickerTargetDate)}
             maxPerDay={MAX_PLACED_STICKERS_PER_DAY}
             onAddSticker={(sid) => handleAddSticker(sid)}
             onClearDay={handleClearStickers}
@@ -1159,11 +1204,11 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
         isOpen={Boolean(deletingTask)}
         onClose={() => setDeletingTask(null)}
         maxWidth="420px"
-        title="ยืนยันการลบแผนงาน"
+        title={bi('ยืนยันการลบแผนงาน', 'Confirm Delete Task')}
         footer={
           <>
             <Button variant="ghost" onClick={() => setDeletingTask(null)} disabled={isDeleting}>
-              ยกเลิก
+              {t('common.cancel')}
             </Button>
             <Button
               variant="danger"
@@ -1171,17 +1216,17 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               onClick={handleConfirmDelete}
               isLoading={isDeleting}
             >
-              ลบแผนงาน
+              {bi('ลบแผนงาน', 'Delete Task')}
             </Button>
           </>
         }
       >
         <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-          คุณต้องการลบแผนงาน{' '}
+          {bi('คุณต้องการลบแผนงาน ', 'Are you sure you want to delete ')}
           <strong style={{ color: 'var(--text-primary)' }}>
             &ldquo;{deletingTask?.title}&rdquo;
           </strong>{' '}
-          ใช่หรือไม่?
+          {bi('ใช่หรือไม่?', '?')}
         </p>
       </Modal>
     </div>

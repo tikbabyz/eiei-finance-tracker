@@ -5,6 +5,7 @@ import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { DateInput } from '../ui/DateInput';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { RecurringTransaction, RecurringFrequency } from '../../types/recurringTransaction';
 import { Category } from '../../types/category';
 import { Save, Repeat } from 'lucide-react';
@@ -18,29 +19,29 @@ export interface RecurringFormModalProps {
   recurring?: RecurringTransaction | null;
 }
 
-const THAI_WEEKDAYS = [
-  { value: 0, label: 'วันอาทิตย์' },
-  { value: 1, label: 'วันจันทร์' },
-  { value: 2, label: 'วันอังคาร' },
-  { value: 3, label: 'วันพุธ' },
-  { value: 4, label: 'วันพฤหัสบดี' },
-  { value: 5, label: 'วันศุกร์' },
-  { value: 6, label: 'วันเสาร์' },
+const WEEKDAY_OPTIONS = [
+  { value: 0, labelTh: 'วันอาทิตย์', labelEn: 'Sunday' },
+  { value: 1, labelTh: 'วันจันทร์', labelEn: 'Monday' },
+  { value: 2, labelTh: 'วันอังคาร', labelEn: 'Tuesday' },
+  { value: 3, labelTh: 'วันพุธ', labelEn: 'Wednesday' },
+  { value: 4, labelTh: 'วันพฤหัสบดี', labelEn: 'Thursday' },
+  { value: 5, labelTh: 'วันศุกร์', labelEn: 'Friday' },
+  { value: 6, labelTh: 'วันเสาร์', labelEn: 'Saturday' },
 ] as const;
 
-const THAI_MONTHS = [
-  { value: 1, label: 'มกราคม' },
-  { value: 2, label: 'กุมภาพันธ์' },
-  { value: 3, label: 'มีนาคม' },
-  { value: 4, label: 'เมษายน' },
-  { value: 5, label: 'พฤษภาคม' },
-  { value: 6, label: 'มิถุนายน' },
-  { value: 7, label: 'กรกฎาคม' },
-  { value: 8, label: 'สิงหาคม' },
-  { value: 9, label: 'กันยายน' },
-  { value: 10, label: 'ตุลาคม' },
-  { value: 11, label: 'พฤศจิกายน' },
-  { value: 12, label: 'ธันวาคม' },
+const MONTH_OPTIONS = [
+  { value: 1, labelTh: 'มกราคม', labelEn: 'January' },
+  { value: 2, labelTh: 'กุมภาพันธ์', labelEn: 'February' },
+  { value: 3, labelTh: 'มีนาคม', labelEn: 'March' },
+  { value: 4, labelTh: 'เมษายน', labelEn: 'April' },
+  { value: 5, labelTh: 'พฤษภาคม', labelEn: 'May' },
+  { value: 6, labelTh: 'มิถุนายน', labelEn: 'June' },
+  { value: 7, labelTh: 'กรกฎาคม', labelEn: 'July' },
+  { value: 8, labelTh: 'สิงหาคม', labelEn: 'August' },
+  { value: 9, labelTh: 'กันยายน', labelEn: 'September' },
+  { value: 10, labelTh: 'ตุลาคม', labelEn: 'October' },
+  { value: 11, labelTh: 'พฤศจิกายน', labelEn: 'November' },
+  { value: 12, labelTh: 'ธันวาคม', labelEn: 'December' },
 ] as const;
 
 interface RecurringFormBodyProps {
@@ -58,6 +59,7 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
   onCreate,
   onUpdate,
 }) => {
+  const { isEn, t, bi, tCat } = useTranslation();
   const isEditing = Boolean(recurring);
   const todayStr = getTodayDateString();
   const initialType: 'income' | 'expense' = recurring?.type ?? 'expense';
@@ -105,28 +107,33 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
 
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setErrorMsg('กรุณากรอกชื่อรายการประจำ');
+      setErrorMsg(bi('กรุณากรอกชื่อรายการประจำ', 'Please enter a recurring item name'));
       return;
     }
 
     const parsedAmount = Number.parseFloat(amount);
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setErrorMsg('กรุณากรอกจำนวนเงินที่มากกว่า 0');
+      setErrorMsg(t('calculator.invalidAmount'));
       return;
     }
 
     if (!resolvedCategoryId) {
-      setErrorMsg('กรุณาเลือกหมวดหมู่');
+      setErrorMsg(t('calculator.selectCategory'));
       return;
     }
 
     if (!startDate) {
-      setErrorMsg('กรุณาระบุวันที่เริ่มมีผล');
+      setErrorMsg(bi('กรุณาระบุวันที่เริ่มมีผล', 'Please select a start date'));
       return;
     }
 
     if (endDate && endDate < startDate) {
-      setErrorMsg('วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มมีผล');
+      setErrorMsg(
+        bi(
+          'วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มมีผล',
+          'End date cannot be earlier than start date'
+        )
+      );
       return;
     }
 
@@ -200,7 +207,7 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
       {/* Type Toggle: Expense / Income */}
       <div>
         <label className="form-label" style={{ display: 'block', marginBottom: '0.4rem' }}>
-          ประเภทรายการ
+          {bi('ประเภทรายการ', 'Transaction Type')}
         </label>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
           <button
@@ -223,7 +230,7 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
               transition: 'all 0.15s ease',
             }}
           >
-            รายจ่ายประจำ
+            {bi('รายจ่ายประจำ', 'Recurring Expense')}
           </button>
           <button
             type="button"
@@ -245,7 +252,7 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
               transition: 'all 0.15s ease',
             }}
           >
-            รายรับประจำ
+            {bi('รายรับประจำ', 'Recurring Income')}
           </button>
         </div>
       </div>
@@ -257,14 +264,18 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
           className="form-label"
           style={{ display: 'block', marginBottom: '0.4rem' }}
         >
-          ชื่อรายการประจำ <span style={{ color: 'var(--color-expense)' }}>*</span>
+          {bi('ชื่อรายการประจำ', 'Item Name')}{' '}
+          <span style={{ color: 'var(--color-expense)' }}>*</span>
         </label>
         <input
           id="recurring-name"
           type="text"
           required
           maxLength={100}
-          placeholder="เช่น ค่าเช่าห้อง, เงินเดือน, Netflix, ค่าอินเทอร์เน็ต"
+          placeholder={bi(
+            'เช่น ค่าเช่าห้อง, เงินเดือน, Netflix, ค่าอินเทอร์เน็ต',
+            'e.g., Rent, Salary, Netflix, Internet bill'
+          )}
           value={name}
           onChange={(e) => setName(e.target.value)}
           className="input-field"
@@ -285,7 +296,8 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
             className="form-label"
             style={{ display: 'block', marginBottom: '0.4rem' }}
           >
-            จำนวนเงิน (บาท) <span style={{ color: 'var(--color-expense)' }}>*</span>
+            {bi('จำนวนเงิน (บาท)', 'Amount (THB)')}{' '}
+            <span style={{ color: 'var(--color-expense)' }}>*</span>
           </label>
           <input
             id="recurring-amount"
@@ -307,7 +319,7 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
             className="form-label"
             style={{ display: 'block', marginBottom: '0.4rem' }}
           >
-            หมวดหมู่ <span style={{ color: 'var(--color-expense)' }}>*</span>
+            {t('calculator.category')} <span style={{ color: 'var(--color-expense)' }}>*</span>
           </label>
           <select
             id="recurring-category"
@@ -317,7 +329,7 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
           >
             {filteredCategories.map((c) => (
               <option key={c.id} value={c.id}>
-                {getCategoryEmoji(c.icon)} {c.name}
+                {getCategoryEmoji(c.icon)} {tCat(c)}
               </option>
             ))}
           </select>
@@ -343,7 +355,7 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
             className="form-label"
             style={{ display: 'block', marginBottom: '0.4rem' }}
           >
-            ความถี่
+            {bi('ความถี่', 'Frequency')}
           </label>
           <select
             id="recurring-frequency"
@@ -351,10 +363,10 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
             onChange={(e) => setFrequency(e.target.value as RecurringFrequency)}
             className="input-field"
           >
-            <option value="monthly">รายเดือน</option>
-            <option value="weekly">รายสัปดาห์</option>
-            <option value="daily">รายวัน</option>
-            <option value="yearly">รายปี</option>
+            <option value="monthly">{bi('รายเดือน', 'Monthly')}</option>
+            <option value="weekly">{bi('รายสัปดาห์', 'Weekly')}</option>
+            <option value="daily">{bi('รายวัน', 'Daily')}</option>
+            <option value="yearly">{bi('รายปี', 'Yearly')}</option>
           </select>
         </div>
 
@@ -365,7 +377,7 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
               className="form-label"
               style={{ display: 'block', marginBottom: '0.4rem' }}
             >
-              วันในสัปดาห์
+              {bi('วันในสัปดาห์', 'Day of Week')}
             </label>
             <select
               id="recurring-day-of-week"
@@ -373,9 +385,9 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
               onChange={(e) => setDayOfWeek(Number(e.target.value))}
               className="input-field"
             >
-              {THAI_WEEKDAYS.map((wd) => (
+              {WEEKDAY_OPTIONS.map((wd) => (
                 <option key={wd.value} value={wd.value}>
-                  {wd.label}
+                  {isEn ? wd.labelEn : wd.labelTh}
                 </option>
               ))}
             </select>
@@ -389,7 +401,7 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
               className="form-label"
               style={{ display: 'block', marginBottom: '0.4rem' }}
             >
-              เดือนของปี
+              {bi('เดือนของปี', 'Month of Year')}
             </label>
             <select
               id="recurring-month-of-year"
@@ -397,9 +409,9 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
               onChange={(e) => setMonthOfYear(Number(e.target.value))}
               className="input-field"
             >
-              {THAI_MONTHS.map((m) => (
+              {MONTH_OPTIONS.map((m) => (
                 <option key={m.value} value={m.value}>
-                  {m.label}
+                  {isEn ? m.labelEn : m.labelTh}
                 </option>
               ))}
             </select>
@@ -413,7 +425,7 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
               className="form-label"
               style={{ display: 'block', marginBottom: '0.4rem' }}
             >
-              วันที่ในเดือน (1–31)
+              {bi('วันที่ในเดือน (1–31)', 'Day of Month (1–31)')}
             </label>
             <input
               id="recurring-day-of-month"
@@ -445,13 +457,14 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
             className="form-label"
             style={{ display: 'block', marginBottom: '0.4rem' }}
           >
-            วันที่เริ่มมีผล <span style={{ color: 'var(--color-expense)' }}>*</span>
+            {bi('วันที่เริ่มมีผล', 'Start Date')}{' '}
+            <span style={{ color: 'var(--color-expense)' }}>*</span>
           </label>
           <DateInput
             id="recurring-start-date"
             value={startDate}
             onChange={setStartDate}
-            ariaLabel="วันที่เริ่มมีผล"
+            ariaLabel={bi('วันที่เริ่มมีผล', 'Start date')}
             required
           />
         </div>
@@ -462,13 +475,13 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
             className="form-label"
             style={{ display: 'block', marginBottom: '0.4rem' }}
           >
-            วันที่สิ้นสุด (ถ้ามี)
+            {bi('วันที่สิ้นสุด (ถ้ามี)', 'End Date (optional)')}
           </label>
           <DateInput
             id="recurring-end-date"
             value={endDate}
             onChange={setEndDate}
-            ariaLabel="วันที่สิ้นสุด"
+            ariaLabel={bi('วันที่สิ้นสุด', 'End date')}
             min={startDate || undefined}
             clearable
           />
@@ -487,7 +500,7 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
         }}
       >
         <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
-          ยกเลิก
+          {t('common.cancel')}
         </Button>
         <Button
           type="submit"
@@ -495,7 +508,9 @@ const RecurringFormBody: React.FC<RecurringFormBodyProps> = ({
           icon={<Save size={16} />}
           isLoading={isSubmitting}
         >
-          {isEditing ? 'บันทึกการแก้ไข' : 'สร้างรายการประจำ'}
+          {isEditing
+            ? bi('บันทึกการแก้ไข', 'Save Changes')
+            : bi('สร้างรายการประจำ', 'Create Recurring Item')}
         </Button>
       </div>
     </form>
@@ -508,6 +523,7 @@ export const RecurringFormModal: React.FC<RecurringFormModalProps> = ({
   recurring,
 }) => {
   const { categories, addRecurringTransaction, updateRecurringTransaction } = useFinance();
+  const { bi } = useTranslation();
   const isEditing = Boolean(recurring);
 
   return (
@@ -531,7 +547,11 @@ export const RecurringFormModal: React.FC<RecurringFormModalProps> = ({
           >
             <Repeat size={16} />
           </span>
-          <span>{isEditing ? 'แก้ไขรายการประจำ' : 'สร้างรายการประจำใหม่'}</span>
+          <span>
+            {isEditing
+              ? bi('แก้ไขรายการประจำ', 'Edit Recurring Item')
+              : bi('สร้างรายการประจำใหม่', 'New Recurring Item')}
+          </span>
         </div>
       }
     >

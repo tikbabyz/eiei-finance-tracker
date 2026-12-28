@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Repeat, Plus, Play, Pause, Trash2, Edit2, Zap, Clock } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { RecurringTransaction } from '../../types/recurringTransaction';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -10,7 +11,7 @@ import { Modal } from '../ui/Modal';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { RecurringFormModal } from '../recurring/RecurringFormModal';
 import { formatRecurringScheduleLabel } from '../recurring/RecurringManagerModal';
-import { formatThaiDateAD, round2 } from '../../utils/dateUtils';
+import { round2 } from '../../utils/dateUtils';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 
 type RecurringFilter = 'all' | 'active' | 'paused';
@@ -36,6 +37,7 @@ export const RecurringListPanel: React.FC = () => {
     toggleRecurringActive,
     processRecurringTransactions,
   } = useFinance();
+  const { locale, t, bi, tCat, formatDate } = useTranslation();
 
   const [filterMode, setFilterMode] = useState<RecurringFilter>('all');
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -135,10 +137,13 @@ export const RecurringListPanel: React.FC = () => {
             </div>
             <div>
               <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                รายการรับ-จ่ายประจำอัตโนมัติ (Recurring)
+                {bi('รายการรับ-จ่ายประจำอัตโนมัติ (Recurring)', 'Automated Recurring Transactions')}
               </h2>
               <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-                จัดการบิลรายเดือน เงินเดือน และสมาชิกบริการที่เกิดซ้ำ เชื่อมต่อตรงกับปฏิทิน Safe-to-Spend
+                {bi(
+                  'จัดการบิลรายเดือน เงินเดือน และสมาชิกบริการที่เกิดซ้ำ เชื่อมต่อตรงกับปฏิทิน TT Planner',
+                  'Manage monthly bills, salary, and subscriptions synced directly with TT Planner'
+                )}
               </p>
             </div>
           </div>
@@ -151,7 +156,7 @@ export const RecurringListPanel: React.FC = () => {
               onClick={handleProcessNow}
               isLoading={isProcessing}
             >
-              ตรวจสอบรายการวันนี้
+              {bi('ตรวจสอบรายการวันนี้', 'Check Due Today')}
             </Button>
 
             <Button
@@ -164,7 +169,7 @@ export const RecurringListPanel: React.FC = () => {
                 setIsFormOpen(true);
               }}
             >
-              เพิ่มรายการประจำ
+              {bi('เพิ่มรายการประจำ', 'Add Recurring')}
             </Button>
           </div>
         </div>
@@ -190,7 +195,7 @@ export const RecurringListPanel: React.FC = () => {
               }}
             >
               <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'block' }}>
-                รายจ่ายประจำเฉลี่ย/เดือน
+                {bi('รายจ่ายประจำเฉลี่ย/เดือน', 'Avg. Monthly Expense')}
               </span>
               <strong className="stat-number" style={{ fontSize: '0.975rem', color: 'var(--color-expense)' }}>
                 -฿{monthlyExpenseTotal.toLocaleString('th-TH')}
@@ -206,7 +211,7 @@ export const RecurringListPanel: React.FC = () => {
               }}
             >
               <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'block' }}>
-                รายรับประจำเฉลี่ย/เดือน
+                {bi('รายรับประจำเฉลี่ย/เดือน', 'Avg. Monthly Income')}
               </span>
               <strong className="stat-number" style={{ fontSize: '0.975rem', color: 'var(--color-income)' }}>
                 +฿{monthlyIncomeTotal.toLocaleString('th-TH')}
@@ -215,12 +220,28 @@ export const RecurringListPanel: React.FC = () => {
           </div>
 
           {/* Filter Pills */}
-          <div className="sub-tabs" role="tablist" aria-label="กรองสถานะรายการประจำ">
+          <div
+            className="sub-tabs"
+            role="tablist"
+            aria-label={bi('กรองสถานะรายการประจำ', 'Filter recurring status')}
+          >
             {(
               [
-                { key: 'all', label: `ทั้งหมด (${recurringTransactions.length})` },
-                { key: 'active', label: `เปิดใช้งาน (${activeCount})` },
-                { key: 'paused', label: `พักชั่วคราว (${pausedCount})` },
+                {
+                  key: 'all',
+                  label: bi(
+                    `ทั้งหมด (${recurringTransactions.length})`,
+                    `All (${recurringTransactions.length})`
+                  ),
+                },
+                {
+                  key: 'active',
+                  label: bi(`เปิดใช้งาน (${activeCount})`, `Active (${activeCount})`),
+                },
+                {
+                  key: 'paused',
+                  label: bi(`พักชั่วคราว (${pausedCount})`, `Paused (${pausedCount})`),
+                },
               ] as const
             ).map((tab) => (
               <button
@@ -250,8 +271,14 @@ export const RecurringListPanel: React.FC = () => {
           >
             <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', margin: 0 }}>
               {recurringTransactions.length === 0
-                ? 'ยังไม่มีรายการประจำ — เริ่มเพิ่มเงินเดือน ค่าเช่า ค่าเน็ต หรือบริการรายเดือนของคุณ'
-                : 'ไม่พบรายการประจำในตัวกรองที่เลือก'}
+                ? bi(
+                    'ยังไม่มีรายการประจำ — เริ่มเพิ่มเงินเดือน ค่าเช่า ค่าเน็ต หรือบริการรายเดือนของคุณ',
+                    'No recurring items yet — add your salary, rent, internet bill, or subscriptions'
+                  )
+                : bi(
+                    'ไม่พบรายการประจำในตัวกรองที่เลือก',
+                    'No recurring items match the selected filter'
+                  )}
             </p>
           </div>
         ) : (
@@ -319,7 +346,7 @@ export const RecurringListPanel: React.FC = () => {
                             border: '1px solid var(--border-subtle)',
                           }}
                         >
-                          {item.isActive ? 'เปิดใช้งาน' : 'พักชั่วคราว'}
+                          {item.isActive ? bi('เปิดใช้งาน', 'Active') : bi('พักชั่วคราว', 'Paused')}
                         </span>
                         <span
                           style={{
@@ -335,7 +362,7 @@ export const RecurringListPanel: React.FC = () => {
                           }}
                         >
                           <Clock size={11} />
-                          {formatRecurringScheduleLabel(item)}
+                          {formatRecurringScheduleLabel(item, locale)}
                         </span>
                       </div>
 
@@ -350,13 +377,17 @@ export const RecurringListPanel: React.FC = () => {
                           gap: '0.35rem',
                         }}
                       >
-                        <span>{cat?.name || 'หมวดหมู่ทั่วไป'}</span>
+                        <span>{cat ? tCat(cat) : bi('หมวดหมู่ทั่วไป', 'General')}</span>
                         <span>•</span>
-                        <span>เริ่ม {formatThaiDateAD(item.startDate)}</span>
+                        <span>
+                          {bi('เริ่ม', 'Starts')} {formatDate(item.startDate)}
+                        </span>
                         {item.endDate && (
                           <>
                             <span>•</span>
-                            <span>สิ้นสุด {formatThaiDateAD(item.endDate)}</span>
+                            <span>
+                              {bi('สิ้นสุด', 'Ends')} {formatDate(item.endDate)}
+                            </span>
                           </>
                         )}
                       </div>
@@ -387,8 +418,16 @@ export const RecurringListPanel: React.FC = () => {
                           SoundSynthesizer.playClickSound();
                           void toggleRecurringActive(item.id);
                         }}
-                        aria-label={item.isActive ? `พักรายการ ${item.name}` : `เปิดใช้งานรายการ ${item.name}`}
-                        title={item.isActive ? 'พักการใช้งานชั่วคราว' : 'เปิดใช้งานต่อ'}
+                        aria-label={
+                          item.isActive
+                            ? bi(`พักรายการ ${item.name}`, `Pause ${item.name}`)
+                            : bi(`เปิดใช้งานรายการ ${item.name}`, `Resume ${item.name}`)
+                        }
+                        title={
+                          item.isActive
+                            ? bi('พักการใช้งานชั่วคราว', 'Pause recurring item')
+                            : bi('เปิดใช้งานต่อ', 'Resume recurring item')
+                        }
                         className="icon-btn"
                         style={{
                           width: '36px',
@@ -406,8 +445,8 @@ export const RecurringListPanel: React.FC = () => {
                           setEditingItem(item);
                           setIsFormOpen(true);
                         }}
-                        aria-label={`แก้ไขรายการ ${item.name}`}
-                        title="แก้ไขรายการประจำ"
+                        aria-label={bi(`แก้ไขรายการ ${item.name}`, `Edit ${item.name}`)}
+                        title={bi('แก้ไขรายการประจำ', 'Edit recurring item')}
                         className="icon-btn"
                         style={{ width: '36px', height: '36px' }}
                       >
@@ -420,8 +459,8 @@ export const RecurringListPanel: React.FC = () => {
                           SoundSynthesizer.playClickSound();
                           setDeletingItem(item);
                         }}
-                        aria-label={`ลบรายการ ${item.name}`}
-                        title="ลบรายการประจำ"
+                        aria-label={bi(`ลบรายการ ${item.name}`, `Delete ${item.name}`)}
+                        title={bi('ลบรายการประจำ', 'Delete recurring item')}
                         className="icon-btn"
                         style={{
                           width: '36px',
@@ -455,11 +494,11 @@ export const RecurringListPanel: React.FC = () => {
         isOpen={Boolean(deletingItem)}
         onClose={() => setDeletingItem(null)}
         maxWidth="420px"
-        title="ยืนยันการลบรายการประจำ"
+        title={bi('ยืนยันการลบรายการประจำ', 'Confirm Delete Recurring Item')}
         footer={
           <>
             <Button variant="ghost" onClick={() => setDeletingItem(null)} disabled={isDeleting}>
-              ยกเลิก
+              {t('common.cancel')}
             </Button>
             <Button
               variant="danger"
@@ -467,17 +506,20 @@ export const RecurringListPanel: React.FC = () => {
               onClick={handleConfirmDelete}
               isLoading={isDeleting}
             >
-              ลบรายการประจำ
+              {bi('ลบรายการประจำ', 'Delete Item')}
             </Button>
           </>
         }
       >
         <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-          คุณต้องการลบรายการประจำ{' '}
+          {bi('คุณต้องการลบรายการประจำ ', 'Are you sure you want to delete recurring item ')}
           <strong style={{ color: 'var(--text-primary)' }}>
             &ldquo;{deletingItem?.name}&rdquo;
           </strong>{' '}
-          ใช่หรือไม่? ธุรกรรมที่เคยสร้างไว้ก่อนหน้าจะยังคงอยู่ในระบบ
+          {bi(
+            'ใช่หรือไม่? ธุรกรรมที่เคยสร้างไว้ก่อนหน้าจะยังคงอยู่ในระบบ',
+            '? Previously created transactions will remain intact.'
+          )}
         </p>
       </Modal>
     </section>

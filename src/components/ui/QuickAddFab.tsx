@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { Plus } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { hasOpenModal } from './Modal';
 
@@ -24,6 +25,7 @@ function isEditableElement(target: EventTarget | null): boolean {
 
 export const QuickAddFab: React.FC<QuickAddFabProps> = ({ onClick }) => {
   const { isMounted, openQuickAdd, isQuickAddOpen, authStatus } = useFinance();
+  const { bi } = useTranslation();
 
   const isLocked = authStatus.loading || (authStatus.authRequired && !authStatus.authenticated);
 
@@ -76,12 +78,12 @@ export const QuickAddFab: React.FC<QuickAddFabProps> = ({ onClick }) => {
       type="button"
       onClick={handleClick}
       className="fab-quick-add"
-      aria-label="บันทึกรายการด่วน"
-      title="บันทึกรายการด่วน (กด N)"
+      aria-label={bi('บันทึกรายการด่วน', 'Quick add transaction')}
+      title={bi('บันทึกรายการด่วน (กด N)', 'Quick add transaction (Press N)')}
       data-testid="quick-add-fab"
     >
       <Plus size={20} strokeWidth={2.4} aria-hidden="true" />
-      <span>บันทึกด่วน</span>
+      <span>{bi('บันทึกด่วน', 'Quick Add')}</span>
     </button>
   );
 };

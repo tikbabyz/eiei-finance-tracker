@@ -4,16 +4,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { createPortal } from 'react-dom';
 import {
   AlertOctagon,
-  AlertTriangle,
   BookOpen,
   CalendarCheck2,
   CalendarDays,
   Check,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Clock,
   CreditCard,
   Maximize2,
@@ -29,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { CashflowPlannerEngine } from '../../services/analytics/CashflowPlannerEngine';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { Modal } from '../ui/Modal';
@@ -55,31 +53,29 @@ import {
   PlannedItemStatus,
 } from '../../types/planner';
 import {
-  formatRelativeThaiDate,
-  formatThaiDateAD,
-  formatThaiMonthAD,
   getCurrentMonthString,
   parseLocalDate,
-  round2,
 } from '../../utils/dateUtils';
 
 const MONTH_TABS = [
-  { num: 1, short: 'ม.ค.', full: 'มกราคม' },
-  { num: 2, short: 'ก.พ.', full: 'กุมภาพันธ์' },
-  { num: 3, short: 'มี.ค.', full: 'มีนาคม' },
-  { num: 4, short: 'เม.ย.', full: 'เมษายน' },
-  { num: 5, short: 'พ.ค.', full: 'พฤษภาคม' },
-  { num: 6, short: 'มิ.ย.', full: 'มิถุนายน' },
-  { num: 7, short: 'ก.ค.', full: 'กรกฎาคม' },
-  { num: 8, short: 'ส.ค.', full: 'สิงหาคม' },
-  { num: 9, short: 'ก.ย.', full: 'กันยายน' },
-  { num: 10, short: 'ต.ค.', full: 'ตุลาคม' },
-  { num: 11, short: 'พ.ย.', full: 'พฤศจิกายน' },
-  { num: 12, short: 'ธ.ค.', full: 'ธันวาคม' },
+  { num: 1, shortTh: 'ม.ค.', fullTh: 'มกราคม', shortEn: 'Jan', fullEn: 'January' },
+  { num: 2, shortTh: 'ก.พ.', fullTh: 'กุมภาพันธ์', shortEn: 'Feb', fullEn: 'February' },
+  { num: 3, shortTh: 'มี.ค.', fullTh: 'มีนาคม', shortEn: 'Mar', fullEn: 'March' },
+  { num: 4, shortTh: 'เม.ย.', fullTh: 'เมษายน', shortEn: 'Apr', fullEn: 'April' },
+  { num: 5, shortTh: 'พ.ค.', fullTh: 'พฤษภาคม', shortEn: 'May', fullEn: 'May' },
+  { num: 6, shortTh: 'มิ.ย.', fullTh: 'มิถุนายน', shortEn: 'Jun', fullEn: 'June' },
+  { num: 7, shortTh: 'ก.ค.', fullTh: 'กรกฎาคม', shortEn: 'Jul', fullEn: 'July' },
+  { num: 8, shortTh: 'ส.ค.', fullTh: 'สิงหาคม', shortEn: 'Aug', fullEn: 'August' },
+  { num: 9, shortTh: 'ก.ย.', fullTh: 'กันยายน', shortEn: 'Sep', fullEn: 'September' },
+  { num: 10, shortTh: 'ต.ค.', fullTh: 'ตุลาคม', shortEn: 'Oct', fullEn: 'October' },
+  { num: 11, shortTh: 'พ.ย.', fullTh: 'พฤศจิกายน', shortEn: 'Nov', fullEn: 'November' },
+  { num: 12, shortTh: 'ธ.ค.', fullTh: 'ธันวาคม', shortEn: 'Dec', fullEn: 'December' },
 ] as const;
 
-const WEEKDAYS_MON = ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'] as const;
-const WEEKDAYS_SUN = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'] as const;
+const WEEKDAYS_MON_TH = ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'] as const;
+const WEEKDAYS_SUN_TH = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'] as const;
+const WEEKDAYS_MON_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+const WEEKDAYS_SUN_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 const FULL_WIDTH_STORAGE_KEY = 'cpk_mochi_cal_full_width_v1';
 const MAX_VISIBLE_PILLS = 4;
@@ -159,30 +155,30 @@ interface ActiveDragSticker {
   target: 'notebook' | 'modal';
 }
 
-function getCommitmentStatusMeta(status: PlannedItemStatus) {
+function getCommitmentStatusMeta(status: PlannedItemStatus, isEn: boolean) {
   switch (status) {
     case 'paid':
     case 'completed':
       return {
-        label: 'จ่ายแล้ว',
+        label: isEn ? 'Paid' : 'จ่ายแล้ว',
         color: 'var(--mochi-income)',
         bg: 'var(--mochi-income-bg)',
       };
     case 'overdue':
       return {
-        label: 'เลยกำหนด',
+        label: isEn ? 'Overdue' : 'เลยกำหนด',
         color: 'var(--mochi-expense)',
         bg: 'var(--mochi-expense-bg)',
       };
     case 'due_today':
       return {
-        label: 'ครบกำหนดวันนี้',
+        label: isEn ? 'Due Today' : 'ครบกำหนดวันนี้',
         color: 'var(--mochi-warning)',
         bg: 'var(--mochi-warning-bg)',
       };
     default:
       return {
-        label: 'กำลังจะถึง',
+        label: isEn ? 'Upcoming' : 'กำลังจะถึง',
         color: 'var(--mochi-blue-ink)',
         bg: 'var(--mochi-blue-soft)',
       };
@@ -261,6 +257,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     logPlannerTaskExpense,
     openQuickAdd,
   } = useFinance();
+  const { isEn, t, bi, formatDate, formatMonth, formatRelativeDate } = useTranslation();
 
   const isFullWidth = useSyncExternalStore(
     subscribeCalendarPrefs,
@@ -280,7 +277,6 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [stickerPackOverride, setStickerPackOverride] = useState<boolean | null>(null);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
-  const [showSafeBreakdown, setShowSafeBreakdown] = useState<boolean>(false);
 
   const showStickerPack = stickerPackOverride ?? isWideDesktop;
 
@@ -323,8 +319,15 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
   const selectedYear = Number.parseInt(selectedMonth.slice(0, 4), 10);
   const selectedMonthNum = Number.parseInt(selectedMonth.slice(5, 7), 10);
   const activeMonthMeta = MONTH_TABS[selectedMonthNum - 1] ?? MONTH_TABS[0];
+  const activeMonthFullLabel = isEn ? activeMonthMeta.fullEn : activeMonthMeta.fullTh;
   const weekStartsOnMonday = plannerJournal.weekStartsOnMonday;
-  const weekdayHeaders = weekStartsOnMonday ? WEEKDAYS_MON : WEEKDAYS_SUN;
+  const weekdayHeaders = weekStartsOnMonday
+    ? isEn
+      ? WEEKDAYS_MON_EN
+      : WEEKDAYS_MON_TH
+    : isEn
+      ? WEEKDAYS_SUN_EN
+      : WEEKDAYS_SUN_TH;
 
   const monthStickers = useMemo(
     () => plannerJournal.monthStickers?.[selectedMonth] ?? [],
@@ -477,16 +480,6 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     () => (expandedDate ? getPlacedStickersForDate(plannerJournal, expandedDate) : []),
     [plannerJournal, expandedDate]
   );
-
-  const { safeToSpend } = calendar;
-  const expectedIncome = round2(
-    safeToSpend.actualIncomeToDate + safeToSpend.expectedRemainingIncome
-  );
-  const remainingBillsAndDebts = round2(
-    safeToSpend.upcomingRecurringExpenses + safeToSpend.upcomingDebtPayments
-  );
-  const isSafeDeficit = safeToSpend.safeToSpendTotal < 0;
-  const isSafeTight = safeToSpend.status === 'tight';
 
   const taskById = useMemo(
     () => new Map(plannerTasks.map((t) => [t.id, t])),
@@ -876,13 +869,18 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
           <div className="mochi-card-heading">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
               <CalendarCheck2 size={15} color="var(--mochi-pink-accent)" />
-              <span>แผนชีวิตประจำวัน ({tasks.length})</span>
+              <span>
+                {bi('แผนชีวิตประจำวัน', 'Daily Tasks')} ({tasks.length})
+              </span>
             </span>
           </div>
 
           {tasks.length === 0 ? (
             <p style={{ fontSize: '0.78rem', color: 'var(--mochi-ink-muted)', margin: 0 }}>
-              ยังไม่มีแผนกิจกรรมในวันนี้ ลองพิมพ์เพิ่มด้านบนได้เลย
+              {bi(
+                'ยังไม่มีแผนกิจกรรมในวันนี้ ลองพิมพ์เพิ่มด้านบนได้เลย',
+                'No tasks planned for this day. Add one above!'
+              )}
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem' }}>
@@ -914,7 +912,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                         type="button"
                         role="checkbox"
                         aria-checked={isCompleted}
-                        aria-label={`สลับสถานะ ${item.title}`}
+                        aria-label={bi(`สลับสถานะ ${item.title}`, `Toggle ${item.title}`)}
                         className="mochi-priority-check"
                         style={{
                           width: '20px',
@@ -955,7 +953,9 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                             flexWrap: 'wrap',
                           }}
                         >
-                          <span className={`mochi-pill ${pillClass}`}>{catMeta.label}</span>
+                          <span className={`mochi-pill ${pillClass}`}>
+                            {isEn ? catMeta.labelEn : catMeta.label}
+                          </span>
                           {item.amount > 0 && (
                             <span
                               style={{
@@ -964,7 +964,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                                 fontVariantNumeric: 'tabular-nums',
                               }}
                             >
-                              คาดใช้ ฿{item.amount.toLocaleString('th-TH')}
+                              {bi('คาดใช้', 'Est.')} ฿{item.amount.toLocaleString('th-TH')}
                             </span>
                           )}
                         </div>
@@ -981,7 +981,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                         }}
                       >
                         <Receipt size={12} />
-                        <span>ลงรายจ่าย</span>
+                        <span>{bi('ลงรายจ่าย', 'Log Expense')}</span>
                       </button>
                     )}
                   </div>
@@ -996,18 +996,23 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
           <div className="mochi-card-heading">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
               <CreditCard size={15} color="var(--mochi-expense)" />
-              <span>บิลประจำ &amp; งวดผ่อนชำระ ({commitments.length})</span>
+              <span>
+                {bi('บิลประจำ & งวดผ่อนชำระ', 'Scheduled Bills & Installments')} ({commitments.length})
+              </span>
             </span>
           </div>
 
           {commitments.length === 0 ? (
             <p style={{ fontSize: '0.78rem', color: 'var(--mochi-ink-muted)', margin: 0 }}>
-              ไม่มีบิลประจำหรืองวดหนี้ครบกำหนดในวันนี้
+              {bi(
+                'ไม่มีบิลประจำหรืองวดหนี้ครบกำหนดในวันนี้',
+                'No recurring bills or installments due on this day'
+              )}
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
               {commitments.map((item) => {
-                const statusMeta = getCommitmentStatusMeta(item.status);
+                const statusMeta = getCommitmentStatusMeta(item.status, isEn);
                 const isPaid = item.status === 'paid';
                 const isInflow = item.direction === 'inflow';
                 const isBusy = busyItemId === item.id;
@@ -1072,7 +1077,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                           ) : (
                             <Clock size={10} />
                           )}
-                          {isPaid && isInflow ? 'รับแล้ว' : statusMeta.label}
+                          {isPaid && isInflow ? bi('รับแล้ว', 'Received') : statusMeta.label}
                         </span>
                       </div>
                       <div
@@ -1098,7 +1103,11 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                         onClick={() => void handleMarkCommitmentPaid(item)}
                       >
                         <CheckCircle2 size={13} />
-                        <span>{isInflow ? 'บันทึกรับแล้ว' : 'บันทึกจ่ายแล้ว'}</span>
+                        <span>
+                          {isInflow
+                            ? bi('บันทึกรับแล้ว', 'Mark Received')
+                            : bi('บันทึกจ่ายแล้ว', 'Mark Paid')}
+                        </span>
                       </button>
                     )}
                   </div>
@@ -1113,13 +1122,15 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
           <div className="mochi-card-heading">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
               <Receipt size={15} color="var(--mochi-income)" />
-              <span>ธุรกรรมที่บันทึกแล้ว ({transactions.length})</span>
+              <span>
+                {bi('ธุรกรรมที่บันทึกแล้ว', 'Recorded Transactions')} ({transactions.length})
+              </span>
             </span>
           </div>
 
           {transactions.length === 0 ? (
             <p style={{ fontSize: '0.78rem', color: 'var(--mochi-ink-muted)', margin: 0 }}>
-              ยังไม่มีธุรกรรมที่บันทึกไว้ในวันนี้
+              {bi('ยังไม่มีธุรกรรมที่บันทึกไว้ในวันนี้', 'No transactions recorded on this day')}
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.38rem' }}>
@@ -1194,8 +1205,8 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
             <button
               type="button"
               className="mochi-icon-btn"
-              aria-label="ปีก่อนหน้า"
-              title="ปีก่อนหน้า"
+              aria-label={bi('ปีก่อนหน้า', 'Previous year')}
+              title={bi('ปีก่อนหน้า', 'Previous year')}
               onClick={() => {
                 SoundSynthesizer.playClickSound();
                 navigateToMonth(`${selectedYear - 1}-${String(selectedMonthNum).padStart(2, '0')}`);
@@ -1207,13 +1218,13 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
               className="mochi-page-year-pill"
               style={{ fontSize: '0.82rem', padding: '0.24rem 0.7rem' }}
             >
-              {activeMonthMeta.full} {selectedYear}
+              {activeMonthFullLabel} {selectedYear}
             </span>
             <button
               type="button"
               className="mochi-icon-btn"
-              aria-label="ปีถัดไป"
-              title="ปีถัดไป"
+              aria-label={bi('ปีถัดไป', 'Next year')}
+              title={bi('ปีถัดไป', 'Next year')}
               onClick={() => {
                 SoundSynthesizer.playClickSound();
                 navigateToMonth(`${selectedYear + 1}-${String(selectedMonthNum).padStart(2, '0')}`);
@@ -1234,7 +1245,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
               setSelectedDateState(todayStr);
             }}
           >
-            เดือนนี้
+            {bi('เดือนนี้', 'This Month')}
           </button>
         </div>
 
@@ -1250,10 +1261,13 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
               setIsMobileSidebarOpen((prev) => !prev);
             }}
             aria-expanded={isMobileSidebarOpen}
-            title="เปิด/ซ่อนปฏิทินย่อ เป้าหมาย โน้ต และคำคมเดือนนี้"
+            title={bi(
+              'เปิด/ซ่อนปฏิทินย่อ เป้าหมาย โน้ต และคำคมเดือนนี้',
+              'Show/hide mini calendar, priorities, memo, and quote'
+            )}
           >
             <BookOpen size={13} />
-            <span>โน้ตเดือนนี้</span>
+            <span>{bi('โน้ตเดือนนี้', 'Monthly Notes')}</span>
           </button>
 
           {/* Desktop & iPad Landscape (>= 1024px) full-width calendar toggle */}
@@ -1267,10 +1281,18 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
               setStoredFullWidth(!isFullWidth);
             }}
             aria-pressed={isFullWidth}
-            title={isFullWidth ? 'แสดงแถบข้างสมุดโน้ต' : 'ซ่อนแถบข้างเพื่อให้ปฏิทินกว้างเต็มหน้าจอ'}
+            title={
+              isFullWidth
+                ? bi('แสดงแถบข้างสมุดโน้ต', 'Show notebook sidebar')
+                : bi('ซ่อนแถบข้างเพื่อให้ปฏิทินกว้างเต็มหน้าจอ', 'Hide sidebar for full-width calendar')
+            }
           >
             {isFullWidth ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
-            <span>{isFullWidth ? 'แสดงแถบข้าง' : 'ขยายเต็มหน้า'}</span>
+            <span>
+              {isFullWidth
+                ? bi('แสดงแถบข้าง', 'Show Sidebar')
+                : bi('ขยายเต็มหน้า', 'Full Width')}
+            </span>
           </button>
 
           <button
@@ -1280,10 +1302,17 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
               SoundSynthesizer.playClickSound();
               setWeekStartsOnMonday(!weekStartsOnMonday);
             }}
-            title="สลับวันเริ่มต้นสัปดาห์ (จันทร์ / อาทิตย์)"
+            title={bi(
+              'สลับวันเริ่มต้นสัปดาห์ (จันทร์ / อาทิตย์)',
+              'Switch week start (Monday / Sunday)'
+            )}
           >
             <CalendarDays size={13} />
-            <span>{weekStartsOnMonday ? 'เริ่ม จันทร์' : 'เริ่ม อาทิตย์'}</span>
+            <span>
+              {weekStartsOnMonday
+                ? bi('เริ่ม จันทร์', 'Start Mon')
+                : bi('เริ่ม อาทิตย์', 'Start Sun')}
+            </span>
           </button>
 
           <button
@@ -1295,7 +1324,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
             aria-expanded={showStickerPack}
           >
             <SmilePlus size={14} />
-            <span>สติกเกอร์</span>
+            <span>{t('planner.stickers')}</span>
             {monthStickers.length > 0 && (
               <span
                 style={{
@@ -1316,11 +1345,17 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
       <div className={`mochi-cal-workspace ${showStickerPack ? 'has-sticker-dock' : ''}`.trim()}>
         <div style={{ minWidth: 0 }}>
           <div className="mochi-month-tabs-wrap">
-            <div className="mochi-month-tabs" role="tablist" aria-label="แถบดัชนี 12 เดือน">
+            <div
+              className="mochi-month-tabs"
+              role="tablist"
+              aria-label={bi('แถบดัชนี 12 เดือน', '12-Month index tabs')}
+            >
               {MONTH_TABS.map((m) => {
                 const isActive = m.num === selectedMonthNum;
                 const targetMonthKey = `${selectedYear}-${String(m.num).padStart(2, '0')}`;
                 const hasActivity = activeMonthsInYear.has(m.num);
+                const shortLabel = isEn ? m.shortEn : m.shortTh;
+                const fullLabel = isEn ? m.fullEn : m.fullTh;
                 return (
                   <button
                     key={m.num}
@@ -1333,9 +1368,9 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                       SoundSynthesizer.playClickSound();
                       navigateToMonth(targetMonthKey);
                     }}
-                    title={`${m.full} ${selectedYear}`}
+                    title={`${fullLabel} ${selectedYear}`}
                   >
-                    <span>{m.short}</span>
+                    <span>{shortLabel}</span>
                     {hasActivity && <span className="mochi-month-tab-dot" aria-hidden="true" />}
                   </button>
                 );
@@ -1366,7 +1401,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
               className={`mochi-spread-left ${
                 isMobileSidebarOpen ? 'is-mobile-sidebar-open' : ''
               }`.trim()}
-              aria-label="แถบข้างสมุดโน้ตประจำเดือน"
+              aria-label={bi('แถบข้างสมุดโน้ตประจำเดือน', 'Monthly notebook sidebar')}
             >
               {/* 1. Cute Month Title + Mini Reference Calendar */}
               <div className="mochi-sidebar-card">
@@ -1384,14 +1419,17 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                       className="mochi-page-title"
                       style={{ margin: 0, fontSize: '1.12rem' }}
                     >
-                      {activeMonthMeta.full}
+                      {activeMonthFullLabel}
                     </h2>
                     <span className="mochi-page-year-pill">{selectedYear}</span>
                   </div>
                   <MochiSticker id="flower" size={24} decorative />
                 </div>
 
-                <div className="mochi-mini-cal-grid" aria-label="ปฏิทินย่อประจำเดือน">
+                <div
+                  className="mochi-mini-cal-grid"
+                  aria-label={bi('ปฏิทินย่อประจำเดือน', 'Mini monthly calendar')}
+                >
                   {weekdayHeaders.map((wd) => (
                     <span key={wd} className="mochi-mini-cal-dow">
                       {wd}
@@ -1409,7 +1447,10 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                         key={`mini-${cell.date}`}
                         type="button"
                         onClick={() => handleSelectCell(cell)}
-                        aria-label={`เลือกวันที่ ${formatThaiDateAD(cell.date)}`}
+                        aria-label={bi(
+                          `เลือกวันที่ ${formatDate(cell.date)}`,
+                          `Select ${formatDate(cell.date)}`
+                        )}
                         className={[
                           'mochi-mini-cal-day',
                           !cell.inCurrentMonth ? 'is-outside' : '',
@@ -1432,7 +1473,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                 <div className="mochi-card-heading">
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                     <MochiSticker id="sparkle" size={18} decorative />
-                    <span>เป้าหมายสำคัญเดือนนี้</span>
+                    <span>{bi('เป้าหมายสำคัญเดือนนี้', "This Month's Priorities")}</span>
                   </span>
                   <span
                     style={{
@@ -1460,7 +1501,10 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                           type="button"
                           role="checkbox"
                           aria-checked={item.done}
-                          aria-label={`สลับสถานะเป้าหมาย ${item.text}`}
+                          aria-label={bi(
+                            `สลับสถานะเป้าหมาย ${item.text}`,
+                            `Toggle priority ${item.text}`
+                          )}
                           className="mochi-priority-check"
                           style={{ borderRadius: '999px' }}
                           onClick={() => {
@@ -1474,8 +1518,8 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                         <button
                           type="button"
                           className="mochi-priority-delete"
-                          aria-label={`ลบเป้าหมาย ${item.text}`}
-                          title="ลบเป้าหมายนี้"
+                          aria-label={bi(`ลบเป้าหมาย ${item.text}`, `Delete priority ${item.text}`)}
+                          title={bi('ลบเป้าหมายนี้', 'Delete priority')}
                           onClick={() => {
                             SoundSynthesizer.playClickSound();
                             deleteMonthPriority(selectedMonth, item.id);
@@ -1494,7 +1538,10 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                       margin: '0 0 0.55rem 0',
                     }}
                   >
-                    จด 3 สิ่งสำคัญที่อยากทำให้สำเร็จในเดือนนี้
+                    {bi(
+                      'จด 3 สิ่งสำคัญที่อยากทำให้สำเร็จในเดือนนี้',
+                      'Jot down your top 3 priorities for this month'
+                    )}
                   </p>
                 )}
 
@@ -1504,16 +1551,16 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                     className="mochi-input"
                     value={newPriorityText}
                     onChange={(e) => setNewPriorityText(e.target.value)}
-                    placeholder="+ เพิ่มเป้าหมายเดือนนี้..."
+                    placeholder={bi('+ เพิ่มเป้าหมายเดือนนี้...', '+ Add a monthly priority...')}
                     maxLength={120}
-                    aria-label="เพิ่มเป้าหมายสำคัญประจำเดือน"
+                    aria-label={bi('เพิ่มเป้าหมายสำคัญประจำเดือน', 'Add monthly priority')}
                   />
                   <button
                     type="submit"
                     className="mochi-icon-btn"
                     disabled={!newPriorityText.trim()}
-                    aria-label="บันทึกเป้าหมายเดือนนี้"
-                    title="เพิ่มเป้าหมาย"
+                    aria-label={bi('บันทึกเป้าหมายเดือนนี้', 'Save monthly priority')}
+                    title={bi('เพิ่มเป้าหมาย', 'Add priority')}
                     style={{
                       backgroundColor: 'var(--mochi-pink-soft)',
                       borderColor: 'var(--mochi-pink)',
@@ -1531,7 +1578,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                   <MochiSticker id="ribbon_bow" size={26} decorative />
                 </span>
                 <div className="mochi-card-heading" style={{ marginTop: '0.15rem' }}>
-                  <span>MEMO · โน้ตประจำเดือน</span>
+                  <span>{bi('MEMO · โน้ตประจำเดือน', 'MEMO · Monthly Notes')}</span>
                 </div>
                 <textarea
                   className="mochi-memo-textarea"
@@ -1540,8 +1587,11 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                   onBlur={handleMemoBlur}
                   maxLength={1000}
                   rows={3}
-                  placeholder="จดบันทึกนัดหมายสำคัญ ไอเดีย หรือเตือนความจำเดือนนี้..."
-                  aria-label="โน้ตประจำเดือน"
+                  placeholder={bi(
+                    'จดบันทึกนัดหมายสำคัญ ไอเดีย หรือเตือนความจำเดือนนี้...',
+                    'Write down reminders, ideas, or key dates for this month...'
+                  )}
+                  aria-label={t('planner.memo')}
                 />
               </div>
 
@@ -1551,7 +1601,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                 <div className="mochi-card-heading">
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                     <MochiSticker id="pink_heart" size={22} decorative />
-                    <span>QUOTE · ขอบคุณวันนี้</span>
+                    <span>{bi('QUOTE · ขอบคุณวันนี้', 'QUOTE · Gratitude')}</span>
                   </span>
                 </div>
                 <textarea
@@ -1561,148 +1611,17 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                   onBlur={handleQuoteBlur}
                   maxLength={240}
                   rows={2}
-                  placeholder="เริ่มต้นทุกวันด้วยความสุขและขอบคุณตัวเอง ✿"
-                  aria-label="คำคมหรือสิ่งขอบคุณประจำเดือน"
+                  placeholder={bi(
+                    'เริ่มต้นทุกวันด้วยความสุขและขอบคุณตัวเอง ✿',
+                    'Start every day with joy and gratitude ✿'
+                  )}
+                  aria-label={t('planner.quote')}
                 />
               </div>
             </aside>
 
             {/* RIGHT MAIN PAGE (Spacious Calendar Canvas + Docked Sticker Drawer) */}
             <div className="mochi-spread-right">
-              {/* Ultra-Compact Single-Row Safe-to-Spend Strip */}
-              <div
-                className={`mochi-safe-strip ${
-                  isSafeDeficit ? 'is-deficit' : isSafeTight ? 'is-tight' : 'is-healthy'
-                }`.trim()}
-              >
-                <div className="mochi-safe-strip-row">
-                  <div className="mochi-safe-strip-main">
-                    <MochiSticker id="piggy_bank" size={22} decorative />
-                    <span className="mochi-safe-strip-title">
-                      {isSafeDeficit ? <AlertTriangle size={12} /> : <Sparkles size={12} />}
-                      <span>Safe-to-Spend ({formatThaiMonthAD(selectedMonth)})</span>
-                    </span>
-                    <strong
-                      className="stat-number mochi-safe-strip-total"
-                      style={{
-                        color: isSafeDeficit ? 'var(--mochi-expense)' : 'var(--mochi-income)',
-                      }}
-                    >
-                      {safeToSpend.safeToSpendTotal < 0 ? '-' : ''}฿
-                      {Math.abs(safeToSpend.safeToSpendTotal).toLocaleString('th-TH')}
-                    </strong>
-                    <span className="mochi-safe-strip-perday">
-                      · {safeToSpend.safeToSpendPerDay < 0 ? '-' : ''}฿
-                      {Math.abs(safeToSpend.safeToSpendPerDay).toLocaleString('th-TH')}/วัน
-                      {' · '}อีก {safeToSpend.remainingDaysInMonth} วัน
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="mochi-btn mochi-btn-sm mochi-safe-formula-btn"
-                    onClick={() => setShowSafeBreakdown((prev) => !prev)}
-                    aria-expanded={showSafeBreakdown}
-                  >
-                    <span>ดูสูตร</span>
-                    {showSafeBreakdown ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                  </button>
-                </div>
-
-                {showSafeBreakdown && (
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
-                      gap: '0.4rem',
-                      marginTop: '0.48rem',
-                      paddingTop: '0.48rem',
-                      borderTop: '1px dashed var(--mochi-border-strong)',
-                    }}
-                  >
-                    <div
-                      style={{
-                        padding: '0.32rem 0.52rem',
-                        borderRadius: '9px',
-                        backgroundColor: 'var(--mochi-paper)',
-                        border: '1px solid var(--mochi-border)',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.64rem', color: 'var(--mochi-ink-muted)' }}>
-                        รายได้คาดการณ์
-                      </div>
-                      <div
-                        className="stat-number"
-                        style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--mochi-income)' }}
-                      >
-                        +฿{expectedIncome.toLocaleString('th-TH')}
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        padding: '0.32rem 0.52rem',
-                        borderRadius: '9px',
-                        backgroundColor: 'var(--mochi-paper)',
-                        border: '1px solid var(--mochi-border)',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.64rem', color: 'var(--mochi-ink-muted)' }}>
-                        − ใช้ไปแล้ว
-                      </div>
-                      <div
-                        className="stat-number"
-                        style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--mochi-expense)' }}
-                      >
-                        -฿{safeToSpend.actualExpenseToDate.toLocaleString('th-TH')}
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        padding: '0.32rem 0.52rem',
-                        borderRadius: '9px',
-                        backgroundColor: 'var(--mochi-paper)',
-                        border: '1px solid var(--mochi-border)',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.64rem', color: 'var(--mochi-ink-muted)' }}>
-                        − บิล/งวดคงเหลือ
-                      </div>
-                      <div
-                        className="stat-number"
-                        style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--mochi-warning)' }}
-                      >
-                        -฿{remainingBillsAndDebts.toLocaleString('th-TH')}
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        padding: '0.32rem 0.52rem',
-                        borderRadius: '9px',
-                        backgroundColor: 'var(--mochi-paper)',
-                        border: '1px solid var(--mochi-border)',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.64rem', color: 'var(--mochi-ink-muted)' }}>
-                        − เป้าออม
-                      </div>
-                      <div
-                        className="stat-number"
-                        style={{
-                          fontSize: '0.8rem',
-                          fontWeight: 700,
-                          color: 'var(--mochi-blue-ink)',
-                        }}
-                      >
-                        -฿{safeToSpend.plannedSavingsTarget.toLocaleString('th-TH')}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
               {/* 7-Column Clean Monthly Calendar Grid */}
               <div className="mochi-cal-wrap">
                 <div className="mochi-cal-weekdays">
@@ -1785,7 +1704,10 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                           }
                         }}
                         className={cellClass}
-                        aria-label={`วันที่ ${formatThaiDateAD(cell.date)}`}
+                        aria-label={bi(
+                          `วันที่ ${formatDate(cell.date)}`,
+                          `Date ${formatDate(cell.date)}`
+                        )}
                         aria-pressed={isSelected}
                       >
                         {/* Top row: Day number + Today pill + Quick Action Buttons */}
@@ -1793,7 +1715,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                           <span className="mochi-cal-day-badge-wrap">
                             <span className="mochi-cal-day-num">{cell.dayOfMonth}</span>
                             {cell.isToday && (
-                              <span className="mochi-cal-today-tag">วันนี้</span>
+                              <span className="mochi-cal-today-tag">{t('common.today')}</span>
                             )}
                           </span>
 
@@ -1801,8 +1723,11 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                             <button
                               type="button"
                               className="mochi-cal-quick-btn"
-                              title="เพิ่มแผนกิจกรรมด่วนในวันนี้"
-                              aria-label={`เพิ่มแผนด่วนวันที่ ${formatThaiDateAD(cell.date)}`}
+                              title={bi('เพิ่มแผนกิจกรรมด่วนในวันนี้', 'Quick add task for this day')}
+                              aria-label={bi(
+                                `เพิ่มแผนด่วนวันที่ ${formatDate(cell.date)}`,
+                                `Quick add task for ${formatDate(cell.date)}`
+                              )}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 SoundSynthesizer.playClickSound();
@@ -1818,8 +1743,14 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                             <button
                               type="button"
                               className="mochi-cal-quick-btn"
-                              title="ขยายดูรายละเอียดวันนี้ (หรือดับเบิลคลิก)"
-                              aria-label={`ขยายวันที่ ${formatThaiDateAD(cell.date)}`}
+                              title={bi(
+                                'ขยายดูรายละเอียดวันนี้ (หรือดับเบิลคลิก)',
+                                'Expand day details (or double-click)'
+                              )}
+                              aria-label={bi(
+                                `ขยายวันที่ ${formatDate(cell.date)}`,
+                                `Expand ${formatDate(cell.date)}`
+                              )}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 SoundSynthesizer.playClickSound();
@@ -1863,15 +1794,18 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                                   setInlineQuickTitle('');
                                 }
                               }}
-                              placeholder="เพิ่มแผนแล้วกด Enter..."
+                              placeholder={bi('เพิ่มแผนแล้วกด Enter...', 'Add task & press Enter...')}
                               maxLength={120}
-                              aria-label={`เพิ่มแผนด่วนสำหรับวันที่ ${formatThaiDateAD(cell.date)}`}
+                              aria-label={bi(
+                                `เพิ่มแผนด่วนสำหรับวันที่ ${formatDate(cell.date)}`,
+                                `Quick add task for ${formatDate(cell.date)}`
+                              )}
                             />
                             <button
                               type="submit"
                               className="mochi-cal-quick-btn"
                               disabled={isAddingInlineTask || !inlineQuickTitle.trim()}
-                              aria-label="บันทึกแผนด่วน"
+                              aria-label={bi('บันทึกแผนด่วน', 'Save quick task')}
                               style={{
                                 backgroundColor: 'var(--mochi-accent-fill)',
                                 borderColor: 'var(--mochi-accent-fill)',
@@ -1883,7 +1817,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                             <button
                               type="button"
                               className="mochi-cal-quick-btn"
-                              aria-label="ปิดช่องเพิ่มด่วน"
+                              aria-label={bi('ปิดช่องเพิ่มด่วน', 'Close quick add')}
                               onClick={() => {
                                 setInlineQuickAddDate(null);
                                 setInlineQuickTitle('');
@@ -1923,7 +1857,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                                   paddingLeft: '0.2rem',
                                 }}
                               >
-                                +{extraPillCount} รายการ
+                                +{extraPillCount} {bi('รายการ', 'more')}
                               </span>
                             )}
                           </div>
@@ -1933,11 +1867,11 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                         {cell.inCurrentMonth &&
                           (cell.hasOverdue ? (
                             <span className="mochi-cal-cashflow-chip is-expense">
-                              ค้างชำระ
+                              {bi('ค้างชำระ', 'Overdue')}
                             </span>
                           ) : hasUnpaidDue ? (
                             <span className="mochi-cal-cashflow-chip is-due">
-                              ครบกำหนดบิล
+                              {bi('ครบกำหนดบิล', 'Bill Due')}
                             </span>
                           ) : cell.actualOutflow > 0 ? (
                             <span className="mochi-cal-cashflow-chip is-expense">
@@ -2023,7 +1957,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
         <div ref={stickerDockRef} className="mochi-sticker-dock">
           <MochiStickerPackSheet
             selectedStickers={monthStickers.map((s) => s.stickerId)}
-            selectedDateLabel={formatThaiMonthAD(selectedMonth)}
+            selectedDateLabel={formatMonth(selectedMonth)}
             maxCount={MAX_MONTH_STICKERS}
             isPageScope
             onAddSticker={(stickerId) => handlePlaceMonthSticker(stickerId)}
@@ -2054,10 +1988,11 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
               <MochiSticker id="mochi_happy" size={28} decorative />
               <div>
                 <div style={{ fontSize: '1rem', fontWeight: 700, lineHeight: 1.2 }}>
-                  {formatThaiDateAD(expandedDate)}
+                  {formatDate(expandedDate)}
                 </div>
                 <div style={{ fontSize: '0.73rem', color: 'var(--mochi-ink-soft)', fontWeight: 500 }}>
-                  {formatRelativeThaiDate(expandedDate, todayStr)} · ตกแต่งสติกเกอร์อิสระ &amp; จัดการรายการวันนี้
+                  {formatRelativeDate(expandedDate, todayStr)} ·{' '}
+                  {bi('ตกแต่งสติกเกอร์อิสระ & จัดการรายการวันนี้', 'Decorate stickers & manage daily items')}
                 </div>
               </div>
             </div>
@@ -2092,7 +2027,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                   }
                 }}
                 onDrop={(e) => handleModalStageDrop(e, expandedDate)}
-                aria-label="กระดานตกแต่งสติกเกอร์ประจำวัน"
+                aria-label={bi('กระดานตกแต่งสติกเกอร์ประจำวัน', 'Daily sticker board')}
               >
                 <div
                   style={{
@@ -2109,7 +2044,10 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                     style={{ fontSize: '0.7rem' }}
                   >
                     <Sparkles size={11} />
-                    <span>กระดานสติกเกอร์ ({expandedPlacedStickers.length}/{MAX_PLACED_STICKERS_PER_DAY})</span>
+                    <span>
+                      {bi('กระดานสติกเกอร์', 'Sticker Board')} ({expandedPlacedStickers.length}/
+                      {MAX_PLACED_STICKERS_PER_DAY})
+                    </span>
                   </span>
                   {expandedPlacedStickers.length > 0 && (
                     <button
@@ -2121,7 +2059,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                       }}
                     >
                       <Trash2 size={12} />
-                      <span>ล้างทั้งหมด</span>
+                      <span>{bi('ล้างทั้งหมด', 'Clear All')}</span>
                     </button>
                   )}
                 </div>
@@ -2129,7 +2067,12 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                 {expandedPlacedStickers.length === 0 && (
                   <div className="mochi-day-stage-empty">
                     <MochiSticker id="sparkle" size={32} decorative />
-                    <span>แตะสติกเกอร์ด้านขวา หรือลากมาวางบนกระดานนี้ได้เลย ✨</span>
+                    <span>
+                      {bi(
+                        'แตะสติกเกอร์ด้านขวา หรือลากมาวางบนกระดานนี้ได้เลย ✨',
+                        'Tap a sticker on the right or drag it onto this board ✨'
+                      )}
+                    </span>
                   </div>
                 )}
 
@@ -2166,7 +2109,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                   onClick={() => setTaskModalDate(expandedDate)}
                 >
                   <Plus size={14} />
-                  <span>เพิ่มแผนละเอียด</span>
+                  <span>{bi('เพิ่มแผนละเอียด', 'Add Detailed Task')}</span>
                 </button>
                 <button
                   type="button"
@@ -2174,7 +2117,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                   onClick={() => openQuickAdd({ date: expandedDate })}
                 >
                   <Wallet size={14} />
-                  <span>ลงธุรกรรมวันนี้</span>
+                  <span>{bi('ลงธุรกรรมวันนี้', 'Log Transaction')}</span>
                 </button>
               </div>
 
@@ -2195,9 +2138,12 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                   className="mochi-input"
                   value={quickDayTaskTitle}
                   onChange={(e) => setQuickDayTaskTitle(e.target.value)}
-                  placeholder={`+ พิมพ์เพิ่มแผนวันที่ ${formatThaiDateAD(expandedDate)}...`}
+                  placeholder={bi(
+                    `+ พิมพ์เพิ่มแผนวันที่ ${formatDate(expandedDate)}...`,
+                    `+ Add task for ${formatDate(expandedDate)}...`
+                  )}
                   maxLength={120}
-                  aria-label="เพิ่มแผนกิจกรรมด่วนในหน้าต่างขยาย"
+                  aria-label={bi('เพิ่มแผนกิจกรรมด่วนในหน้าต่างขยาย', 'Quick add task in expanded day view')}
                 />
                 <button
                   type="submit"
@@ -2205,7 +2151,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                   disabled={isAddingDayTask || !quickDayTaskTitle.trim()}
                 >
                   <Plus size={14} />
-                  <span>เพิ่ม</span>
+                  <span>{t('common.add')}</span>
                 </button>
               </form>
 
@@ -2216,7 +2162,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
             <div style={{ minWidth: 0 }}>
               <MochiStickerPackSheet
                 selectedStickers={expandedPlacedStickers.map((s) => s.stickerId)}
-                selectedDateLabel={formatThaiDateAD(expandedDate)}
+                selectedDateLabel={formatDate(expandedDate)}
                 maxPerDay={MAX_PLACED_STICKERS_PER_DAY}
                 onAddSticker={(stickerId) =>
                   handlePlaceStickerOnDate(expandedDate, stickerId)

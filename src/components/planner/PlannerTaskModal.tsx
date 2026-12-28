@@ -17,6 +17,7 @@ import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { DateInput } from '../ui/DateInput';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { LifeCategory, PlannerTask, TaskPriority } from '../../types/planner';
 import { Category } from '../../types/category';
 import { getCategoryEmoji } from '../ui/CategoryIcon';
@@ -25,6 +26,7 @@ import { getTodayDateString } from '../../utils/dateUtils';
 export interface LifeCategoryMeta {
   key: LifeCategory;
   label: string;
+  labelEn: string;
   color: string;
   renderIcon: (size?: number) => React.ReactNode;
 }
@@ -33,42 +35,49 @@ export const LIFE_CATEGORY_META: Record<LifeCategory, LifeCategoryMeta> = {
   work: {
     key: 'work',
     label: 'งาน',
+    labelEn: 'Work',
     color: '#4f46e5',
     renderIcon: (size = 14) => <Briefcase size={size} />,
   },
   personal: {
     key: 'personal',
     label: 'ส่วนตัว',
+    labelEn: 'Personal',
     color: '#0284c7',
     renderIcon: (size = 14) => <User size={size} />,
   },
   health: {
     key: 'health',
     label: 'สุขภาพ',
+    labelEn: 'Health',
     color: '#059669',
     renderIcon: (size = 14) => <HeartPulse size={size} />,
   },
   errand: {
     key: 'errand',
     label: 'ธุระ/ซื้อของ',
+    labelEn: 'Errands',
     color: '#d97706',
     renderIcon: (size = 14) => <ShoppingBag size={size} />,
   },
   finance: {
     key: 'finance',
     label: 'การเงิน',
+    labelEn: 'Finance',
     color: '#7c3aed',
     renderIcon: (size = 14) => <Wallet size={size} />,
   },
   family: {
     key: 'family',
     label: 'ครอบครัว',
+    labelEn: 'Family',
     color: '#db2777',
     renderIcon: (size = 14) => <Users size={size} />,
   },
   other: {
     key: 'other',
     label: 'อื่นๆ',
+    labelEn: 'Other',
     color: '#64748b',
     renderIcon: (size = 14) => <MoreHorizontal size={size} />,
   },
@@ -86,23 +95,26 @@ export const LIFE_CATEGORY_LIST: LifeCategoryMeta[] = [
 
 export const TASK_PRIORITY_META: Record<
   TaskPriority,
-  { key: TaskPriority; label: string; color: string; bg: string }
+  { key: TaskPriority; label: string; labelEn: string; color: string; bg: string }
 > = {
   high: {
     key: 'high',
     label: 'สำคัญมาก',
+    labelEn: 'High',
     color: 'var(--color-expense)',
     bg: 'var(--color-expense-bg)',
   },
   medium: {
     key: 'medium',
     label: 'ปกติ',
+    labelEn: 'Medium',
     color: 'var(--color-primary)',
     bg: 'var(--color-primary-bg)',
   },
   low: {
     key: 'low',
     label: 'ทั่วไป',
+    labelEn: 'Low',
     color: 'var(--text-muted)',
     bg: 'var(--bg-surface-2)',
   },
@@ -132,6 +144,7 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
   onCreate,
   onUpdate,
 }) => {
+  const { isEn, t, bi, tCat } = useTranslation();
   const isEditing = Boolean(task);
 
   const [title, setTitle] = useState(task?.title ?? '');
@@ -153,12 +166,12 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
 
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      setErrorMsg('กรุณาระบุชื่อกิจกรรมหรือแผนงาน');
+      setErrorMsg(bi('กรุณาระบุชื่อกิจกรรมหรือแผนงาน', 'Please enter a task or activity title'));
       return;
     }
 
     if (!date) {
-      setErrorMsg('กรุณาระบุวันที่');
+      setErrorMsg(bi('กรุณาระบุวันที่', 'Please select a date'));
       return;
     }
 
@@ -166,7 +179,12 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
     if (estimatedCost.trim() !== '') {
       const val = Number.parseFloat(estimatedCost);
       if (!Number.isFinite(val) || val < 0) {
-        setErrorMsg('ค่าใช้จ่ายประมาณการต้องเป็นตัวเลขที่ไม่ติดลบ');
+        setErrorMsg(
+          bi(
+            'ค่าใช้จ่ายประมาณการต้องเป็นตัวเลขที่ไม่ติดลบ',
+            'Estimated cost must be a non-negative number'
+          )
+        );
         return;
       }
       if (val > 0) {
@@ -238,7 +256,8 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
           className="form-label"
           style={{ display: 'block', marginBottom: '0.35rem' }}
         >
-          ชื่อกิจกรรม / แผนงาน <span style={{ color: 'var(--color-expense)' }}>*</span>
+          {bi('ชื่อกิจกรรม / แผนงาน', 'Task / Activity Title')}{' '}
+          <span style={{ color: 'var(--color-expense)' }}>*</span>
         </label>
         <input
           id="planner-task-title"
@@ -246,7 +265,10 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
           required
           maxLength={120}
           autoFocus
-          placeholder="เช่น ประชุมทีม, ซื้อของเข้าบ้าน, ออกกำลังกาย, จ่ายค่าเน็ต"
+          placeholder={bi(
+            'เช่น ประชุมทีม, ซื้อของเข้าบ้าน, ออกกำลังกาย, จ่ายค่าเน็ต',
+            'e.g., Team meeting, Groceries, Workout, Pay internet bill'
+          )}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           className="input-field"
@@ -261,12 +283,12 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
             className="form-label"
             style={{ display: 'block', marginBottom: '0.35rem' }}
           >
-            วันที่ <span style={{ color: 'var(--color-expense)' }}>*</span>
+            {t('planner.taskDate')} <span style={{ color: 'var(--color-expense)' }}>*</span>
           </label>
           <DateInput
             id="planner-task-date"
             required
-            ariaLabel="วันที่แผนงาน"
+            ariaLabel={bi('วันที่แผนงาน', 'Task date')}
             value={date}
             onChange={setDate}
           />
@@ -282,7 +304,7 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
             }}
           >
             <label htmlFor="planner-task-time" className="form-label">
-              เวลา (ไม่บังคับ)
+              {bi('เวลา (ไม่บังคับ)', 'Time (optional)')}
             </label>
             {time && (
               <button
@@ -296,7 +318,7 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
                   color: 'var(--text-muted)',
                 }}
               >
-                <X size={12} /> ล้าง
+                <X size={12} /> {t('calculator.clear')}
               </button>
             )}
           </div>
@@ -313,7 +335,7 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
       {/* Life Category Pills */}
       <div>
         <span className="form-label" style={{ display: 'block', marginBottom: '0.4rem' }}>
-          หมวดกิจกรรมชีวิต
+          {bi('หมวดกิจกรรมชีวิต', 'Life Category')}
         </span>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
           {LIFE_CATEGORY_LIST.map((cat) => {
@@ -340,7 +362,7 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
                 }}
               >
                 {cat.renderIcon(13)}
-                <span>{cat.label}</span>
+                <span>{isEn ? cat.labelEn : cat.label}</span>
               </button>
             );
           })}
@@ -350,7 +372,7 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
       {/* Priority Pills */}
       <div>
         <span className="form-label" style={{ display: 'block', marginBottom: '0.4rem' }}>
-          ระดับความสำคัญ
+          {bi('ระดับความสำคัญ', 'Priority Level')}
         </span>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
           {(['high', 'medium', 'low'] as const).map((pKey) => {
@@ -372,7 +394,7 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                {meta.label}
+                {isEn ? meta.labelEn : meta.label}
               </button>
             );
           })}
@@ -397,14 +419,14 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
             className="form-label"
             style={{ display: 'block', marginBottom: '0.35rem' }}
           >
-            คาดว่ามีค่าใช้จ่าย (บาท)
+            {bi('คาดว่ามีค่าใช้จ่าย (บาท)', 'Estimated Cost (THB)')}
           </label>
           <input
             id="planner-task-cost"
             type="number"
             min="0"
             step="any"
-            placeholder="0 (ไม่มีค่าใช้จ่าย)"
+            placeholder={bi('0 (ไม่มีค่าใช้จ่าย)', '0 (no cost)')}
             value={estimatedCost}
             onChange={(e) => setEstimatedCost(e.target.value)}
             className="input-field stat-number"
@@ -417,7 +439,7 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
             className="form-label"
             style={{ display: 'block', marginBottom: '0.35rem' }}
           >
-            หมวดหมู่รายจ่าย (สำหรับลงบัญชี)
+            {bi('หมวดหมู่รายจ่าย (สำหรับลงบัญชี)', 'Expense Category (for logging)')}
           </label>
           <select
             id="planner-task-exp-cat"
@@ -425,10 +447,12 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
             onChange={(e) => setLinkedCategoryId(e.target.value)}
             className="input-field"
           >
-            <option value="">-- อัตโนมัติ (รายจ่ายทั่วไป) --</option>
+            <option value="">
+              {bi('-- อัตโนมัติ (รายจ่ายทั่วไป) --', '-- Auto (Miscellaneous) --')}
+            </option>
             {expenseCategories.map((c) => (
               <option key={c.id} value={c.id}>
-                {getCategoryEmoji(c.icon)} {c.name}
+                {getCategoryEmoji(c.icon)} {tCat(c)}
               </option>
             ))}
           </select>
@@ -442,13 +466,16 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
           className="form-label"
           style={{ display: 'block', marginBottom: '0.35rem' }}
         >
-          รายละเอียดเพิ่มเติม (ไม่บังคับ)
+          {bi('รายละเอียดเพิ่มเติม (ไม่บังคับ)', 'Additional Notes (optional)')}
         </label>
         <textarea
           id="planner-task-notes"
           rows={2}
           maxLength={255}
-          placeholder="เช่น สถานที่ นัดหมาย หรือรายการสิ่งของที่ต้องซื้อ"
+          placeholder={bi(
+            'เช่น สถานที่ นัดหมาย หรือรายการสิ่งของที่ต้องซื้อ',
+            'e.g., Location, meeting notes, or shopping list'
+          )}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           className="input-field"
@@ -467,7 +494,7 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
         }}
       >
         <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
-          ยกเลิก
+          {t('common.cancel')}
         </Button>
         <Button
           type="submit"
@@ -475,7 +502,7 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
           icon={<Save size={16} />}
           isLoading={isSubmitting}
         >
-          {isEditing ? 'บันทึกการแก้ไข' : 'เพิ่มแผนงาน'}
+          {isEditing ? bi('บันทึกการแก้ไข', 'Save Changes') : t('planner.addTask')}
         </Button>
       </div>
     </form>
@@ -489,6 +516,7 @@ export const PlannerTaskModal: React.FC<PlannerTaskModalProps> = ({
   defaultDate,
 }) => {
   const { categories, addPlannerTask, updatePlannerTask } = useFinance();
+  const { bi } = useTranslation();
   const expenseCategories = useMemo(
     () => categories.filter((c) => c.type === 'expense'),
     [categories]
@@ -517,7 +545,11 @@ export const PlannerTaskModal: React.FC<PlannerTaskModalProps> = ({
           >
             <CalendarCheck2 size={17} />
           </span>
-          <span>{task ? 'แก้ไขแผนชีวิตประจำวัน' : 'เพิ่มแผนชีวิตประจำวัน'}</span>
+          <span>
+            {task
+              ? bi('แก้ไขแผนชีวิตประจำวัน', 'Edit Daily Plan')
+              : bi('เพิ่มแผนชีวิตประจำวัน', 'Add Daily Plan')}
+          </span>
         </div>
       }
     >

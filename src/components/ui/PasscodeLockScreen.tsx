@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Eye, EyeOff, KeyRound, Lock, ShieldAlert } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { LoginResult } from '../../services/sync/CloudSyncService';
 import { Button } from './Button';
 import { MochiSticker } from '../planner/MochiStickers';
@@ -13,6 +14,7 @@ export interface PasscodeLockScreenProps {
 
 export const PasscodeLockScreen: React.FC<PasscodeLockScreenProps> = ({ onUnlock }) => {
   const { unlockWithPasscode, authStatus } = useFinance();
+  const { t, bi } = useTranslation();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -47,7 +49,9 @@ export const PasscodeLockScreen: React.FC<PasscodeLockScreenProps> = ({ onUnlock
 
     const trimmed = passcode.trim();
     if (!trimmed) {
-      setErrorMsg('กรุณากรอกรหัสผ่านก่อนดำเนินการต่อ');
+      setErrorMsg(
+        bi('กรุณากรอกรหัสผ่านก่อนดำเนินการต่อ', 'Please enter your passcode to continue')
+      );
       inputRef.current?.focus();
       return;
     }
@@ -68,9 +72,15 @@ export const PasscodeLockScreen: React.FC<PasscodeLockScreenProps> = ({ onUnlock
 
       if (res.status === 429 && typeof res.retryAfterSeconds === 'number' && res.retryAfterSeconds > 0) {
         setRetrySeconds(Math.ceil(res.retryAfterSeconds));
-        setErrorMsg(res.error || 'ลองรหัสผ่านผิดเกินจำนวนครั้งที่กำหนด กรุณารอสักครู่แล้วลองใหม่');
+        setErrorMsg(res.error || t('auth.tooManyAttempts'));
       } else {
-        setErrorMsg(res.error || 'รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
+        setErrorMsg(
+          res.error ||
+            bi(
+              'รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง',
+              'Incorrect passcode. Please try again.'
+            )
+        );
       }
 
       if (typeof res.remainingAttempts === 'number') {
@@ -166,7 +176,7 @@ export const PasscodeLockScreen: React.FC<PasscodeLockScreenProps> = ({ onUnlock
               marginBottom: '0.35rem',
             }}
           >
-            CPK Finance
+            TT Finance
           </h1>
           <p
             style={{
@@ -175,7 +185,10 @@ export const PasscodeLockScreen: React.FC<PasscodeLockScreenProps> = ({ onUnlock
               lineHeight: 1.5,
             }}
           >
-            กรุณากรอกรหัสผ่านเพื่อเข้าถึงข้อมูลการเงินและแผนชีวิตของคุณ
+            {bi(
+              'กรุณากรอกรหัสผ่านเพื่อเข้าถึงข้อมูลการเงินและแผนชีวิตของคุณ',
+              'Enter your passcode to access your finances and life planner'
+            )}
           </p>
         </div>
 
@@ -199,8 +212,11 @@ export const PasscodeLockScreen: React.FC<PasscodeLockScreenProps> = ({ onUnlock
           >
             <ShieldAlert size={16} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
             <span>
-              ระบบยืนยันตัวตนบนเซิร์ฟเวอร์ยังตั้งค่าไม่สมบูรณ์ กรุณาตรวจสอบค่าตัวแปรสภาพแวดล้อม{' '}
-              <code>APP_PASSCODE</code> และ <code>AUTH_SECRET</code>
+              {bi(
+                'ระบบยืนยันตัวตนบนเซิร์ฟเวอร์ยังตั้งค่าไม่สมบูรณ์ กรุณาตรวจสอบค่าตัวแปรสภาพแวดล้อม ',
+                'Server authentication is not fully configured. Please verify the environment variables '
+              )}
+              <code>APP_PASSCODE</code> {bi('และ', 'and')} <code>AUTH_SECRET</code>
             </span>
           </div>
         )}
@@ -209,7 +225,7 @@ export const PasscodeLockScreen: React.FC<PasscodeLockScreenProps> = ({ onUnlock
         <form onSubmit={handleSubmit} noValidate>
           <div className="form-group" style={{ marginBottom: '1rem' }}>
             <label htmlFor={inputId} className="form-label">
-              รหัสผ่าน (Passcode)
+              {bi('รหัสผ่าน (Passcode)', 'Passcode')}
             </label>
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
               <KeyRound
@@ -231,7 +247,7 @@ export const PasscodeLockScreen: React.FC<PasscodeLockScreenProps> = ({ onUnlock
                   setPasscode(e.target.value);
                   if (errorMsg && !isLockedOut) setErrorMsg(null);
                 }}
-                placeholder="กรอกรหัสผ่าน..."
+                placeholder={`${t('auth.passcodePlaceholder')}...`}
                 autoComplete="current-password"
                 disabled={isSubmitting || isLockedOut}
                 className="input-field"
@@ -244,7 +260,11 @@ export const PasscodeLockScreen: React.FC<PasscodeLockScreenProps> = ({ onUnlock
               <button
                 type="button"
                 onClick={() => setShowPasscode((prev) => !prev)}
-                aria-label={showPasscode ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                aria-label={
+                  showPasscode
+                    ? bi('ซ่อนรหัสผ่าน', 'Hide passcode')
+                    : bi('แสดงรหัสผ่าน', 'Show passcode')
+                }
                 className="icon-btn-ghost"
                 disabled={isSubmitting}
                 style={{
@@ -273,15 +293,21 @@ export const PasscodeLockScreen: React.FC<PasscodeLockScreenProps> = ({ onUnlock
                 marginBottom: '1rem',
               }}
             >
-              <div>{errorMsg || 'ลองรหัสผ่านผิดหลายครั้ง กรุณารอสักครู่'}</div>
+              <div>{errorMsg || t('auth.tooManyAttempts')}</div>
               {isLockedOut && (
                 <div style={{ marginTop: '0.25rem', fontWeight: 600 }} className="stat-number">
-                  สามารถลองใหม่ได้ในอีก {retrySeconds} วินาที
+                  {bi(
+                    `สามารถลองใหม่ได้ในอีก ${retrySeconds} วินาที`,
+                    `You can try again in ${retrySeconds}s`
+                  )}
                 </div>
               )}
               {!isLockedOut && remainingAttempts !== null && remainingAttempts > 0 && (
                 <div style={{ marginTop: '0.2rem', opacity: 0.9 }}>
-                  เหลือโอกาสลองอีก {remainingAttempts} ครั้ง
+                  {bi(
+                    `เหลือโอกาสลองอีก ${remainingAttempts} ครั้ง`,
+                    `${remainingAttempts} attempts remaining`
+                  )}
                 </div>
               )}
             </div>
@@ -298,10 +324,10 @@ export const PasscodeLockScreen: React.FC<PasscodeLockScreenProps> = ({ onUnlock
             style={{ width: '100%' }}
           >
             {isLockedOut
-              ? `รอปลดล็อก (${retrySeconds} วินาที)`
+              ? bi(`รอปลดล็อก (${retrySeconds} วินาที)`, `Locked (${retrySeconds}s)`)
               : isSubmitting
-                ? 'กำลังตรวจสอบ...'
-                : 'ปลดล็อกเข้าใช้งาน'}
+                ? t('auth.unlocking')
+                : bi('ปลดล็อกเข้าใช้งาน', 'Unlock Workspace')}
           </Button>
         </form>
 
@@ -313,7 +339,10 @@ export const PasscodeLockScreen: React.FC<PasscodeLockScreenProps> = ({ onUnlock
             color: 'var(--text-muted)',
           }}
         >
-          การเชื่อมต่อและเซสชันของคุณถูกป้องกันด้วยคุกกี้แบบเข้ารหัส
+          {bi(
+            'การเชื่อมต่อและเซสชันของคุณถูกป้องกันด้วยคุกกี้แบบเข้ารหัส',
+            'Your connection and session are protected with encrypted cookies'
+          )}
         </p>
       </div>
     </div>

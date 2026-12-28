@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { CashflowPlannerEngine } from '../../services/analytics/CashflowPlannerEngine';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { Modal } from '../ui/Modal';
@@ -38,13 +39,13 @@ import {
 } from '../../types/planner';
 import {
   addDays,
-  formatThaiDateAD,
   parseLocalDate,
   round2,
 } from '../../utils/dateUtils';
 
-const THAI_WEEKDAYS_SHORT = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'] as const;
-const THAI_MONTHS_SHORT = [
+const WEEKDAYS_SHORT_TH = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'] as const;
+const WEEKDAYS_SHORT_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const MONTHS_SHORT_TH = [
   'ม.ค.',
   'ก.พ.',
   'มี.ค.',
@@ -57,6 +58,20 @@ const THAI_MONTHS_SHORT = [
   'ต.ค.',
   'พ.ย.',
   'ธ.ค.',
+] as const;
+const MONTHS_SHORT_EN = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ] as const;
 
 function getTaskPillClass(lifeCategory?: LifeCategory): string {
@@ -83,10 +98,11 @@ function getCommitmentPillClass(item: PlannedCashflowItem): string {
   return 'mochi-pill-butter';
 }
 
-function formatShortDayMonth(dateStr: string): string {
+function formatShortDayMonth(dateStr: string, isEn: boolean): string {
   const monthIdx = Number.parseInt(dateStr.slice(5, 7), 10) - 1;
   const dayNum = Number.parseInt(dateStr.slice(8, 10), 10);
-  return `${dayNum} ${THAI_MONTHS_SHORT[monthIdx] ?? ''}`;
+  const months = isEn ? MONTHS_SHORT_EN : MONTHS_SHORT_TH;
+  return isEn ? `${months[monthIdx] ?? ''} ${dayNum}` : `${dayNum} ${months[monthIdx] ?? ''}`;
 }
 
 export interface WeeklyMochiSpreadProps {
@@ -114,6 +130,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
     addTransaction,
     recordDebtPayment,
   } = useFinance();
+  const { isEn, t, bi, formatDate } = useTranslation();
 
   const [weekAnchorDate, setWeekAnchorDate] = useState<string>(todayStr);
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
@@ -142,10 +159,10 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
     const firstYear = first.slice(0, 4);
     const lastYear = last.slice(0, 4);
     if (firstYear === lastYear) {
-      return `${formatShortDayMonth(first)} – ${formatShortDayMonth(last)} ${lastYear}`;
+      return `${formatShortDayMonth(first, isEn)} – ${formatShortDayMonth(last, isEn)} ${lastYear}`;
     }
-    return `${formatThaiDateAD(first)} – ${formatThaiDateAD(last)}`;
-  }, [weekDates]);
+    return `${formatDate(first)} – ${formatDate(last)}`;
+  }, [weekDates, isEn, formatDate]);
 
   const isCurrentWeek = weekDates.includes(todayStr);
 
@@ -296,7 +313,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <h2 className="mochi-page-title" style={{ margin: 0 }}>
-                  แผนรายสัปดาห์
+                  {bi('แผนรายสัปดาห์', 'Weekly Planner')}
                 </h2>
                 <span className="mochi-page-year-pill">{weekRangeLabel}</span>
               </div>
@@ -307,16 +324,17 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                   color: 'var(--mochi-ink-soft)',
                 }}
               >
-                เสร็จแล้ว {weeklySummary.completedTasks}/{weeklySummary.totalTasks} แผน · ใช้จ่ายจริงในสัปดาห์{' '}
+                {bi('เสร็จแล้ว', 'Done')} {weeklySummary.completedTasks}/{weeklySummary.totalTasks}{' '}
+                {bi('แผน', 'tasks')} · {bi('ใช้จ่ายจริงในสัปดาห์', 'Actual spend')}{' '}
                 <strong style={{ color: 'var(--mochi-expense)' }}>
                   ฿{weeklySummary.totalActualExpense.toLocaleString('th-TH')}
                 </strong>
                 {weeklySummary.unpaidCommitments > 0 && (
                   <>
                     {' '}
-                    · บิลรอจ่าย{' '}
+                    · {bi('บิลรอจ่าย', 'Due bills')}{' '}
                     <strong style={{ color: 'var(--mochi-warning)' }}>
-                      {weeklySummary.unpaidCommitments} รายการ
+                      {weeklySummary.unpaidCommitments} {t('common.items')}
                     </strong>
                   </>
                 )}
@@ -329,10 +347,17 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
               type="button"
               className="mochi-btn mochi-btn-sm"
               onClick={handleToggleWeekStart}
-              title="สลับวันเริ่มต้นสัปดาห์ระหว่างวันจันทร์และวันอาทิตย์"
+              title={bi(
+                'สลับวันเริ่มต้นสัปดาห์ระหว่างวันจันทร์และวันอาทิตย์',
+                'Switch week start between Monday and Sunday'
+              )}
             >
               <CalendarDays size={13} />
-              <span>{weekStartsOnMonday ? 'เริ่ม จ.' : 'เริ่ม อา.'}</span>
+              <span>
+                {weekStartsOnMonday
+                  ? bi('เริ่ม จ.', 'Start Mon')
+                  : bi('เริ่ม อา.', 'Start Sun')}
+              </span>
             </button>
 
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
@@ -343,10 +368,10 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                   SoundSynthesizer.playClickSound();
                   setWeekAnchorDate((prev) => addDays(prev, -7));
                 }}
-                aria-label="สัปดาห์ก่อนหน้า"
+                aria-label={bi('สัปดาห์ก่อนหน้า', 'Previous week')}
               >
                 <ChevronLeft size={14} />
-                <span>สัปดาห์ก่อน</span>
+                <span>{bi('สัปดาห์ก่อน', 'Prev')}</span>
               </button>
 
               <button
@@ -358,7 +383,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                   setSelectedDate(todayStr);
                 }}
               >
-                สัปดาห์นี้
+                {bi('สัปดาห์นี้', 'This Week')}
               </button>
 
               <button
@@ -368,9 +393,9 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                   SoundSynthesizer.playClickSound();
                   setWeekAnchorDate((prev) => addDays(prev, 7));
                 }}
-                aria-label="สัปดาห์ถัดไป"
+                aria-label={bi('สัปดาห์ถัดไป', 'Next week')}
               >
-                <span>สัปดาห์ถัดไป</span>
+                <span>{bi('สัปดาห์ถัดไป', 'Next')}</span>
                 <ChevronRight size={14} />
               </button>
             </div>
@@ -381,7 +406,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
         <div className="mochi-weekly-grid">
           {weekDates.map((dateStr) => {
             const parsed = parseLocalDate(dateStr);
-            const weekdayShort = THAI_WEEKDAYS_SHORT[parsed.getDay()];
+            const weekdayShort = (isEn ? WEEKDAYS_SHORT_EN : WEEKDAYS_SHORT_TH)[parsed.getDay()];
             const isWeekend = parsed.getDay() === 0 || parsed.getDay() === 6;
             const isToday = dateStr === todayStr;
             const isSelected = dateStr === selectedDate;
@@ -438,7 +463,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                           fontVariantNumeric: 'tabular-nums',
                         }}
                       >
-                        {formatShortDayMonth(dateStr)}
+                        {formatShortDayMonth(dateStr, isEn)}
                       </span>
                     </div>
                     {isToday && (
@@ -446,7 +471,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                         className="mochi-pill mochi-pill-pink"
                         style={{ marginTop: '0.2rem', fontSize: '0.62rem' }}
                       >
-                        วันนี้ ✿
+                        {bi('วันนี้ ✿', 'Today ✿')}
                       </span>
                     )}
                   </div>
@@ -460,8 +485,14 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                       SoundSynthesizer.playClickSound();
                       setStickerModalDate(dateStr);
                     }}
-                    title={`แปะสติกเกอร์วันที่ ${formatShortDayMonth(dateStr)}`}
-                    aria-label={`แปะสติกเกอร์วันที่ ${formatThaiDateAD(dateStr)}`}
+                    title={bi(
+                      `แปะสติกเกอร์วันที่ ${formatShortDayMonth(dateStr, false)}`,
+                      `Add stickers for ${formatShortDayMonth(dateStr, true)}`
+                    )}
+                    aria-label={bi(
+                      `แปะสติกเกอร์วันที่ ${formatDate(dateStr)}`,
+                      `Add stickers for ${formatDate(dateStr)}`
+                    )}
                   >
                     <SmilePlus size={14} />
                   </button>
@@ -487,7 +518,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                           setStickerModalDate(dateStr);
                           setSelectedStickerId(st.instanceId);
                         }}
-                        title="แตะเพื่อปรับสติกเกอร์วันนี้"
+                        title={bi('แตะเพื่อปรับสติกเกอร์วันนี้', 'Tap to edit stickers for this day')}
                         style={{
                           background: 'transparent',
                           border: 'none',
@@ -509,6 +540,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                   {dayTasks.map((task) => {
                     const pillClass = getTaskPillClass(task.lifeCategory);
                     const catMeta = LIFE_CATEGORY_META[task.lifeCategory];
+                    const catLabel = catMeta ? (isEn ? catMeta.labelEn : catMeta.label) : '';
                     return (
                       <div
                         key={task.id}
@@ -526,7 +558,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                           type="button"
                           role="checkbox"
                           aria-checked={task.isCompleted}
-                          aria-label={`สลับสถานะ ${task.title}`}
+                          aria-label={bi(`สลับสถานะ ${task.title}`, `Toggle ${task.title}`)}
                           className="mochi-priority-check"
                           style={{
                             width: '16px',
@@ -559,7 +591,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                               whiteSpace: 'normal',
                               wordBreak: 'break-word',
                             }}
-                            title={`${catMeta?.label ?? ''} · ${task.title}`}
+                            title={`${catLabel} · ${task.title}`}
                           >
                             {task.time && (
                               <span
@@ -587,7 +619,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                                 fontVariantNumeric: 'tabular-nums',
                               }}
                             >
-                              คาดใช้ ฿{task.estimatedCost.toLocaleString('th-TH')}
+                              {bi('คาดใช้', 'Est.')} ฿{task.estimatedCost.toLocaleString('th-TH')}
                             </div>
                           )}
                         </div>
@@ -667,7 +699,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                               }}
                             >
                               <CheckCircle2 size={10} />
-                              {isInflow ? 'รับแล้ว' : 'จ่ายแล้ว'}
+                              {isInflow ? bi('รับแล้ว', 'Received') : bi('จ่ายแล้ว', 'Paid')}
                             </span>
                           ) : (
                             <button
@@ -684,7 +716,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                                 borderRadius: '999px',
                               }}
                             >
-                              {isInflow ? 'รับแล้ว' : 'จ่ายแล้ว'}
+                              {isInflow ? bi('รับแล้ว', 'Mark Received') : bi('จ่ายแล้ว', 'Mark Paid')}
                             </button>
                           )}
                         </div>
@@ -705,7 +737,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                         color: 'var(--mochi-ink-muted)',
                       }}
                     >
-                      วันสบายๆ ไม่มีรายการ
+                      {bi('วันสบายๆ ไม่มีรายการ', 'Clear day, no items')}
                     </div>
                   )}
 
@@ -732,7 +764,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                             setQuickAddTitle('');
                           }
                         }}
-                        placeholder="ชื่อแผนใหม่..."
+                        placeholder={bi('ชื่อแผนใหม่...', 'New task...')}
                         maxLength={120}
                         className="mochi-input"
                         style={{ padding: '0.32rem 0.5rem', fontSize: '0.75rem' }}
@@ -744,7 +776,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                           className="mochi-btn mochi-btn-primary mochi-btn-sm"
                           style={{ flex: 1, padding: '0.24rem 0.45rem', fontSize: '0.7rem' }}
                         >
-                          เพิ่ม
+                          {t('common.add')}
                         </button>
                         <button
                           type="button"
@@ -754,7 +786,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                             setQuickAddDate(null);
                             setQuickAddTitle('');
                           }}
-                          aria-label="ยกเลิก"
+                          aria-label={t('common.cancel')}
                         >
                           <X size={12} />
                         </button>
@@ -786,14 +818,20 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                         }}
                       >
                         <Plus size={12} />
-                        <span>เพิ่ม...</span>
+                        <span>{bi('เพิ่ม...', 'Add...')}</span>
                       </button>
                       <button
                         type="button"
                         className="mochi-icon-btn"
                         style={{ width: '26px', height: '26px' }}
-                        title="เพิ่มแบบละเอียด (พร้อมเวลา/ค่าใช้จ่าย)"
-                        aria-label={`เพิ่มแผนละเอียดวันที่ ${formatThaiDateAD(dateStr)}`}
+                        title={bi(
+                          'เพิ่มแบบละเอียด (พร้อมเวลา/ค่าใช้จ่าย)',
+                          'Add detailed task (with time/cost)'
+                        )}
+                        aria-label={bi(
+                          `เพิ่มแผนละเอียดวันที่ ${formatDate(dateStr)}`,
+                          `Add detailed task for ${formatDate(dateStr)}`
+                        )}
                         onClick={(e) => {
                           e.stopPropagation();
                           setTaskModalDate(dateStr);
@@ -808,7 +846,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                 {/* Column Footer: Actual Spend / Inflow Summary */}
                 <div className="mochi-weekly-col-footer">
                   <span style={{ color: 'var(--mochi-ink-muted)', fontSize: '0.67rem' }}>
-                    ใช้จริง
+                    {bi('ใช้จริง', 'Actual')}
                   </span>
                   <span
                     style={{
@@ -846,8 +884,8 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <MochiSticker id="sparkle" size={24} decorative />
             <span>
-              สติกเกอร์ประจำวัน{' '}
-              {stickerModalDate ? formatThaiDateAD(stickerModalDate) : ''}
+              {bi('สติกเกอร์ประจำวัน', 'Daily Stickers')}{' '}
+              {stickerModalDate ? formatDate(stickerModalDate) : ''}
             </span>
           </div>
         }
@@ -887,7 +925,12 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
               {activePlacedStickers.length === 0 && (
                 <div className="mochi-day-stage-empty">
                   <MochiSticker id="sparkle" size={28} decorative />
-                  <span>แตะหรือลากสติกเกอร์ด้านล่างมาวางบนกระดานนี้ได้เลย ✨</span>
+                  <span>
+                    {bi(
+                      'แตะหรือลากสติกเกอร์ด้านล่างมาวางบนกระดานนี้ได้เลย ✨',
+                      'Tap or drag stickers below onto this board ✨'
+                    )}
+                  </span>
                 </div>
               )}
               <InteractiveStickerLayer
@@ -903,7 +946,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
 
             <MochiStickerPackSheet
               selectedStickers={activePlacedStickers.map((s) => s.stickerId)}
-              selectedDateLabel={formatThaiDateAD(stickerModalDate)}
+              selectedDateLabel={formatDate(stickerModalDate)}
               maxPerDay={MAX_PLACED_STICKERS_PER_DAY}
               onAddSticker={(sid) => handleAddSticker(stickerModalDate, sid)}
               onClearDay={() => handleClearStickers(stickerModalDate)}
