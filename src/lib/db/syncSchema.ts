@@ -38,6 +38,13 @@ export const SyncCategorySchema = z.object({
 });
 export type SyncCategory = z.infer<typeof SyncCategorySchema>;
 
+export const SyncTransferKindSchema = z.enum([
+  'book_transfer',
+  'savings_deposit',
+  'savings_withdraw',
+]);
+export type SyncTransferKind = z.infer<typeof SyncTransferKindSchema>;
+
 export const SyncTransactionSchema = z.object({
   id: z.string().min(1).max(128),
   type: SyncTransactionTypeSchema,
@@ -46,6 +53,8 @@ export const SyncTransactionSchema = z.object({
   categoryId: z.string().min(1).max(128),
   description: z.string().max(255).default(''),
   bookId: z.string().min(1).max(128).optional(),
+  transferGroupId: z.string().min(1).max(128).optional(),
+  transferKind: SyncTransferKindSchema.optional(),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
 });

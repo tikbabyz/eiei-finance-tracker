@@ -343,6 +343,46 @@ export const TransactionTable: React.FC = () => {
               >
                 {catName}
               </span>
+              {tx.transferKind === 'book_transfer' && (
+                <span
+                  data-testid={`tx-transfer-badge-${tx.id}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.2rem',
+                    padding: '0.06rem 0.42rem',
+                    borderRadius: 'var(--radius-pill)',
+                    fontSize: '0.67rem',
+                    fontWeight: 700,
+                    backgroundColor: 'var(--color-info-bg)',
+                    border: '1px solid var(--color-info-border)',
+                    color: 'var(--color-info)',
+                  }}
+                >
+                  ⇄ {bi('โอนสมุด', 'Transfer')}
+                </span>
+              )}
+              {(tx.transferKind === 'savings_deposit' || tx.transferKind === 'savings_withdraw') && (
+                <span
+                  data-testid={`tx-savings-badge-${tx.id}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.2rem',
+                    padding: '0.06rem 0.42rem',
+                    borderRadius: 'var(--radius-pill)',
+                    fontSize: '0.67rem',
+                    fontWeight: 700,
+                    backgroundColor: 'var(--color-income-bg)',
+                    border: '1px solid var(--color-income-border)',
+                    color: 'var(--color-income)',
+                  }}
+                >
+                  {tx.transferKind === 'savings_deposit'
+                    ? bi('ออมเงิน', 'Savings')
+                    : bi('ถอนออม', 'From Savings')}
+                </span>
+              )}
               {book && (
                 <span
                   data-testid={`tx-book-badge-${tx.id}`}

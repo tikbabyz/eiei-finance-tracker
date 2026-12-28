@@ -20,6 +20,12 @@ export const AccountBookSchema = z.object({
     .min(1, 'กรุณาเลือกไอคอนสมุดบัญชี')
     .max(40, 'ชื่อไอคอนต้องไม่เกิน 40 ตัวอักษร'),
   color: HexColorSchema,
+  openingBalance: z
+    .number()
+    .finite()
+    .min(-999999999.99)
+    .max(999999999.99)
+    .optional(),
   isDefault: z.boolean().default(false),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -39,6 +45,12 @@ const BookFieldsBaseSchema = z.object({
     .min(1, 'กรุณาเลือกไอคอนสมุดบัญชี')
     .max(40, 'ชื่อไอคอนต้องไม่เกิน 40 ตัวอักษร'),
   color: HexColorSchema,
+  openingBalance: z
+    .number()
+    .finite()
+    .min(-999999999.99)
+    .max(999999999.99)
+    .optional(),
 });
 
 export const CreateBookDTOSchema = BookFieldsBaseSchema;
@@ -53,6 +65,7 @@ export function createDefaultBook(now: string = new Date().toISOString()): Accou
     name: 'สมุดหลัก',
     icon: 'BookOpen',
     color: '#e8729a',
+    openingBalance: 0,
     isDefault: true,
     createdAt: now,
     updatedAt: now,

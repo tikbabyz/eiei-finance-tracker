@@ -108,7 +108,7 @@ export interface AuthStatus {
 }
 
 export interface QuickAddPreset {
-  mode?: 'expense' | 'income' | 'debt';
+  mode?: 'expense' | 'income' | 'transfer' | 'debt';
   type?: TransactionType;
   amount?: number;
   categoryId?: string;
@@ -116,8 +116,29 @@ export interface QuickAddPreset {
   description?: string;
   linkedTaskId?: string;
   bookId?: string;
+  toBookId?: string;
   debtId?: string;
   editTransaction?: Transaction;
+}
+
+export interface BookTransferDTO {
+  fromBookId: string;
+  toBookId: string;
+  amount: number;
+  date: string;
+  description?: string;
+}
+
+export interface SavingsDepositOptions {
+  deductFromBook?: boolean;
+  bookId?: string;
+  date?: string;
+}
+
+export interface SavingsWithdrawOptions {
+  refundToBook?: boolean;
+  bookId?: string;
+  date?: string;
 }
 
 export interface FinanceContextType {
@@ -192,6 +213,7 @@ export interface FinanceContextType {
   addTransaction: (dto: CreateTransactionDTO) => Promise<boolean>;
   updateTransaction: (id: string, dto: UpdateTransactionDTO) => Promise<boolean>;
   deleteTransaction: (id: string) => Promise<boolean>;
+  transferBetweenBooks: (dto: BookTransferDTO) => Promise<boolean>;
 
   // Category Actions
   addCategory: (dto: CreateCategoryDTO) => Promise<boolean>;
@@ -207,8 +229,16 @@ export interface FinanceContextType {
   addSavingsGoal: (dto: CreateSavingsGoalDTO) => Promise<boolean>;
   updateSavingsGoal: (id: string, dto: UpdateSavingsGoalDTO) => Promise<boolean>;
   deleteSavingsGoal: (id: string) => Promise<boolean>;
-  depositSavingsGoal: (id: string, amount: number) => Promise<boolean>;
-  withdrawSavingsGoal: (id: string, amount: number) => Promise<boolean>;
+  depositSavingsGoal: (
+    id: string,
+    amount: number,
+    options?: SavingsDepositOptions
+  ) => Promise<boolean>;
+  withdrawSavingsGoal: (
+    id: string,
+    amount: number,
+    options?: SavingsWithdrawOptions
+  ) => Promise<boolean>;
 
   // Debt Actions
   addDebt: (dto: CreateDebtDTO) => Promise<boolean>;
@@ -1148,12 +1178,53 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [addToast, scheduleCloudPush]
   );
 
+  const transferBetweenBooks = useCallback(
+    async (dto: BookTransferDTO): Promise<boolean> => {
+      const fromBook = books.find((b) => b.id === dto.fromBookId);
+      const toBook = books.find((b) => b.id === dto.toBookId);
+      const fromLabel = fromBook?.name ?? 'สมุดต้นทาง';
+      const toLabel = toBook?.name ?? 'สมุดปลายทาง';
+      const noteSuffix = dto.description?.trim() ? ` (${dto.description.trim()})` : '';
+
+      const result = TransactionRepository.createTransferPair({
+        fromBookId: dto.fromBookId,
+        toBookId: dto.toBookId,
+        amount: dto.amount,
+        date: dto.date,
+        fromDescription: `โอนไป ${toLabel}${noteSuffix}`,
+        toDescription: `รับโอนจาก ${fromLabel}${noteSuffix}`,
+      });
+
+      if (result.success) {
+        setTransactions(TransactionRepository.getAll());
+        addToast(
+          `โอนเงิน ฿${round2(dto.amount).toLocaleString()} จาก "${fromLabel}" → "${toLabel}" สำเร็จ`,
+          'success'
+        );
+        scheduleCloudPush();
+        return true;
+      }
+
+      addToast(result.error.message, 'error', 5000);
+      return false;
+    },
+    [books, addToast, scheduleCloudPush]
+  );
+
   const deleteTransaction = useCallback(
     async (id: string): Promise<boolean> => {
+      const existing = TransactionRepository.getById(id);
+      const isTransferPair =
+        existing?.transferKind === 'book_transfer' && Boolean(existing.transferGroupId);
       const result = TransactionRepository.delete(id);
       if (result.success) {
         setTransactions(TransactionRepository.getAll());
-        addToast('ลบรายการเรียบร้อยแล้ว', 'info');
+        addToast(
+          isTransferPair
+            ? 'ลบรายการโอนระหว่างสมุดครบทั้ง 2 ฝั่งเรียบร้อยแล้ว'
+            : 'ลบรายการเรียบร้อยแล้ว',
+          'info'
+        );
         scheduleCloudPush();
         return true;
       }
@@ -1313,33 +1384,97 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const depositSavingsGoal = useCallback(
-    async (id: string, amount: number): Promise<boolean> => {
+    async (
+      id: string,
+      amount: number,
+      options?: SavingsDepositOptions
+    ): Promise<boolean> => {
       const result = SavingsGoalRepository.deposit(id, amount);
       if (result.success) {
         setSavingsGoals(SavingsGoalRepository.getAll());
-        addToast(`ฝากเงินเข้าเป้าหมายสำเร็จ +${amount.toLocaleString()} ฿`, 'success');
+
+        let deductedBookLabel = '';
+        if (options?.deductFromBook) {
+          const targetBookId =
+            options.bookId && books.some((b) => b.id === options.bookId)
+              ? options.bookId
+              : activeBookId !== 'all'
+                ? activeBookId
+                : DEFAULT_BOOK_ID;
+          const targetBook = books.find((b) => b.id === targetBookId);
+          const txRes = TransactionRepository.create({
+            type: 'expense',
+            amount: round2(amount),
+            date: options.date || getTodayDateString(),
+            categoryId: 'cat-exp-savings',
+            description: `ฝากออม: ${result.data.name}`,
+            bookId: targetBookId,
+            transferKind: 'savings_deposit',
+          });
+          if (txRes.success) {
+            setTransactions(TransactionRepository.getAll());
+            deductedBookLabel = targetBook ? ` (หักจาก ${targetBook.name})` : '';
+          }
+        }
+
+        addToast(
+          `ฝากเงินเข้าเป้าหมายสำเร็จ +${round2(amount).toLocaleString()} ฿${deductedBookLabel}`,
+          'success'
+        );
         scheduleCloudPush();
         return true;
       }
       addToast(result.error.message, 'error', 5000);
       return false;
     },
-    [addToast, scheduleCloudPush]
+    [activeBookId, books, addToast, scheduleCloudPush]
   );
 
   const withdrawSavingsGoal = useCallback(
-    async (id: string, amount: number): Promise<boolean> => {
+    async (
+      id: string,
+      amount: number,
+      options?: SavingsWithdrawOptions
+    ): Promise<boolean> => {
       const result = SavingsGoalRepository.withdraw(id, amount);
       if (result.success) {
         setSavingsGoals(SavingsGoalRepository.getAll());
-        addToast(`ถอนเงินจากเป้าหมายสำเร็จ -${amount.toLocaleString()} ฿`, 'info');
+
+        let refundedBookLabel = '';
+        if (options?.refundToBook) {
+          const targetBookId =
+            options.bookId && books.some((b) => b.id === options.bookId)
+              ? options.bookId
+              : activeBookId !== 'all'
+                ? activeBookId
+                : DEFAULT_BOOK_ID;
+          const targetBook = books.find((b) => b.id === targetBookId);
+          const txRes = TransactionRepository.create({
+            type: 'income',
+            amount: round2(amount),
+            date: options.date || getTodayDateString(),
+            categoryId: 'cat-inc-other',
+            description: `ถอนออม: ${result.data.name}`,
+            bookId: targetBookId,
+            transferKind: 'savings_withdraw',
+          });
+          if (txRes.success) {
+            setTransactions(TransactionRepository.getAll());
+            refundedBookLabel = targetBook ? ` (คืนเข้า ${targetBook.name})` : '';
+          }
+        }
+
+        addToast(
+          `ถอนเงินจากเป้าหมายสำเร็จ -${round2(amount).toLocaleString()} ฿${refundedBookLabel}`,
+          'info'
+        );
         scheduleCloudPush();
         return true;
       }
       addToast(result.error.message, 'error', 5000);
       return false;
     },
-    [addToast, scheduleCloudPush]
+    [activeBookId, books, addToast, scheduleCloudPush]
   );
 
   // 12. Debt Actions
@@ -2381,6 +2516,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         addTransaction,
         updateTransaction,
         deleteTransaction,
+        transferBetweenBooks,
         addCategory,
         updateCategory,
         deleteCategory,

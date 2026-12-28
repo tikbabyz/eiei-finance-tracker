@@ -25,11 +25,15 @@ CREATE TABLE IF NOT EXISTS cpk_transactions (
   category_id TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   book_id TEXT NOT NULL DEFAULT 'book-default',
+  transfer_group_id TEXT,
+  transfer_kind TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
 
 ALTER TABLE cpk_transactions ADD COLUMN IF NOT EXISTS book_id TEXT NOT NULL DEFAULT 'book-default';
+ALTER TABLE cpk_transactions ADD COLUMN IF NOT EXISTS transfer_group_id TEXT;
+ALTER TABLE cpk_transactions ADD COLUMN IF NOT EXISTS transfer_kind TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_cpk_transactions_date
   ON cpk_transactions (date DESC);

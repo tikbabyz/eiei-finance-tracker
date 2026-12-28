@@ -71,6 +71,27 @@ export class CategoryRepository {
       this.initializeDefaults();
       return DEFAULT_CATEGORIES.map((c) => ({ ...c }));
     }
+
+    // Gently seed newly introduced system categories (e.g. Savings & Transfer) without altering existing user data
+    const existingIds = new Set(list.map((c) => c.id));
+    const missingNewSystem = DEFAULT_CATEGORIES.filter(
+      (c) =>
+        (c.id === 'cat-exp-savings' ||
+          c.id === 'cat-exp-transfer' ||
+          c.id === 'cat-inc-transfer') &&
+        !existingIds.has(c.id)
+    );
+
+    if (missingNewSystem.length > 0) {
+      const merged = [...list, ...missingNewSystem.map((c) => ({ ...c }))].map((c) =>
+        this.normalizeCategory(c)
+      );
+      if (StorageService.isAvailable()) {
+        StorageService.setItem(STORAGE_KEYS.CATEGORIES, merged);
+      }
+      return merged;
+    }
+
     return list.map((c) => this.normalizeCategory(c));
   }
 

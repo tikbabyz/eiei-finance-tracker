@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { PlusCircle, MinusCircle, Sparkles, CheckCircle2 } from 'lucide-react';
+import { BookOpen, PlusCircle, MinusCircle, Sparkles, CheckCircle2 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { SavingsGoal } from '../../types/savingsGoal';
+import { DEFAULT_BOOK_ID } from '../../types/book';
 import { useFinance } from '../../context/FinanceContext';
 import { CategoryIcon } from '../ui/CategoryIcon';
+import { calculateBookCurrentBalance } from '../../services/analytics/WalletBalanceEngine';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { ConfettiEffect } from '../ui/ConfettiEffect';
 import { useTranslation } from '../../i18n/useTranslation';
@@ -16,6 +18,7 @@ export interface SavingsDepositModalProps {
   onClose: () => void;
   goal: SavingsGoal | null;
   mode: 'deposit' | 'withdraw';
+  initialAmount?: number;
 }
 
 const QUICK_AMOUNTS = [100, 500, 1000, 2000, 5000] as const;
@@ -23,6 +26,7 @@ const QUICK_AMOUNTS = [100, 500, 1000, 2000, 5000] as const;
 interface SavingsDepositFormProps {
   goal: SavingsGoal;
   mode: 'deposit' | 'withdraw';
+  initialAmount?: number;
   onClose: () => void;
   onDeposit: ReturnType<typeof useFinance>['depositSavingsGoal'];
   onWithdraw: ReturnType<typeof useFinance>['withdrawSavingsGoal'];
@@ -32,14 +36,25 @@ interface SavingsDepositFormProps {
 const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
   goal,
   mode,
+  initialAmount,
   onClose,
   onDeposit,
   onWithdraw,
   onTriggerConfetti,
 }) => {
-  const { bi, locale } = useTranslation();
+  const { books, activeBookId, transactions } = useFinance();
+  const { bi, locale, tBook } = useTranslation();
   const numLocale = locale === 'en' ? 'en-US' : 'th-TH';
-  const [amount, setAmount] = useState<string>('');
+  const [amount, setAmount] = useState<string>(() =>
+    initialAmount && initialAmount > 0 ? String(initialAmount) : ''
+  );
+  const [linkToBook, setLinkToBook] = useState<boolean>(true);
+  const [selectedBookId, setSelectedBookId] = useState<string>(() => {
+    if (activeBookId !== 'all' && books.some((b) => b.id === activeBookId)) {
+      return activeBookId;
+    }
+    return books[0]?.id ?? DEFAULT_BOOK_ID;
+  });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [celebrationInfo, setCelebrationInfo] = useState<{
@@ -98,7 +113,10 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
     setIsSubmitting(true);
     try {
       if (isDeposit) {
-        const success = await onDeposit(goal.id, val);
+        const success = await onDeposit(goal.id, val, {
+          deductFromBook: linkToBook,
+          bookId: selectedBookId,
+        });
         if (success) {
           const nextBalance = current + val;
           const reachedTarget = nextBalance >= target;
@@ -120,7 +138,10 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
           }, 1300);
         }
       } else {
-        const success = await onWithdraw(goal.id, val);
+        const success = await onWithdraw(goal.id, val, {
+          refundToBook: linkToBook,
+          bookId: selectedBookId,
+        });
         if (success) {
           SoundSynthesizer.playClickSound();
           onClose();
@@ -327,6 +348,91 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
         </div>
       </div>
 
+      {/* Deduct / Refund Spending Book Link */}
+      <div
+        style={{
+          padding: '0.72rem 0.85rem',
+          borderRadius: 'var(--radius-md)',
+          backgroundColor: 'var(--surface-2)',
+          border: '1px solid var(--border-subtle)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.55rem',
+        }}
+      >
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.55rem',
+            cursor: 'pointer',
+            fontSize: '0.84rem',
+            fontWeight: 600,
+            color: 'var(--text-primary)',
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={linkToBook}
+            onChange={(e) => {
+              SoundSynthesizer.playClickSound();
+              setLinkToBook(e.target.checked);
+            }}
+            style={{ width: '16px', height: '16px', accentColor: 'var(--accent-primary)' }}
+          />
+          <span>
+            {isDeposit
+              ? bi('หักจากสมุดบัญชีไว้ใช้ (บันทึกหมวดออมเงิน)', 'Deduct from spending book (log as Savings)')
+              : bi('โอนคืนเข้าสมุดบัญชีไว้ใช้', 'Refund back to spending book')}
+          </span>
+        </label>
+
+        {linkToBook && books.length > 0 && (
+          <div className="no-scrollbar" style={{ display: 'flex', gap: '0.38rem', overflowX: 'auto' }}>
+            {books.map((book) => {
+              const isSelected = book.id === selectedBookId;
+              const bookBal = calculateBookCurrentBalance(transactions, book);
+              return (
+                <button
+                  key={book.id}
+                  type="button"
+                  onClick={() => {
+                    SoundSynthesizer.playClickSound();
+                    setSelectedBookId(book.id);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.32rem',
+                    padding: '0.28rem 0.62rem',
+                    borderRadius: 'var(--radius-pill)',
+                    fontSize: '0.74rem',
+                    fontWeight: isSelected ? 700 : 500,
+                    backgroundColor: isSelected ? `${book.color}22` : 'var(--bg-card)',
+                    border: isSelected
+                      ? `1.5px solid ${book.color}`
+                      : '1px solid var(--border-color)',
+                    color: isSelected ? book.color : 'var(--text-secondary)',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  {book.icon === 'BookOpen' ? (
+                    <BookOpen size={12} color={book.color} aria-hidden="true" />
+                  ) : (
+                    <CategoryIcon icon={book.icon} size={12} color={book.color} />
+                  )}
+                  <span>{tBook(book)}</span>
+                  <span className="stat-number" style={{ opacity: 0.78, fontSize: '0.68rem' }}>
+                    (฿{Math.round(bookBal).toLocaleString(numLocale)})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Projected Balance Preview */}
       {parsedAmount > 0 && (
         <div
@@ -387,6 +493,7 @@ export const SavingsDepositModal: React.FC<SavingsDepositModalProps> = ({
   onClose,
   goal,
   mode,
+  initialAmount,
 }) => {
   const { depositSavingsGoal, withdrawSavingsGoal } = useFinance();
   const { bi } = useTranslation();
@@ -424,9 +531,10 @@ export const SavingsDepositModal: React.FC<SavingsDepositModalProps> = ({
       >
         {isOpen && goal && (
           <SavingsDepositForm
-            key={`${goal.id}-${mode}-${goal.updatedAt}`}
+            key={`${goal.id}-${mode}-${goal.updatedAt}-${initialAmount ?? ''}`}
             goal={goal}
             mode={mode}
+            initialAmount={initialAmount}
             onClose={onClose}
             onDeposit={depositSavingsGoal}
             onWithdraw={withdrawSavingsGoal}

@@ -11,7 +11,7 @@ import {
 } from '../../types/book';
 import { StorageResult } from '../../types/storage';
 import { STORAGE_KEYS } from '../../constants/storageKeys';
-import { generateId } from '../../utils/dateUtils';
+import { generateId, round2 } from '../../utils/dateUtils';
 import { StorageService } from './StorageService';
 import { TransactionRepository } from './TransactionRepository';
 
@@ -94,6 +94,7 @@ export class BookRepository {
       name: trimmedName,
       icon: dtoValidation.data.icon,
       color: dtoValidation.data.color,
+      openingBalance: round2(dtoValidation.data.openingBalance ?? 0),
       isDefault: false,
       createdAt: now,
       updatedAt: now,
@@ -168,6 +169,10 @@ export class BookRepository {
       name: data.name ?? currentItem.name,
       icon: data.icon ?? currentItem.icon,
       color: data.color ?? currentItem.color,
+      openingBalance:
+        data.openingBalance !== undefined
+          ? round2(data.openingBalance)
+          : round2(currentItem.openingBalance ?? 0),
       isDefault: currentItem.id === DEFAULT_BOOK_ID,
       updatedAt: new Date().toISOString(),
     };

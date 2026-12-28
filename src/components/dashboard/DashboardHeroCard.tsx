@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowDownRight,
+  ArrowLeftRight,
   ArrowUpRight,
   BookOpen,
   CalendarCheck2,
@@ -12,6 +13,7 @@ import {
   EyeOff,
   Layers,
   Pencil,
+  PiggyBank,
   Plus,
   ShieldCheck,
   TrendingDown,
@@ -23,6 +25,7 @@ import { HealthGrade } from '../../types/advisor';
 import { AnalyticsEngine } from '../../services/analytics/AnalyticsEngine';
 import { CashflowPlannerEngine } from '../../services/analytics/CashflowPlannerEngine';
 import { HealthScoreEngine } from '../../services/analytics/HealthScoreEngine';
+import { calculateBookWalletSnapshot } from '../../services/analytics/WalletBalanceEngine';
 import { calculateDailyCumulativeSparkline, maskCurrency } from '../../utils/calculatorUtils';
 import {
   getCurrentMonthString,
@@ -35,6 +38,7 @@ import { CategoryIcon } from '../ui/CategoryIcon';
 import { BookFormModal } from './BookFormModal';
 import { CollapsibleBudgetStrip } from './CollapsibleBudgetStrip';
 import { SavingsGoalsCarousel } from './SavingsGoalsCarousel';
+import { SavingsDepositModal } from '../budget/SavingsDepositModal';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 
 export interface DashboardHeroCardProps {
@@ -116,11 +120,14 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
     isPrivacyMode,
     togglePrivacyMode,
     setActiveTab,
+    openQuickAdd,
   } = useFinance();
   const { bi, isEn, t, tBook, formatMonth, formatShortMonth } = useTranslation();
 
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [editingBook, setEditingBook] = useState<AccountBook | null>(null);
+  const [balanceViewMode, setBalanceViewMode] = useState<'cumulative' | 'monthly'>('cumulative');
+  const [isSurplusDepositOpen, setIsSurplusDepositOpen] = useState(false);
 
   const currentMonth = getCurrentMonthString();
   const todayStr = getTodayDateString();
@@ -144,6 +151,17 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
     () => AnalyticsEngine.calculateSummary(monthTransactions),
     [monthTransactions]
   );
+
+  // Real Money Flow Snapshot: Opening Balance + Prior-Month Carryover + Monthly Real Net + Transfers
+  const walletSnapshot = useMemo(
+    () => calculateBookWalletSnapshot(transactions, books, activeBookId, selectedMonth),
+    [transactions, books, activeBookId, selectedMonth]
+  );
+
+  const displayedWalletBalance =
+    balanceViewMode === 'cumulative'
+      ? walletSnapshot.realCumulativeBalance
+      : walletSnapshot.monthRealNet;
 
   // Daily cumulative sparkline points
   const sparklinePoints = useMemo(
@@ -776,11 +794,14 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
                     {activeBook ? tBook(activeBook) : bi('รวมทุกสมุด', 'ALL BOOKS')}
                   </span>
 
-                  {activeBook && !activeBook.isDefault && (
+                  {activeBook && (
                     <button
                       type="button"
                       aria-label={bi(`แก้ไขสมุด ${tBook(activeBook)}`, `Edit book ${tBook(activeBook)}`)}
-                      title={bi(`แก้ไขสมุด ${tBook(activeBook)}`, `Edit book ${tBook(activeBook)}`)}
+                      title={bi(
+                        `ตั้งค่า / ยอดเงินตั้งต้น (${tBook(activeBook)})`,
+                        `Settings / Opening balance (${tBook(activeBook)})`
+                      )}
                       onClick={() => handleOpenEditBook(activeBook)}
                       style={{
                         width: '22px',
@@ -801,52 +822,124 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
                 </div>
               </div>
 
-              {/* Middle Row: Frosted Masked Card Number Pill + Transaction Count */}
+              {/* Middle Row: Balance Mode Switcher (Real Carryover vs Monthly) + Transfer Shortcut */}
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  gap: '0.5rem',
+                  gap: '0.4rem',
                   position: 'relative',
                   zIndex: 1,
                 }}
               >
-                <span
-                  className="tt-wallet-mask"
+                <div
+                  role="group"
+                  aria-label={bi('โหมดยอดเงินบนบัตร', 'Wallet balance display mode')}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    padding: '0.2rem 0.62rem',
+                    padding: '0.12rem',
                     borderRadius: 'var(--radius-pill)',
-                    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+                    backgroundColor: 'rgba(255, 255, 255, 0.16)',
                     border: '1px solid rgba(255, 255, 255, 0.28)',
                     backdropFilter: 'blur(6px)',
                     WebkitBackdropFilter: 'blur(6px)',
-                    fontSize: '0.72rem',
-                    opacity: 0.96,
                   }}
                 >
-                  ••••&nbsp;&nbsp;••••&nbsp;&nbsp;••••&nbsp;&nbsp;••••
-                </span>
+                  <button
+                    type="button"
+                    data-testid="wallet-mode-cumulative"
+                    aria-pressed={balanceViewMode === 'cumulative'}
+                    onClick={() => {
+                      SoundSynthesizer.playClickSound();
+                      setBalanceViewMode('cumulative');
+                    }}
+                    style={{
+                      padding: '0.14rem 0.48rem',
+                      borderRadius: 'var(--radius-pill)',
+                      fontSize: '0.64rem',
+                      fontWeight: 700,
+                      backgroundColor:
+                        balanceViewMode === 'cumulative' ? 'rgba(255, 255, 255, 0.92)' : 'transparent',
+                      color:
+                        balanceViewMode === 'cumulative' ? '#4a3734' : 'inherit',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {bi('ยอดสะสมจริง', 'Real Balance')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="wallet-mode-monthly"
+                    aria-pressed={balanceViewMode === 'monthly'}
+                    onClick={() => {
+                      SoundSynthesizer.playClickSound();
+                      setBalanceViewMode('monthly');
+                    }}
+                    style={{
+                      padding: '0.14rem 0.48rem',
+                      borderRadius: 'var(--radius-pill)',
+                      fontSize: '0.64rem',
+                      fontWeight: 700,
+                      backgroundColor:
+                        balanceViewMode === 'monthly' ? 'rgba(255, 255, 255, 0.92)' : 'transparent',
+                      color:
+                        balanceViewMode === 'monthly' ? '#4a3734' : 'inherit',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {bi('เดือนนี้', 'Monthly')}
+                  </button>
+                </div>
 
-                <span
-                  className="stat-number"
-                  style={{
-                    fontSize: '0.68rem',
-                    fontWeight: 600,
-                    padding: '0.16rem 0.48rem',
-                    borderRadius: 'var(--radius-pill)',
-                    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-                    border: '1px solid rgba(255, 255, 255, 0.24)',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {t('wallet.txCount', { count: monthSummary.transactionCount })}
-                </span>
+                {books.length >= 2 ? (
+                  <button
+                    type="button"
+                    data-testid="wallet-transfer-btn"
+                    onClick={() => {
+                      SoundSynthesizer.playClickSound();
+                      openQuickAdd({
+                        mode: 'transfer',
+                        bookId: activeBook?.id,
+                      });
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.22rem',
+                      fontSize: '0.66rem',
+                      fontWeight: 700,
+                      padding: '0.18rem 0.52rem',
+                      borderRadius: 'var(--radius-pill)',
+                      backgroundColor: 'rgba(255, 255, 255, 0.22)',
+                      border: '1px solid rgba(255, 255, 255, 0.34)',
+                      color: 'inherit',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <ArrowLeftRight size={10} aria-hidden="true" />
+                    <span>{bi('โอนสมุด', 'Transfer')}</span>
+                  </button>
+                ) : (
+                  <span
+                    className="stat-number"
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 600,
+                      padding: '0.16rem 0.48rem',
+                      borderRadius: 'var(--radius-pill)',
+                      backgroundColor: 'rgba(255, 255, 255, 0.18)',
+                      border: '1px solid rgba(255, 255, 255, 0.24)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {t('wallet.txCount', { count: monthSummary.transactionCount })}
+                  </span>
+                )}
               </div>
 
-              {/* Bottom Row: BALANCE label + Prominent Net Balance */}
+              {/* Bottom Row: BALANCE label + Carryover Subline + Prominent Balance */}
               <div
                 style={{
                   display: 'flex',
@@ -857,21 +950,37 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
                   zIndex: 1,
                 }}
               >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.06rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.06rem', minWidth: 0 }}>
                   <span
                     style={{
                       fontFamily: 'var(--font-family-heading)',
-                      fontSize: '0.66rem',
+                      fontSize: '0.64rem',
                       fontWeight: 600,
-                      letterSpacing: '0.1em',
+                      letterSpacing: '0.08em',
                       textTransform: 'uppercase',
-                      opacity: 0.86,
+                      opacity: 0.88,
                     }}
                   >
-                    {bi('ยอดคงเหลือ', 'BALANCE')}
+                    {balanceViewMode === 'cumulative'
+                      ? bi('ยอดคงเหลือจริง', 'REAL BALANCE')
+                      : bi('สุทธิเดือนนี้', 'MONTH NET')}
                   </span>
-                  <span style={{ fontSize: '0.68rem', opacity: 0.78 }}>
-                    {formatShortMonth(selectedMonth)}
+                  <span
+                    className="stat-number"
+                    style={{
+                      fontSize: '0.64rem',
+                      opacity: 0.84,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {balanceViewMode === 'cumulative'
+                      ? bi(
+                          `ยกมา ${maskCurrency(formatThb(walletSnapshot.carryoverFromPrior, isEn, 0), isPrivacyMode)} · เดือนนี้ ${walletSnapshot.monthRealNet >= 0 ? '+' : ''}${maskCurrency(formatThb(walletSnapshot.monthRealNet, isEn, 0), isPrivacyMode)}`,
+                          `Carry ${maskCurrency(formatThb(walletSnapshot.carryoverFromPrior, isEn, 0), isPrivacyMode)} · Mo ${walletSnapshot.monthRealNet >= 0 ? '+' : ''}${maskCurrency(formatThb(walletSnapshot.monthRealNet, isEn, 0), isPrivacyMode)}`
+                        )
+                      : formatShortMonth(selectedMonth)}
                   </span>
                 </div>
 
@@ -879,15 +988,16 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
                   data-testid="summary-net-balance"
                   className="stat-number"
                   style={{
-                    fontSize: 'clamp(1.25rem, 2.2vw, 1.62rem)',
+                    fontSize: 'clamp(1.22rem, 2.2vw, 1.58rem)',
                     fontWeight: 700,
                     lineHeight: 1.1,
                     textAlign: 'right',
                     letterSpacing: '-0.02em',
+                    flexShrink: 0,
                   }}
                 >
                   {maskCurrency(
-                    `${monthSummary.netBalance > 0 ? '+' : ''}${formatThb(monthSummary.netBalance, isEn)}`,
+                    `${displayedWalletBalance > 0 ? '+' : ''}${formatThb(displayedWalletBalance, isEn)}`,
                     isPrivacyMode
                   )}
                 </div>
@@ -1331,6 +1441,48 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
             </div>
           </div>
 
+          {/* Last-Month Surplus 1-Click Save Chip */}
+          {walletSnapshot.previousMonthSurplus > 0 && (
+            <button
+              type="button"
+              data-testid="save-prev-surplus-btn"
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                if (savingsGoals.length > 0) {
+                  setIsSurplusDepositOpen(true);
+                } else {
+                  setActiveTab('advisor');
+                }
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.45rem',
+                padding: '0.38rem 0.65rem',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: 'var(--color-income-bg)',
+                border: '1px solid var(--color-income-border)',
+                color: 'var(--color-income)',
+                fontSize: '0.71rem',
+                fontWeight: 600,
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', minWidth: 0 }}>
+                <PiggyBank size={13} aria-hidden="true" />
+                <span className="stat-number" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {bi(
+                    `เงินเหลือเดือนก่อน +${maskCurrency(formatThb(walletSnapshot.previousMonthSurplus, isEn, 0), isPrivacyMode)}`,
+                    `Last mo surplus +${maskCurrency(formatThb(walletSnapshot.previousMonthSurplus, isEn, 0), isPrivacyMode)}`
+                  )}
+                </span>
+              </span>
+              <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                {bi('โอนออม →', 'Save →')}
+              </span>
+            </button>
+          )}
+
           {/* Integrated Compact Monthly Budget Progress Strip */}
           <CollapsibleBudgetStrip selectedMonth={selectedMonth} embedded />
         </div>
@@ -1345,6 +1497,17 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
         onClose={() => setIsBookModalOpen(false)}
         book={editingBook}
       />
+
+      {/* Quick Save Last-Month Surplus Modal */}
+      {savingsGoals.length > 0 && (
+        <SavingsDepositModal
+          isOpen={isSurplusDepositOpen}
+          onClose={() => setIsSurplusDepositOpen(false)}
+          goal={savingsGoals[0]}
+          mode="deposit"
+          initialAmount={walletSnapshot.previousMonthSurplus}
+        />
+      )}
     </section>
   );
 };

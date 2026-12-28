@@ -54,6 +54,7 @@ export class AnalyticsEngine {
 
     for (let i = 0; i < transactions.length; i++) {
       const t = transactions[i];
+      if (t.transferKind === 'book_transfer') continue;
       if (t.type === 'income') {
         totalIncome += t.amount;
         incomeCount++;
@@ -71,7 +72,7 @@ export class AnalyticsEngine {
       totalIncome: roundedIncome,
       totalExpense: roundedExpense,
       netBalance,
-      transactionCount: transactions.length,
+      transactionCount: incomeCount + expenseCount,
       incomeCount,
       expenseCount,
     };
@@ -96,6 +97,7 @@ export class AnalyticsEngine {
 
     for (let i = 0; i < transactions.length; i++) {
       const t = transactions[i];
+      if (t.transferKind === 'book_transfer') continue;
       if (t.type === targetType) {
         overallTypeTotal += t.amount;
         const resolvedId = categoryMap.has(t.categoryId) ? t.categoryId : 'unknown';
@@ -161,6 +163,7 @@ export class AnalyticsEngine {
 
     for (let i = 0; i < transactions.length; i++) {
       const tx = transactions[i];
+      if (tx.transferKind === 'book_transfer') continue;
       if (!tx.date || tx.date.length < 7) continue;
       const txMonth = tx.date.slice(0, 7);
       const bucket = totalsByMonth.get(txMonth);

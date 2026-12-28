@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import {
   AlertTriangle,
   ArrowDownCircle,
+  ArrowLeftRight,
   ArrowUpCircle,
   BookOpen,
   Calculator,
@@ -31,6 +32,8 @@ import {
   calculateDaysSinceDate,
   calculatePaymentSplit,
 } from '../../services/analytics/DebtInterestEngine';
+import { calculateBookCurrentBalance } from '../../services/analytics/WalletBalanceEngine';
+import { INTERNAL_TRANSFER_CATEGORY_IDS } from '../../constants/defaultCategories';
 import { Modal } from '../ui/Modal';
 import { DateInput } from '../ui/DateInput';
 import { CategoryIcon } from '../ui/CategoryIcon';
@@ -38,7 +41,7 @@ import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { getTodayDateString, round2 } from '../../utils/dateUtils';
 import { useTranslation } from '../../i18n/useTranslation';
 
-type EntryMode = 'expense' | 'income' | 'debt';
+type EntryMode = 'expense' | 'income' | 'transfer' | 'debt';
 
 const MAX_EXPRESSION_LENGTH = 40;
 const LONG_PRESS_CLEAR_MS = 450;
@@ -76,6 +79,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
     plannerTasks,
     addTransaction,
     updateTransaction,
+    transferBetweenBooks,
     recordDebtPayment,
     logPlannerTaskExpense,
     updatePlannerTask,
@@ -116,6 +120,16 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
     if (preset?.bookId && books.some((b) => b.id === preset.bookId)) return preset.bookId;
     if (activeBookId !== 'all' && books.some((b) => b.id === activeBookId)) return activeBookId;
     return DEFAULT_BOOK_ID;
+  });
+  const [transferToBookId, setTransferToBookId] = useState<string>(() => {
+    if (preset?.toBookId && books.some((b) => b.id === preset.toBookId)) return preset.toBookId;
+    const fromId =
+      preset?.bookId && books.some((b) => b.id === preset.bookId)
+        ? preset.bookId
+        : activeBookId !== 'all' && books.some((b) => b.id === activeBookId)
+          ? activeBookId
+          : DEFAULT_BOOK_ID;
+    return books.find((b) => b.id !== fromId)?.id ?? '';
   });
   const [categoryId, setCategoryId] = useState<string>(
     () => editTx?.categoryId ?? preset?.categoryId ?? ''
@@ -162,13 +176,30 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
     return books[0]?.id ?? DEFAULT_BOOK_ID;
   }, [books, selectedBookId]);
 
+  const effectiveTransferToBookId = useMemo(() => {
+    if (
+      transferToBookId &&
+      transferToBookId !== effectiveBookId &&
+      books.some((b) => b.id === transferToBookId)
+    ) {
+      return transferToBookId;
+    }
+    return books.find((b) => b.id !== effectiveBookId)?.id ?? '';
+  }, [books, effectiveBookId, transferToBookId]);
+
   const matchingCategories = useMemo(
-    () => categories.filter((c) => c.type === txType),
+    () =>
+      categories.filter(
+        (c) => c.type === txType && !INTERNAL_TRANSFER_CATEGORY_IDS.has(c.id)
+      ),
     [categories, txType]
   );
 
   const frequentCategories = useMemo(
-    () => getFrequentCategories(transactions, categories, txType, 6),
+    () =>
+      getFrequentCategories(transactions, categories, txType, 6).filter(
+        (c) => !INTERNAL_TRANSFER_CATEGORY_IDS.has(c.id)
+      ),
     [transactions, categories, txType]
   );
 
@@ -262,7 +293,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
   const handleModeChange = useCallback(
     (nextMode: EntryMode) => {
       if (mode === nextMode) return;
-      if (isEditMode && nextMode === 'debt') return;
+      if (isEditMode && (nextMode === 'debt' || nextMode === 'transfer')) return;
       SoundSynthesizer.playClickSound();
       setMode(nextMode);
       setErrorMsg(null);
@@ -272,9 +303,13 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
         if (targetDebt) {
           selectDebtAndPrefill(targetDebt, expression.trim() === '');
         }
-      } else {
-        const nextMatching = categories.filter((c) => c.type === nextMode);
-        const nextFreq = getFrequentCategories(transactions, categories, nextMode, 1);
+      } else if (nextMode === 'expense' || nextMode === 'income') {
+        const nextMatching = categories.filter(
+          (c) => c.type === nextMode && !INTERNAL_TRANSFER_CATEGORY_IDS.has(c.id)
+        );
+        const nextFreq = getFrequentCategories(transactions, categories, nextMode, 1).filter(
+          (c) => !INTERNAL_TRANSFER_CATEGORY_IDS.has(c.id)
+        );
         setCategoryId(nextFreq[0]?.id ?? nextMatching[0]?.id ?? '');
       }
     },
@@ -422,6 +457,36 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
           return ok;
         }
 
+        if (mode === 'transfer') {
+          if (books.length < 2 || !effectiveTransferToBookId || effectiveTransferToBookId === effectiveBookId) {
+            setErrorMsg(
+              bi(
+                'กรุณาเลือกสมุดต้นทางและสมุดปลายทางที่แตกต่างกัน (ต้องมีอย่างน้อย 2 สมุด)',
+                'Please select two different account books to transfer between'
+              )
+            );
+            return false;
+          }
+          ok = await transferBetweenBooks({
+            fromBookId: effectiveBookId,
+            toBookId: effectiveTransferToBookId,
+            amount: finalAmount,
+            date,
+            description: description.trim(),
+          });
+          if (ok) {
+            SoundSynthesizer.playCoinSound();
+            if (keepOpen) {
+              setExpression('');
+              setDescription('');
+              setRapidSavedCount((c) => c + 1);
+            } else {
+              onClose();
+            }
+          }
+          return ok;
+        }
+
         if (mode === 'debt') {
           if (!effectiveDebt) {
             setErrorMsg(bi('กรุณาเลือกรายการหนี้สินหรือบัตรที่ต้องการชำระ', 'Please select a debt or card to pay'));
@@ -514,6 +579,9 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
       effectiveBookId,
       onClose,
       mode,
+      books.length,
+      effectiveTransferToBookId,
+      transferBetweenBooks,
       effectiveDebt,
       recordDebtPayment,
       effectiveTargetMonth,
@@ -608,9 +676,11 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
   const accentColor =
     mode === 'income'
       ? 'var(--color-income)'
-      : mode === 'debt'
-        ? 'var(--accent-primary)'
-        : 'var(--color-expense)';
+      : mode === 'transfer'
+        ? 'var(--color-info)'
+        : mode === 'debt'
+          ? 'var(--accent-primary)'
+          : 'var(--color-expense)';
 
   const startBackspacePress = () => {
     longPressTriggeredRef.current = false;
@@ -633,7 +703,8 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
     !evalResult.error &&
     evalResult.value !== null &&
     evalResult.value > 0 &&
-    (mode !== 'debt' || Boolean(effectiveDebt));
+    (mode !== 'debt' || Boolean(effectiveDebt)) &&
+    (mode !== 'transfer' || (books.length >= 2 && Boolean(effectiveTransferToBookId)));
 
   const showEvaluateBtn =
     evalResult.isExpression && !evalResult.error && evalResult.value !== null;
@@ -707,15 +778,15 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
         </div>
       )}
 
-      {/* Top Bar: 3-Mode Segmented Pill */}
+      {/* Top Bar: 4-Mode Segmented Pill (2-Mode when editing) */}
       <div
         role="group"
         aria-label={bi('เลือกโหมดบันทึกรายการ', 'Select entry mode')}
         style={{
           display: 'grid',
-          gridTemplateColumns: isEditMode ? 'repeat(2, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))',
-          gap: '0.35rem',
-          padding: '0.28rem',
+          gridTemplateColumns: isEditMode ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))',
+          gap: '0.28rem',
+          padding: '0.26rem',
           borderRadius: '14px',
           backgroundColor: 'var(--bg-surface-2)',
           border: '1px solid var(--border-subtle)',
@@ -772,6 +843,32 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
         {!isEditMode && (
           <button
             type="button"
+            aria-pressed={mode === 'transfer'}
+            onClick={() => handleModeChange('transfer')}
+            data-testid="quick-add-type-transfer"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.3rem',
+              padding: '0.52rem 0.35rem',
+              borderRadius: '10px',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              backgroundColor: mode === 'transfer' ? 'var(--color-info)' : 'transparent',
+              color: mode === 'transfer' ? '#ffffff' : 'var(--text-secondary)',
+              boxShadow: mode === 'transfer' ? 'var(--shadow-xs)' : 'none',
+              transition: 'background-color 0.14s ease, color 0.14s ease',
+            }}
+          >
+            <ArrowLeftRight size={14} aria-hidden="true" />
+            <span>{bi('โอนสมุด', 'Transfer')}</span>
+          </button>
+        )}
+
+        {!isEditMode && (
+          <button
+            type="button"
             aria-pressed={mode === 'debt'}
             onClick={() => handleModeChange('debt')}
             data-testid="quick-add-type-debt"
@@ -779,10 +876,10 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '0.38rem',
-              padding: '0.52rem 0.55rem',
+              gap: '0.3rem',
+              padding: '0.52rem 0.35rem',
               borderRadius: '10px',
-              fontSize: '0.85rem',
+              fontSize: '0.8rem',
               fontWeight: 600,
               background: mode === 'debt' ? 'var(--color-primary-gradient)' : 'transparent',
               color: mode === 'debt' ? 'var(--text-on-primary)' : 'var(--text-secondary)',
@@ -790,14 +887,14 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
               transition: 'background-color 0.14s ease, color 0.14s ease',
             }}
           >
-            <CreditCard size={15} aria-hidden="true" />
-            <span>{bi('จ่ายหนี้/บัตร', 'Debt Pay')}</span>
+            <CreditCard size={14} aria-hidden="true" />
+            <span>{bi('จ่ายหนี้', 'Debt')}</span>
           </button>
         )}
       </div>
 
       {/* Book Selector Pill Strip (expense/income mode when books.length > 1) */}
-      {mode !== 'debt' && books.length > 1 && (
+      {mode !== 'debt' && mode !== 'transfer' && books.length > 1 && (
         <div
           role="group"
           aria-label={bi('เลือกสมุดบัญชี', 'Select account book')}
@@ -859,8 +956,154 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
         </div>
       )}
 
-      {/* BODY: Expense / Income Category Picker */}
-      {mode !== 'debt' ? (
+      {/* BODY: Book Transfer Picker vs Expense/Income Category Picker vs Debt Picker */}
+      {mode === 'transfer' ? (
+        <div
+          data-testid="calculator-transfer-panel"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.68rem',
+            padding: '0.78rem 0.88rem',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--bg-surface-2)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          {books.length < 2 ? (
+            <div style={{ textAlign: 'center', padding: '0.65rem 0.4rem', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+              {bi(
+                'ต้องมีสมุดบัญชีอย่างน้อย 2 สมุดจึงจะโอนเงินข้ามสมุดได้ — สร้างสมุดเพิ่มได้ที่หน้าภาพรวมครับ',
+                'Create at least 2 account books on Dashboard to transfer funds between books'
+              )}
+            </div>
+          ) : (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                  {bi('จากสมุด (ต้นทาง)', 'From Book')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    SoundSynthesizer.playClickSound();
+                    const prevFrom = effectiveBookId;
+                    const prevTo = effectiveTransferToBookId;
+                    if (prevTo) {
+                      setSelectedBookId(prevTo);
+                      setTransferToBookId(prevFrom);
+                    }
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.25rem',
+                    padding: '0.2rem 0.56rem',
+                    borderRadius: 'var(--radius-pill)',
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    backgroundColor: 'var(--color-info-bg)',
+                    color: 'var(--color-info)',
+                    border: '1px solid var(--color-info-border)',
+                  }}
+                >
+                  <ArrowLeftRight size={12} aria-hidden="true" />
+                  <span>{bi('สลับฝั่ง', 'Swap')}</span>
+                </button>
+              </div>
+
+              <div className="no-scrollbar" style={{ display: 'flex', gap: '0.38rem', overflowX: 'auto' }}>
+                {books.map((book) => {
+                  const isSelected = effectiveBookId === book.id;
+                  const bal = calculateBookCurrentBalance(transactions, book);
+                  return (
+                    <button
+                      key={`from-${book.id}`}
+                      type="button"
+                      onClick={() => {
+                        SoundSynthesizer.playClickSound();
+                        setSelectedBookId(book.id);
+                        if (transferToBookId === book.id) {
+                          setTransferToBookId(books.find((b) => b.id !== book.id)?.id ?? '');
+                        }
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.32rem',
+                        padding: '0.34rem 0.68rem',
+                        borderRadius: 'var(--radius-pill)',
+                        fontSize: '0.76rem',
+                        fontWeight: isSelected ? 700 : 500,
+                        backgroundColor: isSelected ? `${book.color}22` : 'var(--bg-card)',
+                        border: isSelected ? `1.5px solid ${book.color}` : '1px solid var(--border-color)',
+                        color: isSelected ? book.color : 'var(--text-secondary)',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {renderBookIcon(book, 13)}
+                      <span>{tBook(book)}</span>
+                      <span className="stat-number" style={{ fontSize: '0.68rem', opacity: 0.78 }}>
+                        (฿{Math.round(bal).toLocaleString('th-TH')})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                {bi('ไปสมุด (ปลายทาง)', 'To Book')}
+              </span>
+              <div className="no-scrollbar" style={{ display: 'flex', gap: '0.38rem', overflowX: 'auto' }}>
+                {books
+                  .filter((book) => book.id !== effectiveBookId)
+                  .map((book) => {
+                    const isSelected = effectiveTransferToBookId === book.id;
+                    const bal = calculateBookCurrentBalance(transactions, book);
+                    return (
+                      <button
+                        key={`to-${book.id}`}
+                        type="button"
+                        onClick={() => {
+                          SoundSynthesizer.playClickSound();
+                          setTransferToBookId(book.id);
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.32rem',
+                          padding: '0.34rem 0.68rem',
+                          borderRadius: 'var(--radius-pill)',
+                          fontSize: '0.76rem',
+                          fontWeight: isSelected ? 700 : 500,
+                          backgroundColor: isSelected ? `${book.color}22` : 'var(--bg-card)',
+                          border: isSelected ? `1.5px solid ${book.color}` : '1px solid var(--border-color)',
+                          color: isSelected ? book.color : 'var(--text-secondary)',
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {renderBookIcon(book, 13)}
+                        <span>{tBook(book)}</span>
+                        <span className="stat-number" style={{ fontSize: '0.68rem', opacity: 0.78 }}>
+                          (฿{Math.round(bal).toLocaleString('th-TH')})
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+
+              <p style={{ fontSize: '0.71rem', color: 'var(--text-muted)', margin: 0 }}>
+                {bi(
+                  'การโอนระหว่างสมุดจะปรับยอดเงินทั้ง 2 สมุดทันที โดยไม่นับเป็นรายรับหรือรายจ่ายในกราฟรวม',
+                  'Transfers adjust both books immediately without inflating overall income or expense charts'
+                )}
+              </p>
+            </>
+          )}
+        </div>
+      ) : mode !== 'debt' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
           {/* Smart Frequent Categories Strip */}
           {frequentCategories.length > 0 && (

@@ -53,9 +53,9 @@ describe('i18n Dictionaries & Translation Helpers', () => {
     expect(pickLang('en', 'สวัสดี', 'Hello')).toBe('Hello');
   });
 
-  it('should provide English translations for all 14 system categories and preserve custom categories', () => {
-    expect(DEFAULT_CATEGORIES).toHaveLength(14);
-    expect(Object.keys(SYSTEM_CATEGORY_EN_NAMES)).toHaveLength(14);
+  it('should provide English translations for all 17 system categories and preserve custom categories', () => {
+    expect(DEFAULT_CATEGORIES).toHaveLength(17);
+    expect(Object.keys(SYSTEM_CATEGORY_EN_NAMES)).toHaveLength(17);
 
     for (const cat of DEFAULT_CATEGORIES) {
       expect(SYSTEM_CATEGORY_EN_NAMES[cat.id]).toBeTruthy();

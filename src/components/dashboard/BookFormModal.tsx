@@ -63,6 +63,9 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
   const [name, setName] = useState(book?.name ?? '');
   const [icon, setIcon] = useState(book?.icon ?? 'BookOpen');
   const [color, setColor] = useState(book?.color ?? '#e8729a');
+  const [openingBalance, setOpeningBalance] = useState(
+    book && (book.openingBalance ?? 0) !== 0 ? String(book.openingBalance) : ''
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -94,11 +97,28 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
       return;
     }
 
+    const parsedOpening =
+      openingBalance.trim() === '' ? 0 : Number.parseFloat(openingBalance.trim());
+    if (!Number.isFinite(parsedOpening)) {
+      setErrorMsg(bi('ยอดเงินตั้งต้นต้องเป็นตัวเลขที่ถูกต้อง', 'Opening balance must be a valid number'));
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const ok = book
-        ? await updateBook(book.id, { name: trimmed, icon, color })
-        : await addBook({ name: trimmed, icon, color });
+        ? await updateBook(book.id, {
+            name: trimmed,
+            icon,
+            color,
+            openingBalance: parsedOpening,
+          })
+        : await addBook({
+            name: trimmed,
+            icon,
+            color,
+            openingBalance: parsedOpening,
+          });
 
       if (ok) {
         SoundSynthesizer.playCoinSound();
@@ -261,6 +281,48 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
           )}
           className="input-field"
         />
+      </div>
+
+      {/* Opening Balance Input */}
+      <div>
+        <label
+          htmlFor="book-opening-balance-input"
+          className="form-label"
+          style={{ display: 'block', marginBottom: '0.35rem' }}
+        >
+          {bi('ยอดเงินตั้งต้นในบัญชี (บาท)', 'Opening Balance (THB)')}
+        </label>
+        <div style={{ position: 'relative' }}>
+          <span
+            style={{
+              position: 'absolute',
+              left: '0.85rem',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--text-muted)',
+              fontWeight: 600,
+              pointerEvents: 'none',
+            }}
+          >
+            ฿
+          </span>
+          <input
+            id="book-opening-balance-input"
+            type="number"
+            step="any"
+            value={openingBalance}
+            onChange={(e) => setOpeningBalance(e.target.value)}
+            placeholder="0.00"
+            className="input-field stat-number"
+            style={{ paddingLeft: '2rem', fontWeight: 600 }}
+          />
+        </div>
+        <p style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '0.28rem' }}>
+          {bi(
+            'ยอดเงินที่มีอยู่แล้วก่อนเริ่มจด จะรวมอยู่ในยอดสะสมจริงของสมุดโดยไม่นับเป็นรายรับในกราฟ',
+            'Existing balance before tracking — included in real wallet balance without inflating income charts'
+          )}
+        </p>
       </div>
 
       {/* Pastel Color Swatches */}

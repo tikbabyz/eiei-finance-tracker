@@ -39,6 +39,8 @@ export class TransactionRepository {
       categoryId: dto.categoryId,
       description: (dto.description || '').trim(),
       bookId: dto.bookId?.trim() || DEFAULT_BOOK_ID,
+      ...(dto.transferGroupId ? { transferGroupId: dto.transferGroupId } : {}),
+      ...(dto.transferKind ? { transferKind: dto.transferKind } : {}),
       createdAt: now,
       updatedAt: now,
     };
@@ -115,11 +117,103 @@ export class TransactionRepository {
     return { success: true, data: validation.data };
   }
 
+  public static createTransferPair(params: {
+    fromBookId: string;
+    toBookId: string;
+    amount: number;
+    date: string;
+    fromDescription: string;
+    toDescription: string;
+  }): StorageResult<{ outgoing: Transaction; incoming: Transaction; transferGroupId: string }> {
+    const fromId = params.fromBookId.trim() || DEFAULT_BOOK_ID;
+    const toId = params.toBookId.trim() || DEFAULT_BOOK_ID;
+    const roundedAmount = round2(params.amount);
+
+    if (fromId === toId) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'ไม่สามารถโอนเงินเข้าสมุดบัญชีเดียวกันได้',
+        },
+      };
+    }
+
+    if (!Number.isFinite(roundedAmount) || roundedAmount <= 0) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'กรุณาระบุจำนวนเงินที่ต้องการโอนมากกว่า 0',
+        },
+      };
+    }
+
+    const now = new Date().toISOString();
+    const transferGroupId = generateId();
+
+    const outgoingRaw: Transaction = {
+      id: generateId(),
+      type: 'expense',
+      amount: roundedAmount,
+      date: params.date,
+      categoryId: 'cat-exp-transfer',
+      description: params.fromDescription.trim(),
+      bookId: fromId,
+      transferGroupId,
+      transferKind: 'book_transfer',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const incomingRaw: Transaction = {
+      id: generateId(),
+      type: 'income',
+      amount: roundedAmount,
+      date: params.date,
+      categoryId: 'cat-inc-transfer',
+      description: params.toDescription.trim(),
+      bookId: toId,
+      transferGroupId,
+      transferKind: 'book_transfer',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const outVal = TransactionSchema.safeParse(outgoingRaw);
+    const inVal = TransactionSchema.safeParse(incomingRaw);
+    if (!outVal.success || !inVal.success) {
+      return {
+        success: false,
+        error: {
+          code: 'INVALID_DATA',
+          message: 'ข้อมูลการโอนระหว่างสมุดไม่ถูกต้อง',
+        },
+      };
+    }
+
+    const currentList = this.getAll();
+    const updatedList = [inVal.data, outVal.data, ...currentList];
+    const saveResult = StorageService.setItem(STORAGE_KEYS.TRANSACTIONS, updatedList);
+    if (!saveResult.success) {
+      return saveResult;
+    }
+
+    return {
+      success: true,
+      data: {
+        outgoing: outVal.data,
+        incoming: inVal.data,
+        transferGroupId,
+      },
+    };
+  }
+
   public static delete(id: string): StorageResult<boolean> {
     const currentList = this.getAll();
-    const targetIndex = currentList.findIndex((item) => item.id === id);
+    const target = currentList.find((item) => item.id === id);
 
-    if (targetIndex === -1) {
+    if (!target) {
       return {
         success: false,
         error: {
@@ -129,8 +223,16 @@ export class TransactionRepository {
       };
     }
 
-    currentList.splice(targetIndex, 1);
-    return StorageService.setItem(STORAGE_KEYS.TRANSACTIONS, currentList);
+    const linkedGroupId =
+      target.transferKind === 'book_transfer' && target.transferGroupId
+        ? target.transferGroupId
+        : null;
+
+    const remaining = linkedGroupId
+      ? currentList.filter((item) => item.id !== id && item.transferGroupId !== linkedGroupId)
+      : currentList.filter((item) => item.id !== id);
+
+    return StorageService.setItem(STORAGE_KEYS.TRANSACTIONS, remaining);
   }
 
   public static countByCategoryId(categoryId: string): number {

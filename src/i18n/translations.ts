@@ -73,7 +73,8 @@ export const SYSTEM_CATEGORY_EN_NAMES: Readonly<Record<string, string>> = {
   'cat-inc-bonus': 'Bonus',
   'cat-inc-invest': 'Investments / Dividends',
   'cat-inc-other': 'Other Income',
-  // Expense (9)
+  'cat-inc-transfer': 'Transfer In',
+  // Expense (11)
   'cat-exp-food': 'Food & Dining',
   'cat-exp-transport': 'Transportation',
   'cat-exp-housing': 'Housing & Utilities',
@@ -82,6 +83,8 @@ export const SYSTEM_CATEGORY_EN_NAMES: Readonly<Record<string, string>> = {
   'cat-exp-education': 'Education',
   'cat-exp-entertainment': 'Entertainment & Travel',
   'cat-exp-debt': 'Debt & Installments',
+  'cat-exp-savings': 'Savings & Goals',
+  'cat-exp-transfer': 'Transfer Out',
   'cat-exp-misc': 'Miscellaneous',
 };
 

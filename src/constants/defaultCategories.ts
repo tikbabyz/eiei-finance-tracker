@@ -47,6 +47,15 @@ export const DEFAULT_CATEGORIES: Category[] = [
     isSystem: true,
     createdAt: '2026-01-01T00:00:00.000Z',
   },
+  {
+    id: 'cat-inc-transfer',
+    name: 'รับโอนระหว่างสมุด',
+    type: 'income',
+    color: '#6c8cc4', // Soft Slate Blue
+    icon: 'ArrowLeftRight',
+    isSystem: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
 
   // หมวดหมู่รายจ่าย (Expense)
   {
@@ -130,6 +139,26 @@ export const DEFAULT_CATEGORIES: Category[] = [
     createdAt: '2026-01-01T00:00:00.000Z',
   },
   {
+    id: 'cat-exp-savings',
+    name: 'ออมเงิน / เป้าหมาย',
+    type: 'expense',
+    color: '#10B981', // Emerald 500
+    icon: 'PiggyBank',
+    bucket: 'savings',
+    isSystem: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'cat-exp-transfer',
+    name: 'โอนออกระหว่างสมุด',
+    type: 'expense',
+    color: '#6c8cc4', // Soft Slate Blue
+    icon: 'ArrowLeftRight',
+    bucket: 'wants',
+    isSystem: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
     id: 'cat-exp-misc',
     name: 'เบ็ดเตล็ด',
     type: 'expense',
@@ -141,6 +170,11 @@ export const DEFAULT_CATEGORIES: Category[] = [
   },
 ];
 
+export const INTERNAL_TRANSFER_CATEGORY_IDS: ReadonlySet<string> = new Set([
+  'cat-exp-transfer',
+  'cat-inc-transfer',
+]);
+
 export const DEFAULT_EXPENSE_CATEGORY_BUCKETS: Record<string, CategoryBucket> = {
   'cat-exp-food': 'needs',
   'cat-exp-transport': 'needs',
@@ -150,6 +184,8 @@ export const DEFAULT_EXPENSE_CATEGORY_BUCKETS: Record<string, CategoryBucket> = 
   'cat-exp-education': 'needs',
   'cat-exp-entertainment': 'wants',
   'cat-exp-debt': 'debt',
+  'cat-exp-savings': 'savings',
+  'cat-exp-transfer': 'wants',
   'cat-exp-misc': 'wants',
 };
 
