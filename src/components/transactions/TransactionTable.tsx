@@ -10,17 +10,19 @@ import {
   PlusCircle,
   RotateCcw,
   ChevronDown,
+  BookOpen,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { AnalyticsEngine } from '../../services/analytics/AnalyticsEngine';
 import { TimeFilterPeriod } from '../../types/analytics';
 import { Transaction } from '../../types/transaction';
 import { Category } from '../../types/category';
+import { AccountBook, DEFAULT_BOOK_ID } from '../../types/book';
+import { maskCurrency } from '../../utils/calculatorUtils';
 import { CategoryIcon, getCategoryEmoji } from '../ui/CategoryIcon';
 import { Button } from '../ui/Button';
 import { DateInput } from '../ui/DateInput';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
-import { EditTransactionModal } from './EditTransactionModal';
 import {
   formatRelativeThaiDate,
   formatThaiDateAD,
@@ -68,8 +70,11 @@ interface DateGroup {
 
 export const TransactionTable: React.FC = () => {
   const {
-    transactions,
+    bookScopedTransactions,
     categories,
+    books,
+    activeBookId,
+    isPrivacyMode,
     filter,
     setFilter,
     deleteTransaction,
@@ -81,19 +86,25 @@ export const TransactionTable: React.FC = () => {
   const [sortMode, setSortMode] = useState<SortMode>('date_desc');
   const [visibleLimit, setVisibleLimit] = useState<number>(PAGE_SIZE);
 
-  // Modal states
+  // Modal state
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
   const activeType = filter.type || 'all';
   const todayStr = getTodayDateString();
+  const showBookBadge = activeBookId === 'all' && books.length > 1;
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, Category>();
     categories.forEach((cat) => map.set(cat.id, cat));
     return map;
   }, [categories]);
+
+  const bookMap = useMemo(() => {
+    const map = new Map<string, AccountBook>();
+    books.forEach((book) => map.set(book.id, book));
+    return map;
+  }, [books]);
 
   // Filter category dropdown by selected type
   const availableCategories = useMemo(() => {
@@ -111,7 +122,7 @@ export const TransactionTable: React.FC = () => {
   // Combined filtering via AnalyticsEngine (comma-aware numeric & text search!)
   const displayedTransactions = useMemo(() => {
     const filtered = AnalyticsEngine.filterTransactions(
-      transactions,
+      bookScopedTransactions,
       {
         period: filter.period,
         startDate: filter.startDate,
@@ -143,7 +154,15 @@ export const TransactionTable: React.FC = () => {
     });
 
     return sorted;
-  }, [transactions, filter, activeType, effectiveCategoryId, searchTerm, categories, sortMode]);
+  }, [
+    bookScopedTransactions,
+    filter,
+    activeType,
+    effectiveCategoryId,
+    searchTerm,
+    categories,
+    sortMode,
+  ]);
 
   // Live filtered subtotal strip
   const filteredSummary = useMemo(
@@ -232,6 +251,11 @@ export const TransactionTable: React.FC = () => {
     const isIncome = tx.type === 'income';
     const catColor = cat?.color || 'var(--text-muted)';
     const displayTitle = tx.description.trim() || cat?.name || 'ไม่ระบุหมวดหมู่';
+    const book = showBookBadge ? bookMap.get(tx.bookId ?? DEFAULT_BOOK_ID) : undefined;
+    const formattedAmount = maskCurrency(
+      `${isIncome ? '+' : '-'}${formatThb(tx.amount)}`,
+      isPrivacyMode
+    );
 
     return (
       <div
@@ -304,6 +328,30 @@ export const TransactionTable: React.FC = () => {
               >
                 {cat?.name || 'ไม่ระบุหมวดหมู่'}
               </span>
+              {book && (
+                <span
+                  data-testid={`tx-book-badge-${tx.id}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.22rem',
+                    padding: '0.06rem 0.44rem',
+                    borderRadius: 'var(--radius-pill)',
+                    fontSize: '0.69rem',
+                    fontWeight: 500,
+                    backgroundColor: `color-mix(in srgb, ${book.color} 13%, transparent)`,
+                    border: `1px solid color-mix(in srgb, ${book.color} 28%, transparent)`,
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  {book.icon === 'BookOpen' ? (
+                    <BookOpen size={10} color={book.color} aria-hidden="true" />
+                  ) : (
+                    <CategoryIcon icon={book.icon} size={10} color={book.color} />
+                  )}
+                  <span>{book.name}</span>
+                </span>
+              )}
               {showInlineDate && (
                 <>
                   <span>•</span>
@@ -314,7 +362,7 @@ export const TransactionTable: React.FC = () => {
           </div>
         </div>
 
-        {/* Right: Amount + Touch-Friendly 44px Actions */}
+        {/* Right: Amount + Touch-Friendly Actions */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
           <div
             className="stat-number"
@@ -326,8 +374,7 @@ export const TransactionTable: React.FC = () => {
               textAlign: 'right',
             }}
           >
-            {isIncome ? '+' : '-'}
-            {formatThb(tx.amount)}
+            {formattedAmount}
           </div>
 
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
@@ -335,7 +382,7 @@ export const TransactionTable: React.FC = () => {
               type="button"
               onClick={() => {
                 SoundSynthesizer.playClickSound();
-                setEditingTx(tx);
+                openQuickAdd({ editTransaction: tx });
               }}
               aria-label={`แก้ไขรายการ ${displayTitle}`}
               title="แก้ไขรายการ"
@@ -418,7 +465,12 @@ export const TransactionTable: React.FC = () => {
               setVisibleLimit(PAGE_SIZE);
             }}
             className="input-field"
-            style={{ paddingLeft: '2.2rem', fontSize: '0.85rem', paddingTop: '0.5rem', paddingBottom: '0.5rem' }}
+            style={{
+              paddingLeft: '2.2rem',
+              fontSize: '0.85rem',
+              paddingTop: '0.5rem',
+              paddingBottom: '0.5rem',
+            }}
           />
         </div>
 
@@ -497,7 +549,12 @@ export const TransactionTable: React.FC = () => {
             setVisibleLimit(PAGE_SIZE);
           }}
           className="form-select"
-          style={{ width: 'auto', minWidth: '150px', fontSize: '0.83rem', padding: '0.5rem 0.75rem' }}
+          style={{
+            width: 'auto',
+            minWidth: '150px',
+            fontSize: '0.83rem',
+            padding: '0.5rem 0.75rem',
+          }}
         >
           <option value="all">
             {activeType === 'income'
@@ -552,7 +609,15 @@ export const TransactionTable: React.FC = () => {
             marginBottom: '0.9rem',
           }}
         >
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              fontSize: '0.8rem',
+              color: 'var(--text-secondary)',
+            }}
+          >
             <span>ตั้งแต่</span>
             <DateInput
               ariaLabel="วันที่เริ่มต้น"
@@ -564,7 +629,15 @@ export const TransactionTable: React.FC = () => {
               clearable
             />
           </div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              fontSize: '0.8rem',
+              color: 'var(--text-secondary)',
+            }}
+          >
             <span>ถึง</span>
             <DateInput
               ariaLabel="วันที่สิ้นสุด"
@@ -607,13 +680,13 @@ export const TransactionTable: React.FC = () => {
           <span>
             <span style={{ color: 'var(--text-muted)' }}>รายรับ: </span>
             <strong className="stat-number" style={{ color: 'var(--color-income)' }}>
-              +{formatThb(filteredSummary.totalIncome)}
+              {maskCurrency(`+${formatThb(filteredSummary.totalIncome)}`, isPrivacyMode)}
             </strong>
           </span>
           <span>
             <span style={{ color: 'var(--text-muted)' }}>รายจ่าย: </span>
             <strong className="stat-number" style={{ color: 'var(--color-expense)' }}>
-              -{formatThb(filteredSummary.totalExpense)}
+              {maskCurrency(`-${formatThb(filteredSummary.totalExpense)}`, isPrivacyMode)}
             </strong>
           </span>
           <span>
@@ -625,8 +698,10 @@ export const TransactionTable: React.FC = () => {
                   filteredSummary.netBalance >= 0 ? 'var(--color-primary)' : 'var(--color-expense)',
               }}
             >
-              {filteredSummary.netBalance >= 0 ? '+' : ''}
-              {formatThb(filteredSummary.netBalance)}
+              {maskCurrency(
+                `${filteredSummary.netBalance >= 0 ? '+' : ''}${formatThb(filteredSummary.netBalance)}`,
+                isPrivacyMode
+              )}
             </strong>
           </span>
         </div>
@@ -649,12 +724,22 @@ export const TransactionTable: React.FC = () => {
         >
           <AlertCircle size={34} strokeWidth={1.5} aria-hidden="true" />
           <p style={{ fontSize: '0.925rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-            {transactions.length === 0
-              ? 'ยังไม่มีรายการรายรับ-รายจ่ายในระบบ'
+            {bookScopedTransactions.length === 0
+              ? activeBookId === 'all'
+                ? 'ยังไม่มีรายการรายรับ-รายจ่ายในระบบ'
+                : 'ยังไม่มีรายการในสมุดบัญชีนี้'
               : 'ไม่พบรายการที่ตรงกับตัวกรองที่เลือก'}
           </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-            {hasActiveFilters && transactions.length > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.6rem',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+            }}
+          >
+            {hasActiveFilters && bookScopedTransactions.length > 0 && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -670,7 +755,7 @@ export const TransactionTable: React.FC = () => {
               icon={<PlusCircle size={15} aria-hidden="true" />}
               onClick={() => openQuickAdd()}
             >
-              + บันทึกรายการ
+              บันทึกรายการ
             </Button>
           </div>
         </div>
@@ -710,8 +795,11 @@ export const TransactionTable: React.FC = () => {
                     color: group.dailyNet >= 0 ? 'var(--color-income)' : 'var(--color-expense)',
                   }}
                 >
-                  สุทธิวัน {group.dailyNet >= 0 ? '+' : ''}
-                  {formatThb(group.dailyNet)}
+                  สุทธิวัน{' '}
+                  {maskCurrency(
+                    `${group.dailyNet >= 0 ? '+' : ''}${formatThb(group.dailyNet)}`,
+                    isPrivacyMode
+                  )}
                 </span>
               </div>
 
@@ -771,13 +859,6 @@ export const TransactionTable: React.FC = () => {
         transaction={deletingTx}
         category={deletingTx ? categoryMap.get(deletingTx.categoryId) : undefined}
         isLoading={isDeleting}
-      />
-
-      {/* Edit Transaction Modal */}
-      <EditTransactionModal
-        isOpen={Boolean(editingTx)}
-        onClose={() => setEditingTx(null)}
-        transaction={editingTx}
       />
     </div>
   );
