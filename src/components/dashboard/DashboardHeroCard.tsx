@@ -17,6 +17,7 @@ import {
   TrendingDown,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { AccountBook } from '../../types/book';
 import { HealthGrade } from '../../types/advisor';
 import { AnalyticsEngine } from '../../services/analytics/AnalyticsEngine';
@@ -24,7 +25,6 @@ import { CashflowPlannerEngine } from '../../services/analytics/CashflowPlannerE
 import { HealthScoreEngine } from '../../services/analytics/HealthScoreEngine';
 import { calculateDailyCumulativeSparkline, maskCurrency } from '../../utils/calculatorUtils';
 import {
-  formatThaiMonthAD,
   getCurrentMonthString,
   getDaysInMonth,
   getTodayDateString,
@@ -33,11 +33,20 @@ import {
 } from '../../utils/dateUtils';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { BookFormModal } from './BookFormModal';
+import { CollapsibleBudgetStrip } from './CollapsibleBudgetStrip';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 
 export interface DashboardHeroCardProps {
   selectedMonth: string;
   onChangeMonth: (nextMonth: string) => void;
+}
+
+interface WalletPeekLayer {
+  key: string;
+  targetId: string | null;
+  label: string;
+  color: string;
+  isAllBooks?: boolean;
 }
 
 function renderBookIcon(icon: string, size: number, color?: string) {
@@ -47,13 +56,14 @@ function renderBookIcon(icon: string, size: number, color?: string) {
   return <CategoryIcon icon={icon} size={size} color={color} />;
 }
 
-function formatThb(val: number, maxFractionDigits = 2): string {
-  return new Intl.NumberFormat('th-TH', {
-    style: 'currency',
-    currency: 'THB',
-    minimumFractionDigits: maxFractionDigits === 0 ? 0 : 0,
+function formatThb(val: number, isEn: boolean, maxFractionDigits = 2): string {
+  const rounded = round2(val);
+  const abs = Math.abs(rounded);
+  const sign = rounded < 0 ? '-' : '';
+  return `${sign}฿${abs.toLocaleString(isEn ? 'en-US' : 'th-TH', {
+    minimumFractionDigits: 0,
     maximumFractionDigits: maxFractionDigits,
-  }).format(round2(val));
+  })}`;
 }
 
 function getHealthBadgeColors(grade: HealthGrade) {
@@ -106,6 +116,7 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
     togglePrivacyMode,
     setActiveTab,
   } = useFinance();
+  const { bi, isEn, t, tBook, formatMonth, formatShortMonth } = useTranslation();
 
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [editingBook, setEditingBook] = useState<AccountBook | null>(null);
@@ -115,7 +126,10 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
   const isCurrentMonth = selectedMonth === currentMonth;
 
   const activeBook = useMemo(
-    () => (activeBookId === 'all' ? null : books.find((b) => b.id === activeBookId) ?? books[0] ?? null),
+    () =>
+      activeBookId === 'all'
+        ? null
+        : books.find((b) => b.id === activeBookId) ?? books[0] ?? null,
     [activeBookId, books]
   );
 
@@ -220,7 +234,7 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
   const statusPill = useMemo(() => {
     if (monthSummary.totalIncome === 0 && monthSummary.totalExpense === 0) {
       return {
-        label: 'ยังไม่มีรายการเดือนนี้',
+        label: bi('ยังไม่มีรายการเดือนนี้', 'No activity this month'),
         color: 'var(--text-secondary)',
         bg: 'var(--surface-2)',
         border: 'var(--border-color)',
@@ -228,7 +242,7 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
     }
     if (monthSummary.netBalance < 0) {
       return {
-        label: 'ใช้เกินรายรับ',
+        label: bi('ใช้เกินรายรับ', 'Over income'),
         color: 'var(--color-expense)',
         bg: 'var(--color-expense-bg)',
         border: 'var(--color-expense-border)',
@@ -236,26 +250,82 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
     }
     if (savingsRatePct !== null && savingsRatePct >= 20) {
       return {
-        label: 'ออมได้เยี่ยม',
+        label: bi('ออมได้เยี่ยม', 'Great savings'),
         color: 'var(--color-income)',
         bg: 'var(--color-income-bg)',
         border: 'var(--color-income-border)',
       };
     }
     return {
-      label: 'สมดุลดี',
-      color: 'var(--color-primary)',
-      bg: 'var(--color-primary-bg)',
-      border: 'var(--color-primary-border)',
+      label: bi('สมดุลดี', 'Balanced'),
+      color: 'var(--accent-primary)',
+      bg: 'var(--accent-primary-soft)',
+      border: 'var(--accent-primary-border)',
     };
-  }, [monthSummary.totalIncome, monthSummary.totalExpense, monthSummary.netBalance, savingsRatePct]);
+  }, [
+    monthSummary.totalIncome,
+    monthSummary.totalExpense,
+    monthSummary.netBalance,
+    savingsRatePct,
+    bi,
+  ]);
 
-  // Build SVG Sparkline path geometry (cumulative Net + subtle Expense curve)
+  // Build 2–3 peeking stacked cards underneath the front bank card
+  const peekLayers = useMemo<WalletPeekLayer[]>(() => {
+    const layers: WalletPeekLayer[] = [];
+
+    if (activeBookId === 'all') {
+      for (const b of books.slice(0, 3)) {
+        layers.push({
+          key: `peek-book-${b.id}`,
+          targetId: b.id,
+          label: tBook(b),
+          color: b.color,
+        });
+      }
+    } else {
+      const others = books.filter((b) => b.id !== activeBook?.id);
+      for (const b of others.slice(0, 2)) {
+        layers.push({
+          key: `peek-book-${b.id}`,
+          targetId: b.id,
+          label: tBook(b),
+          color: b.color,
+        });
+      }
+      if (layers.length < 3) {
+        layers.push({
+          key: 'peek-all-books',
+          targetId: 'all',
+          label: bi('รวมทุกสมุด', 'All Books'),
+          color: 'var(--accent-primary)',
+          isAllBooks: true,
+        });
+      }
+    }
+
+    // Ensure at least 2 pastel card edges peek underneath even with a single book
+    const fallbackPastels = ['#f09db8', '#9b85d4', '#5c85c6'];
+    let idx = 0;
+    while (layers.length < 2) {
+      layers.push({
+        key: `peek-decor-${idx}`,
+        targetId: null,
+        label: '',
+        color: fallbackPastels[idx % fallbackPastels.length],
+      });
+      idx += 1;
+    }
+
+    return layers.slice(0, 3);
+  }, [activeBookId, activeBook, books, tBook, bi]);
+
+  // Build slim SVG Sparkline path geometry (height 62)
   const sparkGeom = useMemo(() => {
     const w = 280;
-    const h = 84;
-    const padX = 8;
-    const padY = 10;
+    const h = 62;
+    const padX = 6;
+    const padY = 7;
     const plotW = w - padX * 2;
     const plotH = h - padY * 2;
 
@@ -326,405 +396,754 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
     setIsBookModalOpen(true);
   };
 
+  const peekStepPx = 18;
+  const cardBackground = activeBook
+    ? `linear-gradient(135deg, ${activeBook.color} 0%, ${activeBook.color}e0 55%, ${activeBook.color}bf 100%)`
+    : 'var(--color-primary-gradient)';
+  const cardTextColor = activeBook ? '#ffffff' : 'var(--text-on-primary)';
+
   return (
-    <section className="cpk-hero-shell" data-testid="dashboard-hero-card">
-      {/* 1. Rosy Pastel Book Switcher Strip */}
-      <div className="cpk-book-strip no-scrollbar" role="tablist" aria-label="เลือกสมุดบัญชี">
-        {/* All Books Tile */}
-        <div className={`cpk-book-tile ${activeBookId === 'all' ? 'is-active' : ''}`}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeBookId === 'all'}
-            data-testid="book-tab-all"
-            className="cpk-book-tile-btn"
-            onClick={() => {
-              SoundSynthesizer.playClickSound();
-              setActiveBookId('all');
-            }}
+    <section
+      data-testid="dashboard-hero-card"
+      style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
+    >
+      {/* 1. Compact Top Control Bar (~44px row) */}
+      <div
+        className="fintech-card"
+        style={{
+          padding: '0.4rem 0.78rem',
+          minHeight: '44px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '0.5rem',
+        }}
+      >
+        {/* Left: Month Stepper + This Month */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+          <div
+            className="cpk-month-stepper"
+            role="group"
+            aria-label={bi('เลือกเดือนสรุปผล', 'Select summary month')}
+            style={{ padding: '0.14rem 0.24rem' }}
           >
-            <span
-              className="cpk-book-tile-icon"
-              style={{
-                backgroundColor: 'var(--accent-primary-soft)',
-                color: 'var(--accent-primary)',
+            <button
+              type="button"
+              className="cpk-month-step-btn"
+              style={{ width: '26px', height: '26px' }}
+              aria-label={bi('เดือนก่อนหน้า', 'Previous month')}
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                onChangeMonth(stepMonth(selectedMonth, -1));
               }}
             >
-              <Layers size={14} aria-hidden="true" />
+              <ChevronLeft size={15} aria-hidden="true" />
+            </button>
+            <span
+              className="stat-number"
+              data-testid="hero-selected-month"
+              style={{
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                color: 'var(--text-primary)',
+                padding: '0 0.38rem',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {formatMonth(selectedMonth)}
             </span>
-            <span>รวมทุกสมุด</span>
-          </button>
+            <button
+              type="button"
+              className="cpk-month-step-btn"
+              style={{ width: '26px', height: '26px' }}
+              aria-label={bi('เดือนถัดไป', 'Next month')}
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                onChangeMonth(stepMonth(selectedMonth, 1));
+              }}
+            >
+              <ChevronRight size={15} aria-hidden="true" />
+            </button>
+          </div>
+
+          {!isCurrentMonth && (
+            <button
+              type="button"
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                onChangeMonth(currentMonth);
+              }}
+              style={{
+                padding: '0.26rem 0.62rem',
+                borderRadius: 'var(--radius-pill)',
+                backgroundColor: 'var(--accent-primary-soft)',
+                border: '1px solid var(--accent-primary-border)',
+                color: 'var(--accent-primary)',
+                fontSize: '0.73rem',
+                fontWeight: 600,
+              }}
+            >
+              {bi('เดือนนี้', 'This Month')}
+            </button>
+          )}
         </div>
 
-        {/* Individual Account Books */}
-        {books.map((book) => {
-          const isActive = activeBookId === book.id;
-          return (
-            <div key={book.id} className={`cpk-book-tile ${isActive ? 'is-active' : ''}`}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                data-testid={`book-tab-${book.id}`}
-                className="cpk-book-tile-btn"
-                onClick={() => {
-                  SoundSynthesizer.playClickSound();
-                  setActiveBookId(book.id);
-                }}
-              >
-                <span
-                  className="cpk-book-tile-icon"
-                  style={{
-                    backgroundColor: `${book.color}22`,
-                    color: book.color,
-                  }}
-                >
-                  {renderBookIcon(book.icon, 14, book.color)}
-                </span>
-                <span>{book.name}</span>
-              </button>
+        {/* Right: Privacy Eye Toggle + Health Score Pill */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="icon-btn"
+            style={{ width: '32px', height: '32px' }}
+            aria-label={bi('ซ่อนหรือแสดงยอดเงิน', 'Toggle balance visibility')}
+            aria-pressed={isPrivacyMode}
+            title={isPrivacyMode ? t('header.showBalances') : t('header.hideBalances')}
+            data-testid="privacy-toggle-btn"
+            onClick={() => {
+              SoundSynthesizer.playClickSound();
+              togglePrivacyMode();
+            }}
+          >
+            {isPrivacyMode ? (
+              <EyeOff size={15} color="var(--accent-primary)" aria-hidden="true" />
+            ) : (
+              <Eye size={15} aria-hidden="true" />
+            )}
+          </button>
 
-              {isActive && !book.isDefault && (
-                <button
-                  type="button"
-                  className="cpk-book-edit-btn"
-                  aria-label={`แก้ไขสมุด ${book.name}`}
-                  title={`แก้ไขสมุด ${book.name}`}
-                  onClick={() => handleOpenEditBook(book)}
-                >
-                  <Pencil size={12} aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          );
-        })}
-
-        {/* + Add New Book */}
-        <button
-          type="button"
-          className="cpk-book-add-btn"
-          data-testid="add-book-btn"
-          onClick={handleOpenAddBook}
-        >
-          <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
-          <span>เพิ่มสมุด</span>
-        </button>
+          <button
+            type="button"
+            data-testid="hero-health-badge"
+            onClick={() => {
+              SoundSynthesizer.playClickSound();
+              setActiveTab('advisor');
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.3rem',
+              padding: '0.28rem 0.68rem',
+              borderRadius: 'var(--radius-pill)',
+              backgroundColor: healthTone.bg,
+              border: `1px solid ${healthTone.border}`,
+              color: healthTone.color,
+              fontSize: '0.75rem',
+              fontWeight: 700,
+            }}
+          >
+            <ShieldCheck size={13} aria-hidden="true" />
+            <span className="stat-number">
+              {bi(`สุขภาพ ${healthReport.overallScore}/100`, `Health ${healthReport.overallScore}/100`)}
+            </span>
+          </button>
+        </div>
       </div>
 
-      {/* 2. Elevated Paper Hero Card */}
-      <div className="cpk-hero-card">
-        {/* Header Row: Active Book | Month Stepper | Privacy Eye | Health Score */}
-        <div className="cpk-hero-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
-            <span
+      {/* 2. Bento Row 1: Left Stacked Wallet Bank-Card Deck (~350px) | Right Compact Cashflow + Inline Budget (1fr) */}
+      <div
+        className="tt-bento-row-1"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          alignItems: 'stretch',
+        }}
+      >
+        {/* LEFT: Stacked Wallet Bank-Card Deck */}
+        <div
+          className="tt-wallet-deck"
+          style={{
+            flex: '1 1 350px',
+            maxWidth: '100%',
+            padding: '0.85rem 0.95rem 0.95rem',
+            gap: '0.68rem',
+          }}
+        >
+          {/* Compact Book Switcher Pills */}
+          <div
+            className="no-scrollbar"
+            role="tablist"
+            aria-label={t('header.selectBook')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.32rem',
+              overflowX: 'auto',
+              paddingBottom: '0.1rem',
+            }}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeBookId === 'all'}
+              data-testid="book-tab-all"
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                setActiveBookId('all');
+              }}
               style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '10px',
-                backgroundColor: activeBook ? `${activeBook.color}20` : 'var(--accent-primary-soft)',
-                color: activeBook ? activeBook.color : 'var(--accent-primary)',
                 display: 'inline-flex',
                 alignItems: 'center',
-                justifyContent: 'center',
+                gap: '0.26rem',
+                padding: '0.24rem 0.6rem',
+                borderRadius: 'var(--radius-pill)',
+                fontSize: '0.72rem',
+                fontWeight: activeBookId === 'all' ? 700 : 600,
+                backgroundColor:
+                  activeBookId === 'all' ? 'var(--accent-primary)' : 'var(--surface-2)',
+                color:
+                  activeBookId === 'all' ? 'var(--text-on-primary)' : 'var(--text-secondary)',
+                border:
+                  activeBookId === 'all'
+                    ? '1px solid var(--accent-primary)'
+                    : '1px solid var(--border-subtle)',
+                whiteSpace: 'nowrap',
                 flexShrink: 0,
               }}
             >
-              {activeBook ? (
-                renderBookIcon(activeBook.icon, 16, activeBook.color)
-              ) : (
-                <Layers size={16} aria-hidden="true" />
-              )}
-            </span>
-            <div style={{ minWidth: 0 }}>
-              <div
-                style={{
-                  fontSize: '0.92rem',
-                  fontWeight: 700,
-                  color: 'var(--text-primary)',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {activeBook ? activeBook.name : `รวมทุกสมุด (${books.length})`}
-              </div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                สรุปยอดประจำเดือน • {monthSummary.transactionCount} รายการ
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-            {/* Month Stepper */}
-            <div className="cpk-month-stepper" role="group" aria-label="เลือกเดือนสรุปผล">
-              <button
-                type="button"
-                className="cpk-month-step-btn"
-                aria-label="เดือนก่อนหน้า"
-                onClick={() => {
-                  SoundSynthesizer.playClickSound();
-                  onChangeMonth(stepMonth(selectedMonth, -1));
-                }}
-              >
-                <ChevronLeft size={16} aria-hidden="true" />
-              </button>
-              <span
-                className="stat-number"
-                data-testid="hero-selected-month"
-                style={{
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  color: 'var(--text-primary)',
-                  padding: '0 0.35rem',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {formatThaiMonthAD(selectedMonth)}
-              </span>
-              <button
-                type="button"
-                className="cpk-month-step-btn"
-                aria-label="เดือนถัดไป"
-                onClick={() => {
-                  SoundSynthesizer.playClickSound();
-                  onChangeMonth(stepMonth(selectedMonth, 1));
-                }}
-              >
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-            </div>
-
-            {!isCurrentMonth && (
-              <button
-                type="button"
-                onClick={() => {
-                  SoundSynthesizer.playClickSound();
-                  onChangeMonth(currentMonth);
-                }}
-                style={{
-                  padding: '0.32rem 0.65rem',
-                  borderRadius: 'var(--radius-pill)',
-                  backgroundColor: 'var(--accent-primary-soft)',
-                  border: '1px solid var(--accent-primary-border)',
-                  color: 'var(--accent-primary)',
-                  fontSize: '0.74rem',
-                  fontWeight: 600,
-                }}
-              >
-                เดือนนี้
-              </button>
-            )}
-
-            {/* Privacy Mode Eye Toggle */}
-            <button
-              type="button"
-              className="icon-btn"
-              style={{ width: '34px', height: '34px' }}
-              aria-label="ซ่อนหรือแสดงยอดเงิน"
-              aria-pressed={isPrivacyMode}
-              title={isPrivacyMode ? 'แสดงยอดเงิน' : 'ซ่อนยอดเงิน'}
-              data-testid="privacy-toggle-btn"
-              onClick={() => {
-                SoundSynthesizer.playClickSound();
-                togglePrivacyMode();
-              }}
-            >
-              {isPrivacyMode ? (
-                <EyeOff size={16} color="var(--accent-primary)" aria-hidden="true" />
-              ) : (
-                <Eye size={16} aria-hidden="true" />
-              )}
+              <Layers size={11} aria-hidden="true" />
+              <span>{bi('รวมทุกสมุด', 'All Books')}</span>
             </button>
 
-            {/* Health Score Mini-Badge */}
+            {books.map((book) => {
+              const isActive = activeBookId === book.id;
+              return (
+                <button
+                  key={book.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  data-testid={`book-tab-${book.id}`}
+                  onClick={() => {
+                    SoundSynthesizer.playClickSound();
+                    setActiveBookId(book.id);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.26rem',
+                    padding: '0.24rem 0.6rem',
+                    borderRadius: 'var(--radius-pill)',
+                    fontSize: '0.72rem',
+                    fontWeight: isActive ? 700 : 600,
+                    backgroundColor: isActive ? `${book.color}24` : 'var(--surface-2)',
+                    color: isActive ? book.color : 'var(--text-secondary)',
+                    border: isActive
+                      ? `1.5px solid ${book.color}`
+                      : '1px solid var(--border-subtle)',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  {renderBookIcon(book.icon, 11, isActive ? book.color : undefined)}
+                  <span>{tBook(book)}</span>
+                </button>
+              );
+            })}
+
             <button
               type="button"
-              data-testid="hero-health-badge"
-              onClick={() => {
-                SoundSynthesizer.playClickSound();
-                setActiveTab('advisor');
-              }}
+              data-testid="add-book-btn"
+              onClick={handleOpenAddBook}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '0.32rem',
-                padding: '0.34rem 0.72rem',
+                gap: '0.2rem',
+                padding: '0.24rem 0.56rem',
                 borderRadius: 'var(--radius-pill)',
-                backgroundColor: healthTone.bg,
-                border: `1px solid ${healthTone.border}`,
-                color: healthTone.color,
-                fontSize: '0.76rem',
+                fontSize: '0.72rem',
                 fontWeight: 700,
+                backgroundColor: 'var(--accent-primary-soft)',
+                color: 'var(--accent-primary)',
+                border: '1px dashed var(--accent-primary-border)',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
               }}
             >
-              <ShieldCheck size={14} aria-hidden="true" />
-              <span className="stat-number">สุขภาพ {healthReport.overallScore}/100</span>
+              <Plus size={12} strokeWidth={2.5} aria-hidden="true" />
+              <span>{bi('เพิ่ม', 'Add')}</span>
             </button>
           </div>
-        </div>
 
-        {/* Main 2-Column Body */}
-        <div className="cpk-hero-body">
-          {/* Left: Status Pill, Big Net Balance, Clickable Expense & Income */}
-          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.85rem' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+          {/* Stacked Wallet Bank-Card Stage */}
+          <div
+            className="tt-wallet-stack"
+            style={{
+              paddingTop: 0,
+              paddingBottom: `${peekLayers.length * peekStepPx}px`,
+              minHeight: 'auto',
+              flex: 1,
+              justifyContent: 'center',
+            }}
+          >
+            {/* Front Bank Card */}
+            <div
+              className="tt-wallet-card"
+              style={{
+                zIndex: 5,
+                minHeight: '164px',
+                padding: '1rem 1.1rem',
+                gap: '0.72rem',
+                background: cardBackground,
+                color: cardTextColor,
+                textShadow: activeBook ? '0 1px 2px rgba(0, 0, 0, 0.14)' : undefined,
+              }}
+            >
+              {/* Top Row: Golden EMV Chip + Tracked Book Name + Optional Edit */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.5rem',
+                  position: 'relative',
+                  zIndex: 1,
+                }}
+              >
+                {/* Crisp SVG Golden EMV Chip (36x26px) */}
+                <svg
+                  width="36"
+                  height="26"
+                  viewBox="0 0 36 26"
+                  aria-hidden="true"
+                  style={{
+                    flexShrink: 0,
+                    filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.18))',
+                  }}
+                >
+                  <defs>
+                    <linearGradient id="tt-emv-gold" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#fae7ae" />
+                      <stop offset="50%" stopColor="#e8c36c" />
+                      <stop offset="100%" stopColor="#c99b3d" />
+                    </linearGradient>
+                  </defs>
+                  <rect
+                    x="0.75"
+                    y="0.75"
+                    width="34.5"
+                    height="24.5"
+                    rx="5.5"
+                    fill="url(#tt-emv-gold)"
+                    stroke="rgba(122, 88, 24, 0.48)"
+                    strokeWidth="1"
+                  />
+                  <line x1="0.75" y1="9.5" x2="12" y2="9.5" stroke="rgba(122, 88, 24, 0.48)" strokeWidth="1" />
+                  <line x1="0.75" y1="16.5" x2="12" y2="16.5" stroke="rgba(122, 88, 24, 0.48)" strokeWidth="1" />
+                  <line x1="24" y1="9.5" x2="35.25" y2="9.5" stroke="rgba(122, 88, 24, 0.48)" strokeWidth="1" />
+                  <line x1="24" y1="16.5" x2="35.25" y2="16.5" stroke="rgba(122, 88, 24, 0.48)" strokeWidth="1" />
+                  <rect
+                    x="12"
+                    y="6.5"
+                    width="12"
+                    height="13"
+                    rx="2.5"
+                    fill="none"
+                    stroke="rgba(122, 88, 24, 0.48)"
+                    strokeWidth="1"
+                  />
+                  <line x1="18" y1="0.75" x2="18" y2="6.5" stroke="rgba(122, 88, 24, 0.48)" strokeWidth="1" />
+                  <line x1="18" y1="19.5" x2="18" y2="25.25" stroke="rgba(122, 88, 24, 0.48)" strokeWidth="1" />
+                </svg>
+
+                {/* Book Title + Edit Button */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    minWidth: 0,
+                  }}
+                >
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-family-heading)',
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.08em',
+                      textTransform: 'uppercase',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {activeBook ? tBook(activeBook) : bi('รวมทุกสมุด', 'ALL BOOKS')}
+                  </span>
+
+                  {activeBook && !activeBook.isDefault && (
+                    <button
+                      type="button"
+                      aria-label={bi(`แก้ไขสมุด ${tBook(activeBook)}`, `Edit book ${tBook(activeBook)}`)}
+                      title={bi(`แก้ไขสมุด ${tBook(activeBook)}`, `Edit book ${tBook(activeBook)}`)}
+                      onClick={() => handleOpenEditBook(activeBook)}
+                      style={{
+                        width: '22px',
+                        height: '22px',
+                        borderRadius: '50%',
+                        backgroundColor: 'rgba(255, 255, 255, 0.24)',
+                        border: '1px solid rgba(255, 255, 255, 0.36)',
+                        color: 'inherit',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Pencil size={11} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Middle Row: Frosted Masked Card Number Pill + Transaction Count */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.5rem',
+                  position: 'relative',
+                  zIndex: 1,
+                }}
+              >
                 <span
+                  className="tt-wallet-mask"
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
                     padding: '0.2rem 0.62rem',
                     borderRadius: 'var(--radius-pill)',
-                    backgroundColor: statusPill.bg,
-                    border: `1px solid ${statusPill.border}`,
-                    color: statusPill.color,
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
+                    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+                    border: '1px solid rgba(255, 255, 255, 0.28)',
+                    backdropFilter: 'blur(6px)',
+                    WebkitBackdropFilter: 'blur(6px)',
+                    fontSize: '0.72rem',
+                    opacity: 0.96,
                   }}
                 >
-                  {statusPill.label}
+                  ••••&nbsp;&nbsp;••••&nbsp;&nbsp;••••&nbsp;&nbsp;••••
                 </span>
-                {savingsRatePct !== null && (
-                  <span
-                    className="stat-number"
-                    style={{
-                      fontSize: '0.74rem',
-                      fontWeight: 600,
-                      color: savingsRatePct >= 0 ? 'var(--color-income)' : 'var(--color-expense)',
-                    }}
-                  >
-                    {savingsRatePct >= 0 ? `อัตราออม ${savingsRatePct}%` : `ติดลบ ${savingsRatePct}%`}
-                  </span>
-                )}
+
+                <span
+                  className="stat-number"
+                  style={{
+                    fontSize: '0.68rem',
+                    fontWeight: 600,
+                    padding: '0.16rem 0.48rem',
+                    borderRadius: 'var(--radius-pill)',
+                    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+                    border: '1px solid rgba(255, 255, 255, 0.24)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {t('wallet.txCount', { count: monthSummary.transactionCount })}
+                </span>
               </div>
 
-              <div style={{ marginTop: '0.45rem' }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                  ยอดคงเหลือสุทธิเดือนนี้
+              {/* Bottom Row: BALANCE label + Prominent Net Balance */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  justifyContent: 'space-between',
+                  gap: '0.5rem',
+                  position: 'relative',
+                  zIndex: 1,
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.06rem' }}>
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-family-heading)',
+                      fontSize: '0.66rem',
+                      fontWeight: 600,
+                      letterSpacing: '0.1em',
+                      textTransform: 'uppercase',
+                      opacity: 0.86,
+                    }}
+                  >
+                    {bi('ยอดคงเหลือ', 'BALANCE')}
+                  </span>
+                  <span style={{ fontSize: '0.68rem', opacity: 0.78 }}>
+                    {formatShortMonth(selectedMonth)}
+                  </span>
                 </div>
+
                 <div
                   data-testid="summary-net-balance"
                   className="stat-number"
                   style={{
-                    fontSize: 'clamp(1.65rem, 3.2vw, 2.15rem)',
+                    fontSize: 'clamp(1.25rem, 2.2vw, 1.62rem)',
                     fontWeight: 700,
-                    lineHeight: 1.15,
-                    color: isNetPositive ? 'var(--text-primary)' : 'var(--color-expense)',
-                    marginTop: '0.12rem',
+                    lineHeight: 1.1,
+                    textAlign: 'right',
+                    letterSpacing: '-0.02em',
                   }}
                 >
                   {maskCurrency(
-                    `${monthSummary.netBalance > 0 ? '+' : ''}${formatThb(monthSummary.netBalance)}`,
+                    `${monthSummary.netBalance > 0 ? '+' : ''}${formatThb(monthSummary.netBalance, isEn)}`,
                     isPrivacyMode
                   )}
                 </div>
               </div>
             </div>
 
-            {/* Clickable Expense & Income Summary Buttons */}
-            <div className="cpk-hero-metrics">
-              <button
-                type="button"
-                className="cpk-hero-metric-btn"
-                data-testid="summary-total-expense"
-                onClick={() => {
-                  SoundSynthesizer.playClickSound();
-                  setActiveTab('transactions');
-                }}
-              >
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.28rem',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    color: 'var(--color-expense)',
-                  }}
-                >
-                  <ArrowDownRight size={14} aria-hidden="true" />
-                  รายจ่าย
-                </span>
-                <span
-                  className="stat-number"
-                  style={{ fontSize: '1.12rem', fontWeight: 700, color: 'var(--color-expense)' }}
-                >
-                  {maskCurrency(formatThb(monthSummary.totalExpense), isPrivacyMode)}
-                </span>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                  {monthSummary.expenseCount} รายการ
-                </span>
-              </button>
+            {/* Peeking Stacked Cards Underneath */}
+            {peekLayers.map((layer, idx) => {
+              const bottomOffset = (peekLayers.length - 1 - idx) * peekStepPx;
+              const sideInset = (idx + 1) * 9;
+              const zIndex = 4 - idx;
+              const isInteractive = layer.targetId !== null;
+              const peekBg = layer.isAllBooks
+                ? 'var(--color-primary-gradient)'
+                : `linear-gradient(135deg, ${layer.color}d4 0%, ${layer.color}99 100%)`;
 
-              <button
-                type="button"
-                className="cpk-hero-metric-btn"
-                data-testid="summary-total-income"
-                onClick={() => {
-                  SoundSynthesizer.playClickSound();
-                  setActiveTab('transactions');
-                }}
-              >
-                <span
+              if (!isInteractive) {
+                return (
+                  <div
+                    key={layer.key}
+                    aria-hidden="true"
+                    className="tt-wallet-peek"
+                    style={{
+                      top: 'auto',
+                      bottom: `${bottomOffset}px`,
+                      left: `${sideInset}px`,
+                      right: `${sideInset}px`,
+                      height: '38px',
+                      zIndex,
+                      background: peekBg,
+                      opacity: Math.max(0.45, 0.72 - idx * 0.14),
+                      pointerEvents: 'none',
+                      padding: 0,
+                    }}
+                  />
+                );
+              }
+
+              return (
+                <button
+                  key={layer.key}
+                  type="button"
+                  className="tt-wallet-peek"
+                  title={bi(`สลับไปสมุด ${layer.label}`, `Switch to ${layer.label}`)}
+                  aria-label={bi(`สลับไปสมุด ${layer.label}`, `Switch to ${layer.label}`)}
+                  onClick={() => {
+                    SoundSynthesizer.playClickSound();
+                    if (layer.targetId) {
+                      setActiveBookId(layer.targetId);
+                    }
+                  }}
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.28rem',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    color: 'var(--color-income)',
+                    top: 'auto',
+                    bottom: `${bottomOffset}px`,
+                    left: `${sideInset}px`,
+                    right: `${sideInset}px`,
+                    height: '40px',
+                    zIndex,
+                    background: peekBg,
+                    color: '#ffffff',
+                    alignItems: 'flex-end',
+                    justifyContent: 'space-between',
+                    padding: '0 0.85rem 0.22rem',
+                    fontSize: '0.66rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.04em',
+                    textShadow: '0 1px 2px rgba(0, 0, 0, 0.18)',
                   }}
                 >
-                  <ArrowUpRight size={14} aria-hidden="true" />
-                  รายรับ
-                </span>
+                  <span
+                    style={{
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {layer.label}
+                  </span>
+                  <span style={{ opacity: 0.82, fontSize: '0.62rem' }}>
+                    {bi('แตะสลับ', 'Switch')}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* RIGHT: Compact Monthly Cashflow + Sparkline + Embedded Budget Strip */}
+        <div
+          className="fintech-card"
+          style={{
+            flex: '999 1 400px',
+            maxWidth: '100%',
+            minWidth: 0,
+            padding: '0.9rem 1.05rem',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: '0.68rem',
+          }}
+        >
+          {/* Top Row: Status Pill + Savings Rate */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.45rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '0.18rem 0.58rem',
+                  borderRadius: 'var(--radius-pill)',
+                  backgroundColor: statusPill.bg,
+                  border: `1px solid ${statusPill.border}`,
+                  color: statusPill.color,
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                }}
+              >
+                {statusPill.label}
+              </span>
+              {savingsRatePct !== null && (
                 <span
                   className="stat-number"
-                  style={{ fontSize: '1.12rem', fontWeight: 700, color: 'var(--color-income)' }}
+                  style={{
+                    fontSize: '0.73rem',
+                    fontWeight: 600,
+                    color: savingsRatePct >= 0 ? 'var(--color-income)' : 'var(--color-expense)',
+                  }}
                 >
-                  {maskCurrency(formatThb(monthSummary.totalIncome), isPrivacyMode)}
+                  {savingsRatePct >= 0
+                    ? bi(`อัตราออม ${savingsRatePct}%`, `Savings ${savingsRatePct}%`)
+                    : bi(`ติดลบ ${savingsRatePct}%`, `Deficit ${savingsRatePct}%`)}
                 </span>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                  {monthSummary.incomeCount} รายการ
-                </span>
-              </button>
+              )}
             </div>
+
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+              {t('dashboard.monthlySummary')}
+            </span>
           </div>
 
-          {/* Right: Daily Cumulative Sparkline + Safe-to-Spend & Daily Avg */}
-          <div className="cpk-hero-sparkline-box">
+          {/* 2-Column Clickable Expense & Income Tiles */}
+          <div className="cpk-hero-metrics" style={{ gap: '0.55rem' }}>
+            <button
+              type="button"
+              className="cpk-hero-metric-btn"
+              data-testid="summary-total-expense"
+              style={{ padding: '0.52rem 0.72rem', gap: '0.12rem' }}
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                setActiveTab('transactions');
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.24rem',
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  color: 'var(--color-expense)',
+                }}
+              >
+                <ArrowDownRight size={13} aria-hidden="true" />
+                {t('wallet.expense')}
+              </span>
+              <span
+                className="stat-number"
+                style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--color-expense)' }}
+              >
+                {maskCurrency(formatThb(monthSummary.totalExpense, isEn), isPrivacyMode)}
+              </span>
+              <span style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>
+                {t('wallet.txCount', { count: monthSummary.expenseCount })}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="cpk-hero-metric-btn"
+              data-testid="summary-total-income"
+              style={{ padding: '0.52rem 0.72rem', gap: '0.12rem' }}
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                setActiveTab('transactions');
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.24rem',
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  color: 'var(--color-income)',
+                }}
+              >
+                <ArrowUpRight size={13} aria-hidden="true" />
+                {t('wallet.income')}
+              </span>
+              <span
+                className="stat-number"
+                style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--color-income)' }}
+              >
+                {maskCurrency(formatThb(monthSummary.totalIncome, isEn), isPrivacyMode)}
+              </span>
+              <span style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>
+                {t('wallet.txCount', { count: monthSummary.incomeCount })}
+              </span>
+            </button>
+          </div>
+
+          {/* Slim Daily Cumulative Sparkline + Safe-to-Spend & Daily Avg Inline Mini-Chips */}
+          <div
+            className="cpk-hero-sparkline-box"
+            style={{ padding: '0.62rem 0.78rem', gap: '0.45rem' }}
+          >
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: '0.5rem',
+                gap: '0.45rem',
+                flexWrap: 'wrap',
               }}
             >
-              <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                เส้นสะสมรายวัน ({formatThaiMonthAD(selectedMonth)})
+              <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                {bi(
+                  `เส้นสะสมรายวัน (${formatShortMonth(selectedMonth)})`,
+                  `Daily Cumulative (${formatShortMonth(selectedMonth)})`
+                )}
               </span>
               <span
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '0.55rem',
-                  fontSize: '0.68rem',
+                  gap: '0.48rem',
+                  fontSize: '0.66rem',
                   color: 'var(--text-muted)',
                 }}
               >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.24rem' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.22rem' }}>
                   <span
                     style={{
                       width: '8px',
                       height: '2.5px',
                       borderRadius: '2px',
-                      backgroundColor: isNetPositive ? 'var(--accent-primary)' : 'var(--color-expense)',
+                      backgroundColor: isNetPositive
+                        ? 'var(--accent-primary)'
+                        : 'var(--color-expense)',
                     }}
                   />
-                  สุทธิ
+                  {bi('สุทธิ', 'Net')}
                 </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.24rem' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.22rem' }}>
                   <span
                     style={{
                       width: '8px',
@@ -734,24 +1153,26 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
                       opacity: 0.45,
                     }}
                   />
-                  รายจ่ายสะสม
+                  {bi('รายจ่าย', 'Expense')}
                 </span>
               </span>
             </div>
 
-            {/* Crisp Responsive SVG Sparkline */}
             <div style={{ width: '100%' }}>
               <svg
                 viewBox={`0 0 ${sparkGeom.w} ${sparkGeom.h}`}
                 width="100%"
-                height="84"
+                height="62"
                 preserveAspectRatio="none"
                 role="img"
-                aria-label={`กราฟเส้นสะสมรายวันประจำเดือน ${formatThaiMonthAD(selectedMonth)}`}
+                aria-label={bi(
+                  `กราฟเส้นสะสมรายวันประจำเดือน ${formatMonth(selectedMonth)}`,
+                  `Daily cumulative cashflow sparkline for ${formatMonth(selectedMonth)}`
+                )}
                 style={{ display: 'block', overflow: 'visible' }}
               >
                 <defs>
-                  <linearGradient id="cpk-spark-fill" x1="0" y1="0" x2="0" y2="1">
+                  <linearGradient id="tt-spark-fill" x1="0" y1="0" x2="0" y2="1">
                     <stop
                       offset="0%"
                       stopColor={isNetPositive ? 'var(--accent-primary)' : 'var(--color-expense)'}
@@ -765,10 +1186,9 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
                   </linearGradient>
                 </defs>
 
-                {/* Baseline */}
                 <line
-                  x1={8}
-                  x2={sparkGeom.w - 8}
+                  x1={6}
+                  x2={sparkGeom.w - 6}
                   y1={sparkGeom.zeroY}
                   y2={sparkGeom.zeroY}
                   stroke="var(--border-color)"
@@ -778,12 +1198,12 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
 
                 {sparkGeom.hasActivity ? (
                   <>
-                    <path d={sparkGeom.netArea} fill="url(#cpk-spark-fill)" />
+                    <path d={sparkGeom.netArea} fill="url(#tt-spark-fill)" />
                     <path
                       d={sparkGeom.expensePath}
                       fill="none"
                       stroke="var(--color-expense)"
-                      strokeWidth={1.4}
+                      strokeWidth={1.3}
                       strokeDasharray="3 3"
                       opacity={0.48}
                     />
@@ -791,7 +1211,7 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
                       d={sparkGeom.netPath}
                       fill="none"
                       stroke={isNetPositive ? 'var(--accent-primary)' : 'var(--color-expense)'}
-                      strokeWidth={2.4}
+                      strokeWidth={2.2}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
@@ -799,10 +1219,10 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
                       <circle
                         cx={sparkGeom.lastNetPt.x}
                         cy={sparkGeom.lastNetPt.y}
-                        r={4.2}
+                        r={3.8}
                         fill={isNetPositive ? 'var(--accent-primary)' : 'var(--color-expense)'}
                         stroke="var(--bg-card)"
-                        strokeWidth={2}
+                        strokeWidth={1.8}
                       />
                     )}
                   </>
@@ -812,16 +1232,16 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
                     y={sparkGeom.h / 2 + 4}
                     textAnchor="middle"
                     fill="var(--text-muted)"
-                    fontSize="11"
+                    fontSize="10.5"
                   >
-                    ยังไม่มีข้อมูลเคลื่อนไหวในเดือนนี้
+                    {t('dashboard.noTransactions')}
                   </text>
                 )}
               </svg>
             </div>
 
-            {/* Safe-to-Spend/วัน & จ่ายเฉลี่ย/วัน */}
-            <div className="cpk-hero-daily-pills">
+            {/* Inline Mini-Chips: Safe-to-Spend/day & Daily Avg Expense */}
+            <div className="cpk-hero-daily-pills" style={{ gap: '0.45rem' }}>
               <button
                 type="button"
                 data-testid="summary-safe-to-spend-card"
@@ -830,32 +1250,34 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
                   setActiveTab('planner');
                 }}
                 style={{
-                  padding: '0.52rem 0.68rem',
+                  padding: '0.36rem 0.56rem',
                   borderRadius: 'var(--radius-sm)',
                   backgroundColor: 'var(--bg-card)',
                   border: '1px solid var(--border-color)',
                   textAlign: 'left',
                   display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.12rem',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.35rem',
                 }}
               >
                 <span
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '0.28rem',
-                    fontSize: '0.7rem',
+                    gap: '0.24rem',
+                    fontSize: '0.68rem',
                     color: 'var(--text-muted)',
+                    whiteSpace: 'nowrap',
                   }}
                 >
-                  <CalendarCheck2 size={12} color="var(--color-income)" aria-hidden="true" />
-                  Safe-to-Spend/วัน
+                  <CalendarCheck2 size={11} color="var(--color-income)" aria-hidden="true" />
+                  {bi('Safe/วัน', 'Safe/day')}
                 </span>
                 <span
                   className="stat-number"
                   style={{
-                    fontSize: '0.92rem',
+                    fontSize: '0.82rem',
                     fontWeight: 700,
                     color:
                       safeToSpend.status === 'deficit'
@@ -865,48 +1287,47 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
                           : 'var(--color-income)',
                   }}
                 >
-                  {maskCurrency(formatThb(safeToSpend.safeToSpendPerDay, 0), isPrivacyMode)}
-                  <span style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-muted)' }}>
-                    /วัน
-                  </span>
+                  {maskCurrency(formatThb(safeToSpend.safeToSpendPerDay, isEn, 0), isPrivacyMode)}
                 </span>
               </button>
 
               <div
                 style={{
-                  padding: '0.52rem 0.68rem',
+                  padding: '0.36rem 0.56rem',
                   borderRadius: 'var(--radius-sm)',
                   backgroundColor: 'var(--bg-card)',
                   border: '1px solid var(--border-color)',
                   display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.12rem',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.35rem',
                 }}
               >
                 <span
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '0.28rem',
-                    fontSize: '0.7rem',
+                    gap: '0.24rem',
+                    fontSize: '0.68rem',
                     color: 'var(--text-muted)',
+                    whiteSpace: 'nowrap',
                   }}
                 >
-                  <TrendingDown size={12} color="var(--accent-primary)" aria-hidden="true" />
-                  จ่ายเฉลี่ย/วัน
+                  <TrendingDown size={11} color="var(--accent-primary)" aria-hidden="true" />
+                  {bi('เฉลี่ย/วัน', 'Avg/day')}
                 </span>
                 <span
                   className="stat-number"
-                  style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)' }}
+                  style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}
                 >
-                  {maskCurrency(formatThb(dailyAvgExpense, 0), isPrivacyMode)}
-                  <span style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-muted)' }}>
-                    /วัน
-                  </span>
+                  {maskCurrency(formatThb(dailyAvgExpense, isEn, 0), isPrivacyMode)}
                 </span>
               </div>
             </div>
           </div>
+
+          {/* Integrated Compact Monthly Budget Progress Strip */}
+          <CollapsibleBudgetStrip selectedMonth={selectedMonth} embedded />
         </div>
       </div>
 

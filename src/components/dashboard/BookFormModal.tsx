@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, BookOpen, Check, Sparkles, Trash2 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { AccountBook, BOOK_PRESETS, DEFAULT_BOOK_ID } from '../../types/book';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
@@ -27,6 +28,13 @@ const BOOK_ICON_OPTIONS: readonly string[] = [
   ...AVAILABLE_LUCIDE_ICONS,
 ];
 
+const PRESET_EN_LABELS: Readonly<Record<string, string>> = {
+  ท่องเที่ยว: 'Travel',
+  'ครอบครัว / แฟน': 'Family / Partner',
+  'งาน / ธุรกิจ': 'Work / Business',
+  สัตว์เลี้ยง: 'Pets',
+};
+
 function renderBookIcon(icon: string, size: number, color?: string) {
   if (icon === 'BookOpen') {
     return <BookOpen size={size} color={color} aria-hidden="true" />;
@@ -47,6 +55,7 @@ interface BookFormInnerProps {
 
 const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
   const { addBook, updateBook, deleteBook, transactions } = useFinance();
+  const { bi, isEn, t, tBook } = useTranslation();
 
   const isEditing = Boolean(book);
   const isDefaultBook = Boolean(book?.isDefault);
@@ -64,9 +73,12 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
     return transactions.filter((tx) => (tx.bookId ?? DEFAULT_BOOK_ID) === book.id).length;
   }, [book, transactions]);
 
+  const getPresetLabel = (preset: (typeof BOOK_PRESETS)[number]) =>
+    isEn ? (PRESET_EN_LABELS[preset.name] ?? preset.name) : preset.name;
+
   const handleApplyPreset = (preset: (typeof BOOK_PRESETS)[number]) => {
     SoundSynthesizer.playClickSound();
-    setName(preset.name);
+    setName(getPresetLabel(preset));
     setIcon(preset.icon);
     setColor(preset.color);
     setErrorMsg(null);
@@ -78,7 +90,7 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
 
     const trimmed = name.trim();
     if (!trimmed) {
-      setErrorMsg('กรุณาระบุชื่อสมุดบัญชี');
+      setErrorMsg(bi('กรุณาระบุชื่อสมุดบัญชี', 'Please enter a book name'));
       return;
     }
 
@@ -172,7 +184,7 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
             {renderBookIcon(icon, 16, color)}
           </span>
           <span style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-            {name.trim() || 'ชื่อสมุดบัญชีใหม่'}
+            {name.trim() || bi('ชื่อสมุดบัญชีใหม่', 'New Account Book')}
           </span>
         </div>
       </div>
@@ -192,31 +204,36 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
             }}
           >
             <Sparkles size={13} color="var(--accent-primary)" aria-hidden="true" />
-            <span>เทมเพลตสมุดยอดนิยม (คลิกเลือกทันที)</span>
+            <span>
+              {bi('เทมเพลตสมุดยอดนิยม (คลิกเลือกทันที)', 'Popular presets (1-click)')}
+            </span>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.42rem' }}>
-            {BOOK_PRESETS.map((preset) => (
-              <button
-                key={preset.name}
-                type="button"
-                onClick={() => handleApplyPreset(preset)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.34rem 0.72rem',
-                  borderRadius: 'var(--radius-pill)',
-                  backgroundColor: `${preset.color}18`,
-                  border: `1.5px solid ${preset.color}48`,
-                  color: 'var(--text-primary)',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                }}
-              >
-                {renderBookIcon(preset.icon, 13, preset.color)}
-                <span>{preset.name}</span>
-              </button>
-            ))}
+            {BOOK_PRESETS.map((preset) => {
+              const label = getPresetLabel(preset);
+              return (
+                <button
+                  key={preset.name}
+                  type="button"
+                  onClick={() => handleApplyPreset(preset)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.34rem 0.72rem',
+                    borderRadius: 'var(--radius-pill)',
+                    backgroundColor: `${preset.color}18`,
+                    border: `1.5px solid ${preset.color}48`,
+                    color: 'var(--text-primary)',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  {renderBookIcon(preset.icon, 13, preset.color)}
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -228,7 +245,7 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
           className="form-label"
           style={{ display: 'block', marginBottom: '0.35rem' }}
         >
-          ชื่อสมุดบัญชี <span style={{ color: 'var(--color-expense)' }}>*</span>
+          {t('wallet.bookName')} <span style={{ color: 'var(--color-expense)' }}>*</span>
         </label>
         <input
           id="book-name-input"
@@ -238,7 +255,10 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="เช่น ท่องเที่ยวญี่ปุ่น, ค่าใช้จ่ายครอบครัว"
+          placeholder={bi(
+            'เช่น ท่องเที่ยวญี่ปุ่น, ค่าใช้จ่ายครอบครัว',
+            'e.g. Japan Trip, Family Expenses'
+          )}
           className="input-field"
         />
       </div>
@@ -246,7 +266,7 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
       {/* Pastel Color Swatches */}
       <div>
         <span className="form-label" style={{ display: 'block', marginBottom: '0.4rem' }}>
-          สีประจำสมุด
+          {t('wallet.bookColor')}
         </span>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
           {BOOK_COLOR_SWATCHES.map((swatch) => {
@@ -255,7 +275,7 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
               <button
                 key={swatch}
                 type="button"
-                aria-label={`เลือกสี ${swatch}`}
+                aria-label={bi(`เลือกสี ${swatch}`, `Select color ${swatch}`)}
                 aria-pressed={isSelected}
                 onClick={() => {
                   SoundSynthesizer.playClickSound();
@@ -285,7 +305,7 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
       {/* Icon Picker */}
       <div>
         <span className="form-label" style={{ display: 'block', marginBottom: '0.4rem' }}>
-          ไอคอนสมุดบัญชี
+          {t('wallet.bookIcon')}
         </span>
         <div
           style={{
@@ -306,7 +326,7 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
               <button
                 key={iconName}
                 type="button"
-                aria-label={`เลือกไอคอน ${iconName}`}
+                aria-label={bi(`เลือกไอคอน ${iconName}`, `Select icon ${iconName}`)}
                 aria-pressed={isSelected}
                 onClick={() => {
                   SoundSynthesizer.playClickSound();
@@ -353,7 +373,7 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
               }}
             >
               <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                ต้องการลบสมุดบัญชีนี้หรือไม่?
+                {bi('ต้องการลบสมุดบัญชีนี้หรือไม่?', 'Want to delete this account book?')}
               </span>
               <Button
                 type="button"
@@ -363,7 +383,7 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
                 onClick={() => setConfirmingDelete(true)}
                 style={{ color: 'var(--color-expense)' }}
               >
-                ลบสมุดนี้
+                {t('wallet.deleteBook')}
               </Button>
             </div>
           ) : (
@@ -380,9 +400,20 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
               >
                 <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: '0.1rem' }} aria-hidden="true" />
                 <span>
-                  ยืนยันลบสมุด <strong>&ldquo;{book?.name}&rdquo;</strong>? ธุรกรรมทั้งหมดในสมุดนี้ (
-                  <strong className="stat-number">{linkedTxCount}</strong> รายการ) จะถูกย้ายไปเก็บใน{' '}
-                  <strong>&ldquo;สมุดหลัก&rdquo;</strong> อย่างปลอดภัยและไม่สูญหาย
+                  {isEn ? (
+                    <>
+                      Delete book <strong>&ldquo;{tBook(book)}&rdquo;</strong>? All{' '}
+                      <strong className="stat-number">{linkedTxCount}</strong> transactions in this book will
+                      be safely moved to <strong>&ldquo;{t('wallet.mainBook')}&rdquo;</strong> without data
+                      loss.
+                    </>
+                  ) : (
+                    <>
+                      ยืนยันลบสมุด <strong>&ldquo;{tBook(book)}&rdquo;</strong>? ธุรกรรมทั้งหมดในสมุดนี้ (
+                      <strong className="stat-number">{linkedTxCount}</strong> รายการ) จะถูกย้ายไปเก็บใน{' '}
+                      <strong>&ldquo;{t('wallet.mainBook')}&rdquo;</strong> อย่างปลอดภัยและไม่สูญหาย
+                    </>
+                  )}
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
@@ -393,7 +424,7 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
                   onClick={() => setConfirmingDelete(false)}
                   disabled={isDeleting}
                 >
-                  ยกเลิก
+                  {t('common.cancel')}
                 </Button>
                 <Button
                   type="button"
@@ -403,7 +434,7 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
                   onClick={handleConfirmDelete}
                   isLoading={isDeleting}
                 >
-                  ยืนยันลบสมุด
+                  {bi('ยืนยันลบสมุด', 'Confirm Delete')}
                 </Button>
               </div>
             </div>
@@ -422,10 +453,12 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
         }}
       >
         <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
-          ยกเลิก
+          {t('common.cancel')}
         </Button>
         <Button type="submit" variant="primary" isLoading={isSubmitting}>
-          {isEditing ? 'บันทึกการแก้ไข' : 'สร้างสมุดบัญชี'}
+          {isEditing
+            ? bi('บันทึกการแก้ไข', 'Save Changes')
+            : bi('สร้างสมุดบัญชี', 'Create Book')}
         </Button>
       </div>
     </form>
@@ -433,13 +466,19 @@ const BookFormInner: React.FC<BookFormInnerProps> = ({ book, onClose }) => {
 };
 
 export const BookFormModal: React.FC<BookFormModalProps> = ({ isOpen, onClose, book }) => {
+  const { bi, tBook } = useTranslation();
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       maxWidth="500px"
       data-testid="book-form-modal"
-      title={book ? `แก้ไขสมุดบัญชี: ${book.name}` : 'เพิ่มสมุดบัญชีใหม่'}
+      title={
+        book
+          ? bi(`แก้ไขสมุดบัญชี: ${tBook(book)}`, `Edit Book: ${tBook(book)}`)
+          : bi('เพิ่มสมุดบัญชีใหม่', 'New Account Book')
+      }
     >
       {isOpen && <BookFormInner key={book?.id ?? 'new-book'} book={book} onClose={onClose} />}
     </Modal>

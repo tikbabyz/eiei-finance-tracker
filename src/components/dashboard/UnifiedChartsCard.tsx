@@ -3,10 +3,11 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, BarChart3, PieChart, PlusCircle } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { CategoryBreakdownItem } from '../../types/analytics';
 import { AnalyticsEngine } from '../../services/analytics/AnalyticsEngine';
 import { maskCurrency } from '../../utils/calculatorUtils';
-import { formatThaiMonthAD, round2 } from '../../utils/dateUtils';
+import { round2 } from '../../utils/dateUtils';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { Button } from '../ui/Button';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
@@ -142,13 +143,14 @@ function resolveNonOverlappingAngles(rawAngles: number[], minGapDeg: number): nu
   return result;
 }
 
-function formatThb(val: number, maxFractionDigits = 2): string {
-  return new Intl.NumberFormat('th-TH', {
-    style: 'currency',
-    currency: 'THB',
+function formatThb(val: number, isEn: boolean, maxFractionDigits = 2): string {
+  const rounded = round2(val);
+  const abs = Math.abs(rounded);
+  const sign = rounded < 0 ? '-' : '';
+  return `${sign}฿${abs.toLocaleString(isEn ? 'en-US' : 'th-TH', {
     minimumFractionDigits: 0,
     maximumFractionDigits: maxFractionDigits,
-  }).format(round2(val));
+  })}`;
 }
 
 function formatCompactThb(value: number): string {
@@ -181,11 +183,15 @@ function computeNiceMax(rawMax: number): number {
 
 export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMonth }) => {
   const { bookScopedTransactions, categories, isPrivacyMode, openQuickAdd } = useFinance();
+  const { bi, isEn, t, tCat, formatMonth, formatShortMonth } = useTranslation();
 
   const [activeTab, setActiveTab] = useState<ChartTab>('expense');
   const [selectedCatId, setSelectedCatId] = useState<string | null>(null);
   const [hoveredCatId, setHoveredCatId] = useState<string | null>(null);
   const [cashflowFocusIdx, setCashflowFocusIdx] = useState<number | null>(null);
+
+  const getCategoryLabel = (item: Pick<CategoryBreakdownItem, 'categoryId' | 'categoryName'>) =>
+    tCat({ id: item.categoryId, name: item.categoryName });
 
   // Month-filtered transactions for Expense/Income Icon-Ring Donut
   const monthTransactions = useMemo(
@@ -215,7 +221,7 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
     [activeBreakdown, highlightedCatId]
   );
 
-  // Donut geometry constants (viewBox 0 0 320 320)
+  // Donut geometry constants (viewBox 0 0 320 320, rendered cleanly in 230px stage)
   const size = 320;
   const center = 160;
   const outerR = 92;
@@ -291,13 +297,13 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
       : defaultCashflowIdx;
   const focusedMonthPt = cashflowSeries[activeCashflowIdx] ?? null;
 
-  // Cashflow SVG dimensions
-  const cfW = 620;
-  const cfH = 232;
-  const cfPadTop = 18;
-  const cfPadRight = 18;
-  const cfPadBottom = 34;
-  const cfPadLeft = 58;
+  // Compact Cashflow SVG dimensions
+  const cfW = 600;
+  const cfH = 200;
+  const cfPadTop = 16;
+  const cfPadRight = 16;
+  const cfPadBottom = 30;
+  const cfPadLeft = 54;
   const cfPlotW = cfW - cfPadLeft - cfPadRight;
   const cfPlotH = cfH - cfPadTop - cfPadBottom;
 
@@ -312,7 +318,7 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
   const cfYMax = computeNiceMax(cfRawMax);
   const cfYTicks = [0, 0.25, 0.5, 0.75, 1].map((r) => Math.round(cfYMax * r));
   const cfGroupW = cashflowSeries.length > 0 ? cfPlotW / cashflowSeries.length : cfPlotW;
-  const cfBarW = Math.min(26, Math.max(12, cfGroupW * 0.27));
+  const cfBarW = Math.min(24, Math.max(12, cfGroupW * 0.26));
   const cfBarGap = 5;
 
   const getCfY = (val: number) => {
@@ -344,7 +350,11 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
   };
 
   return (
-    <section className="cpk-unified-chart-card" data-testid="unified-charts-card">
+    <section
+      className="cpk-unified-chart-card"
+      data-testid="unified-charts-card"
+      style={{ padding: '0.95rem 1.05rem', gap: '0.78rem' }}
+    >
       {/* Header + Segmented Switcher */}
       <div
         style={{
@@ -352,44 +362,50 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '0.75rem',
+          gap: '0.55rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
           {activeTab === 'cashflow' ? (
-            <BarChart3 size={18} color="var(--accent-primary)" aria-hidden="true" />
+            <BarChart3 size={17} color="var(--accent-primary)" aria-hidden="true" />
           ) : (
-            <PieChart size={18} color="var(--accent-primary)" aria-hidden="true" />
+            <PieChart size={17} color="var(--accent-primary)" aria-hidden="true" />
           )}
           <div>
-            <h2 style={{ fontSize: '1.02rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+            <h2 style={{ fontSize: '0.94rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
               {activeTab === 'expense'
-                ? 'สัดส่วนรายจ่ายตามหมวดหมู่'
+                ? bi('สัดส่วนรายจ่าย', 'Expense Breakdown')
                 : activeTab === 'income'
-                  ? 'สัดส่วนรายรับตามหมวดหมู่'
-                  : 'กระแสเงินสดย้อนหลัง 6 เดือน'}
+                  ? bi('สัดส่วนรายรับ', 'Income Breakdown')
+                  : t('dashboard.cashflowChart')}
             </h2>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
+            <p style={{ fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: '0.06rem' }}>
               {activeTab === 'cashflow'
-                ? `สิ้นสุดเดือน ${formatThaiMonthAD(selectedMonth)}`
-                : `ประจำเดือน ${formatThaiMonthAD(selectedMonth)}`}
+                ? bi(`สิ้นสุด ${formatShortMonth(selectedMonth)}`, `Ending ${formatShortMonth(selectedMonth)}`)
+                : formatMonth(selectedMonth)}
             </p>
           </div>
         </div>
 
         {/* 3-Mode Segmented Control */}
-        <div className="sub-tabs no-scrollbar" role="tablist" aria-label="สลับมุมมองกราฟวิเคราะห์">
+        <div
+          className="sub-tabs no-scrollbar"
+          role="tablist"
+          aria-label={bi('สลับมุมมองกราฟวิเคราะห์', 'Switch chart view')}
+          style={{ padding: '0.2rem' }}
+        >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'expense'}
             data-testid="chart-tab-expense"
             className={`sub-tab-btn ${activeTab === 'expense' ? 'active' : ''}`}
+            style={{ padding: '0.34rem 0.72rem', fontSize: '0.77rem' }}
             onClick={() => handleSwitchTab('expense')}
           >
-            <span>รายจ่าย</span>
+            <span>{t('wallet.expense')}</span>
             {expenseBreakdown.length > 0 && (
-              <span className="stat-number" style={{ fontSize: '0.72rem', opacity: 0.8 }}>
+              <span className="stat-number" style={{ fontSize: '0.68rem', opacity: 0.8 }}>
                 ({expenseBreakdown.length})
               </span>
             )}
@@ -401,11 +417,12 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
             aria-selected={activeTab === 'income'}
             data-testid="chart-tab-income"
             className={`sub-tab-btn ${activeTab === 'income' ? 'active' : ''}`}
+            style={{ padding: '0.34rem 0.72rem', fontSize: '0.77rem' }}
             onClick={() => handleSwitchTab('income')}
           >
-            <span>รายรับ</span>
+            <span>{t('wallet.income')}</span>
             {incomeBreakdown.length > 0 && (
-              <span className="stat-number" style={{ fontSize: '0.72rem', opacity: 0.8 }}>
+              <span className="stat-number" style={{ fontSize: '0.68rem', opacity: 0.8 }}>
                 ({incomeBreakdown.length})
               </span>
             )}
@@ -417,9 +434,10 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
             aria-selected={activeTab === 'cashflow'}
             data-testid="chart-tab-cashflow"
             className={`sub-tab-btn ${activeTab === 'cashflow' ? 'active' : ''}`}
+            style={{ padding: '0.34rem 0.72rem', fontSize: '0.77rem' }}
             onClick={() => handleSwitchTab('cashflow')}
           >
-            <span>เทรนด์ 6 เดือน</span>
+            <span>{bi('เทรนด์ 6 เดือน', '6M Trend')}</span>
           </button>
         </div>
       </div>
@@ -429,43 +447,75 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
         activeBreakdown.length === 0 ? (
           <div
             style={{
-              minHeight: '220px',
+              minHeight: '196px',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '0.75rem',
-              padding: '1.5rem 1rem',
+              gap: '0.65rem',
+              padding: '1.25rem 1rem',
               borderRadius: 'var(--radius-md)',
               border: '1.5px dashed var(--border-color)',
               backgroundColor: 'var(--surface-2)',
               textAlign: 'center',
             }}
           >
-            <PieChart size={34} color="var(--text-muted)" strokeWidth={1.6} aria-hidden="true" />
-            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-              ยังไม่มีรายการ{activeTab === 'expense' ? 'รายจ่าย' : 'รายรับ'}ในเดือน{' '}
-              {formatThaiMonthAD(selectedMonth)}
+            <PieChart size={30} color="var(--text-muted)" strokeWidth={1.6} aria-hidden="true" />
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+              {activeTab === 'expense'
+                ? bi(
+                    `ยังไม่มีรายจ่ายในเดือน ${formatMonth(selectedMonth)}`,
+                    `No expenses recorded in ${formatMonth(selectedMonth)}`
+                  )
+                : bi(
+                    `ยังไม่มีรายรับในเดือน ${formatMonth(selectedMonth)}`,
+                    `No income recorded in ${formatMonth(selectedMonth)}`
+                  )}
             </p>
             <Button
               variant="primary"
               size="sm"
-              icon={<PlusCircle size={15} aria-hidden="true" />}
+              icon={<PlusCircle size={14} aria-hidden="true" />}
               onClick={() => openQuickAdd({ type: activeTab })}
             >
-              บันทึกรายการ
+              {t('nav.quickAdd')}
             </Button>
           </div>
         ) : (
-          <div className="cpk-donut-layout">
-            {/* Signature Icon-Ring Donut Stage */}
-            <div className="cpk-donut-stage" data-testid="icon-ring-donut">
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '0.9rem',
+              alignItems: 'center',
+            }}
+          >
+            {/* Compact 230px Signature Icon-Ring Donut Stage */}
+            <div
+              className="cpk-donut-stage"
+              data-testid="icon-ring-donut"
+              style={{
+                maxWidth: '230px',
+                width: '100%',
+                flex: '0 0 auto',
+              }}
+            >
               <svg
                 viewBox={`0 0 ${size} ${size}`}
                 width="100%"
                 height="100%"
                 role="img"
-                aria-label={`แผนภูมิวงกลม${activeTab === 'expense' ? 'รายจ่าย' : 'รายรับ'}เดือน ${formatThaiMonthAD(selectedMonth)}`}
+                aria-label={
+                  activeTab === 'expense'
+                    ? bi(
+                        `แผนภูมิวงกลมรายจ่ายเดือน ${formatMonth(selectedMonth)}`,
+                        `Expense breakdown donut chart for ${formatMonth(selectedMonth)}`
+                      )
+                    : bi(
+                        `แผนภูมิวงกลมรายรับเดือน ${formatMonth(selectedMonth)}`,
+                        `Income breakdown donut chart for ${formatMonth(selectedMonth)}`
+                      )
+                }
                 style={{ display: 'block', overflow: 'visible' }}
               >
                 {/* Soft leader lines from slice outer edge to floating icon badges */}
@@ -490,6 +540,7 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                 {slices.map((slice) => {
                   const isActive = highlightedItem?.categoryId === slice.item.categoryId;
                   const pctPos = polarToCartesian(center, center, pctLabelR, slice.midAngle);
+                  const catLabel = getCategoryLabel(slice.item);
 
                   return (
                     <g key={slice.item.categoryId}>
@@ -500,7 +551,7 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                         strokeWidth={2}
                         role="button"
                         tabIndex={0}
-                        aria-label={`${slice.item.categoryName} ${slice.item.percentage}%`}
+                        aria-label={`${catLabel} ${slice.item.percentage}%`}
                         aria-pressed={selectedCatId === slice.item.categoryId}
                         style={{
                           cursor: 'pointer',
@@ -520,13 +571,13 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                           }
                         }}
                       />
-                      {slice.item.percentage >= 6 && (
+                      {slice.item.percentage >= 7 && (
                         <text
                           x={pctPos.x}
                           y={pctPos.y + 3.5}
                           textAnchor="middle"
                           fill="#ffffff"
-                          fontSize="10.5"
+                          fontSize="11"
                           fontWeight="700"
                           pointerEvents="none"
                           style={{
@@ -545,19 +596,22 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
               {/* Floating Circular White-Bordered Category Icon Badges */}
               {floatingBadges.map((badge) => {
                 const isActive = highlightedItem?.categoryId === badge.item.categoryId;
+                const catLabel = getCategoryLabel(badge.item);
                 return (
                   <button
                     key={`badge-${badge.item.categoryId}`}
                     type="button"
                     className={`cpk-donut-badge ${isActive ? 'is-active' : ''}`}
-                    aria-label={`${badge.item.categoryName} ${badge.item.percentage}%`}
-                    title={`${badge.item.categoryName} (${badge.item.percentage}%)`}
+                    aria-label={`${catLabel} ${badge.item.percentage}%`}
+                    title={`${catLabel} (${badge.item.percentage}%)`}
                     onClick={() => handleToggleSlice(badge.item.categoryId)}
                     onMouseEnter={() => setHoveredCatId(badge.item.categoryId)}
                     onMouseLeave={() => setHoveredCatId(null)}
                     style={{
                       left: `${(badge.pos.x / size) * 100}%`,
                       top: `${(badge.pos.y / size) * 100}%`,
+                      width: '28px',
+                      height: '28px',
                       backgroundColor: `${badge.color}20`,
                       color: badge.color,
                       opacity: !highlightedItem || isActive ? 1 : 0.55,
@@ -565,8 +619,8 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                   >
                     <span
                       style={{
-                        width: '26px',
-                        height: '26px',
+                        width: '21px',
+                        height: '21px',
                         borderRadius: '50%',
                         backgroundColor: 'var(--bg-card)',
                         display: 'inline-flex',
@@ -574,7 +628,7 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                         justifyContent: 'center',
                       }}
                     >
-                      <CategoryIcon icon={badge.item.icon} size={14} color={badge.color} />
+                      <CategoryIcon icon={badge.item.icon} size={12} color={badge.color} />
                     </span>
                   </button>
                 );
@@ -587,15 +641,15 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                   top: '50%',
                   left: '50%',
                   transform: 'translate(-50%, -50%)',
-                  width: '104px',
-                  maxWidth: '104px',
+                  width: '82px',
+                  maxWidth: '82px',
                   textAlign: 'center',
                   pointerEvents: 'none',
                 }}
               >
                 <div
                   style={{
-                    fontSize: '0.68rem',
+                    fontSize: '0.62rem',
                     fontWeight: 600,
                     color: 'var(--text-muted)',
                     overflow: 'hidden',
@@ -604,16 +658,16 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                   }}
                 >
                   {highlightedItem
-                    ? highlightedItem.categoryName
+                    ? getCategoryLabel(highlightedItem)
                     : activeTab === 'expense'
-                      ? 'รายจ่ายรวม'
-                      : 'รายรับรวม'}
+                      ? bi('รายจ่ายรวม', 'Total Spent')
+                      : bi('รายรับรวม', 'Total Income')}
                 </div>
 
                 <div
                   className="stat-number"
                   style={{
-                    fontSize: highlightedItem ? '1.05rem' : '0.92rem',
+                    fontSize: highlightedItem ? '0.94rem' : '0.8rem',
                     fontWeight: 700,
                     color:
                       highlightedItem?.color ||
@@ -621,37 +675,46 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
-                    marginTop: '0.1rem',
+                    marginTop: '0.06rem',
                   }}
                 >
                   {highlightedItem
                     ? `${highlightedItem.percentage}%`
-                    : maskCurrency(formatThb(activeTotal, 0), isPrivacyMode)}
+                    : maskCurrency(formatThb(activeTotal, isEn, 0), isPrivacyMode)}
                 </div>
 
                 <div
                   className="stat-number"
                   style={{
-                    fontSize: '0.66rem',
+                    fontSize: '0.6rem',
                     color: 'var(--text-secondary)',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
-                    marginTop: '0.06rem',
+                    marginTop: '0.04rem',
                   }}
                 >
                   {highlightedItem
-                    ? maskCurrency(formatThb(highlightedItem.totalAmount, 0), isPrivacyMode)
-                    : `${activeBreakdown.length} หมวดหมู่`}
+                    ? maskCurrency(formatThb(highlightedItem.totalAmount, isEn, 0), isPrivacyMode)
+                    : bi(`${activeBreakdown.length} หมวด`, `${activeBreakdown.length} cats`)}
                 </div>
               </div>
             </div>
 
-            {/* Ranked Category Breakdown List */}
-            <div className="cpk-donut-list">
+            {/* Compact Ranked Top Categories List */}
+            <div
+              className="cpk-donut-list"
+              style={{
+                flex: '1 1 220px',
+                minWidth: 0,
+                maxHeight: '234px',
+                gap: '0.34rem',
+              }}
+            >
               {activeBreakdown.map((item, idx) => {
                 const isHighlighted = highlightedItem?.categoryId === item.categoryId;
                 const color = item.color || PASTEL_FALLBACK_COLORS[idx % PASTEL_FALLBACK_COLORS.length];
+                const catLabel = getCategoryLabel(item);
 
                 return (
                   <button
@@ -659,15 +722,16 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                     type="button"
                     aria-pressed={selectedCatId === item.categoryId}
                     className={`cpk-donut-row ${isHighlighted ? 'is-active' : ''}`}
+                    style={{ padding: '0.42rem 0.62rem', gap: '0.5rem' }}
                     onClick={() => handleToggleSlice(item.categoryId)}
                     onMouseEnter={() => setHoveredCatId(item.categoryId)}
                     onMouseLeave={() => setHoveredCatId(null)}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.58rem', minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.48rem', minWidth: 0, flex: 1 }}>
                       <span
                         style={{
-                          width: '32px',
-                          height: '32px',
+                          width: '28px',
+                          height: '28px',
                           borderRadius: '50%',
                           backgroundColor: `${color}22`,
                           border: `1.5px solid ${color}45`,
@@ -678,13 +742,13 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                           flexShrink: 0,
                         }}
                       >
-                        <CategoryIcon icon={item.icon} size={15} color={color} />
+                        <CategoryIcon icon={item.icon} size={13} color={color} />
                       </span>
 
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div
                           style={{
-                            fontSize: '0.84rem',
+                            fontSize: '0.8rem',
                             fontWeight: 600,
                             color: 'var(--text-primary)',
                             overflow: 'hidden',
@@ -692,21 +756,21 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {item.categoryName}
+                          {catLabel}
                         </div>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                          {item.transactionCount} รายการ
+                        <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>
+                          {t('wallet.txCount', { count: item.transactionCount })}
                         </div>
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexShrink: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
                       <span
                         className="stat-number"
                         style={{
-                          fontSize: '0.72rem',
+                          fontSize: '0.68rem',
                           fontWeight: 700,
-                          padding: '0.14rem 0.48rem',
+                          padding: '0.1rem 0.42rem',
                           borderRadius: 'var(--radius-pill)',
                           backgroundColor: `${color}20`,
                           color,
@@ -717,14 +781,14 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                       <span
                         className="stat-number"
                         style={{
-                          fontSize: '0.86rem',
+                          fontSize: '0.8rem',
                           fontWeight: 700,
                           color: 'var(--text-primary)',
-                          minWidth: '72px',
+                          minWidth: '64px',
                           textAlign: 'right',
                         }}
                       >
-                        {maskCurrency(formatThb(item.totalAmount, 0), isPrivacyMode)}
+                        {maskCurrency(formatThb(item.totalAmount, isEn, 0), isPrivacyMode)}
                       </span>
                     </div>
                   </button>
@@ -736,39 +800,42 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
       ) : !hasCashflowData ? (
         <div
           style={{
-            minHeight: '220px',
+            minHeight: '196px',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '0.75rem',
-            padding: '1.5rem 1rem',
+            gap: '0.65rem',
+            padding: '1.25rem 1rem',
             borderRadius: 'var(--radius-md)',
             border: '1.5px dashed var(--border-color)',
             backgroundColor: 'var(--surface-2)',
             textAlign: 'center',
           }}
         >
-          <BarChart3 size={34} color="var(--text-muted)" strokeWidth={1.6} aria-hidden="true" />
-          <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-            ยังไม่มีข้อมูลกระแสเงินสดในช่วง 6 เดือนที่ผ่านมา
+          <BarChart3 size={30} color="var(--text-muted)" strokeWidth={1.6} aria-hidden="true" />
+          <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+            {bi(
+              'ยังไม่มีข้อมูลกระแสเงินสดในช่วง 6 เดือนที่ผ่านมา',
+              'No cashflow data over the past 6 months'
+            )}
           </p>
           <Button
             variant="primary"
             size="sm"
-            icon={<PlusCircle size={15} aria-hidden="true" />}
+            icon={<PlusCircle size={14} aria-hidden="true" />}
             onClick={() => openQuickAdd()}
           >
-            บันทึกรายการ
+            {t('nav.quickAdd')}
           </Button>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-          {/* Legend + Focused Month Summary Bar */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+          {/* Focused Month Summary Bar */}
           {focusedMonthPt && (
             <div
               style={{
-                padding: '0.72rem 0.9rem',
+                padding: '0.56rem 0.78rem',
                 borderRadius: 'var(--radius-md)',
                 backgroundColor: 'var(--surface-2)',
                 border: '1px solid var(--border-subtle)',
@@ -776,12 +843,12 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 flexWrap: 'wrap',
-                gap: '0.6rem',
+                gap: '0.5rem',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                  {AnalyticsEngine.formatMonthLabel(focusedMonthPt.month)}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {formatMonth(focusedMonthPt.month)}
                 </span>
                 {focusedMonthPt.net < 0 ? (
                   <span
@@ -789,31 +856,31 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '0.22rem',
-                      fontSize: '0.72rem',
+                      gap: '0.2rem',
+                      fontSize: '0.68rem',
                       fontWeight: 600,
-                      padding: '0.14rem 0.5rem',
+                      padding: '0.1rem 0.44rem',
                       borderRadius: 'var(--radius-pill)',
                       backgroundColor: 'var(--color-expense-bg)',
                       color: 'var(--color-expense)',
                     }}
                   >
-                    <AlertTriangle size={12} aria-hidden="true" />
-                    ขาดดุล
+                    <AlertTriangle size={11} aria-hidden="true" />
+                    {bi('ขาดดุล', 'Deficit')}
                   </span>
                 ) : (
                   <span
                     className="stat-number"
                     style={{
-                      fontSize: '0.72rem',
+                      fontSize: '0.68rem',
                       fontWeight: 600,
-                      padding: '0.14rem 0.5rem',
+                      padding: '0.1rem 0.44rem',
                       borderRadius: 'var(--radius-pill)',
                       backgroundColor: 'var(--color-income-bg)',
                       color: 'var(--color-income)',
                     }}
                   >
-                    ออม {focusedMonthPt.savingsRate.toFixed(1)}%
+                    {bi(`ออม ${focusedMonthPt.savingsRate.toFixed(1)}%`, `Saved ${focusedMonthPt.savingsRate.toFixed(1)}%`)}
                   </span>
                 )}
               </div>
@@ -822,25 +889,25 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '0.85rem',
+                  gap: '0.7rem',
                   flexWrap: 'wrap',
-                  fontSize: '0.8rem',
+                  fontSize: '0.76rem',
                 }}
               >
                 <span>
-                  <span style={{ color: 'var(--text-muted)' }}>รับ: </span>
+                  <span style={{ color: 'var(--text-muted)' }}>{bi('รับ: ', 'In: ')}</span>
                   <strong className="stat-number" style={{ color: 'var(--color-income)' }}>
-                    {maskCurrency(formatThb(focusedMonthPt.income, 0), isPrivacyMode)}
+                    {maskCurrency(formatThb(focusedMonthPt.income, isEn, 0), isPrivacyMode)}
                   </strong>
                 </span>
                 <span>
-                  <span style={{ color: 'var(--text-muted)' }}>จ่าย: </span>
+                  <span style={{ color: 'var(--text-muted)' }}>{bi('จ่าย: ', 'Out: ')}</span>
                   <strong className="stat-number" style={{ color: 'var(--color-expense)' }}>
-                    {maskCurrency(formatThb(focusedMonthPt.expense, 0), isPrivacyMode)}
+                    {maskCurrency(formatThb(focusedMonthPt.expense, isEn, 0), isPrivacyMode)}
                   </strong>
                 </span>
                 <span>
-                  <span style={{ color: 'var(--text-muted)' }}>สุทธิ: </span>
+                  <span style={{ color: 'var(--text-muted)' }}>{bi('สุทธิ: ', 'Net: ')}</span>
                   <strong
                     className="stat-number"
                     style={{
@@ -848,7 +915,7 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                     }}
                   >
                     {maskCurrency(
-                      `${focusedMonthPt.net >= 0 ? '+' : ''}${formatThb(focusedMonthPt.net, 0)}`,
+                      `${focusedMonthPt.net > 0 ? '+' : ''}${formatThb(focusedMonthPt.net, isEn, 0)}`,
                       isPrivacyMode
                     )}
                   </strong>
@@ -864,7 +931,10 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
               width="100%"
               height="auto"
               role="img"
-              aria-label={`กราฟกระแสเงินสด 6 เดือนสิ้นสุด ${formatThaiMonthAD(selectedMonth)}`}
+              aria-label={bi(
+                `กราฟกระแสเงินสด 6 เดือนสิ้นสุด ${formatMonth(selectedMonth)}`,
+                `6-month cashflow chart ending ${formatMonth(selectedMonth)}`
+              )}
               style={{ display: 'block', overflow: 'visible' }}
             >
               {cfYTicks.map((tick) => {
@@ -912,7 +982,7 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                     key={pt.month}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${AnalyticsEngine.formatMonthLabel(pt.month)}`}
+                    aria-label={formatMonth(pt.month)}
                     style={{ cursor: 'pointer', outline: 'none' }}
                     onMouseEnter={() => setCashflowFocusIdx(idx)}
                     onFocus={() => setCashflowFocusIdx(idx)}
@@ -960,13 +1030,13 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                     )}
                     <text
                       x={cx}
-                      y={cfH - 10}
+                      y={cfH - 8}
                       textAnchor="middle"
                       fill={isSelected ? 'var(--text-primary)' : 'var(--text-muted)'}
-                      fontSize="11"
+                      fontSize="10.5"
                       fontWeight={isSelected ? 700 : 500}
                     >
-                      {pt.label}
+                      {formatShortMonth(pt.month)}
                     </text>
                   </g>
                 );
@@ -989,7 +1059,7 @@ export const UnifiedChartsCard: React.FC<UnifiedChartsCardProps> = ({ selectedMo
                   key={`cf-dot-${p.pt.month}`}
                   cx={p.cx}
                   cy={p.cy}
-                  r={idx === activeCashflowIdx ? 5.2 : 3.8}
+                  r={idx === activeCashflowIdx ? 5 : 3.6}
                   fill={p.isDeficit ? 'var(--color-expense)' : 'var(--accent-primary)'}
                   stroke="var(--bg-card)"
                   strokeWidth={2}

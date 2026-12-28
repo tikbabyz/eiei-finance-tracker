@@ -3,10 +3,10 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronUp, Target } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { BudgetRepository } from '../../services/storage/BudgetRepository';
 import { maskCurrency } from '../../utils/calculatorUtils';
 import {
-  formatThaiMonthAD,
   getCurrentMonthString,
   getDaysInMonth,
   getTodayDateString,
@@ -16,14 +16,16 @@ import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 
 export interface CollapsibleBudgetStripProps {
   selectedMonth: string;
+  embedded?: boolean;
 }
 
-function formatThb(val: number): string {
-  return `฿${Math.round(val).toLocaleString('th-TH')}`;
+function formatThb(val: number, isEn: boolean): string {
+  return `฿${Math.round(val).toLocaleString(isEn ? 'en-US' : 'th-TH')}`;
 }
 
 export const CollapsibleBudgetStrip: React.FC<CollapsibleBudgetStripProps> = ({
   selectedMonth,
+  embedded = false,
 }) => {
   const {
     budgets,
@@ -32,8 +34,9 @@ export const CollapsibleBudgetStrip: React.FC<CollapsibleBudgetStripProps> = ({
     isPrivacyMode,
     setActiveTab,
   } = useFinance();
+  const { bi, isEn, t, formatShortMonth } = useTranslation();
 
-  const [isExpanded, setIsExpanded] = useState(true);
+  const [isExpanded, setIsExpanded] = useState(!embedded);
 
   const todayStr = getTodayDateString();
   const currentMonth = getCurrentMonthString();
@@ -80,21 +83,37 @@ export const CollapsibleBudgetStrip: React.FC<CollapsibleBudgetStripProps> = ({
   if (summary.totalBudget <= 0) {
     return (
       <section
-        className="cpk-budget-strip"
+        className={embedded ? undefined : 'cpk-budget-strip'}
         data-testid="collapsible-budget-strip"
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '0.6rem',
-          borderStyle: 'dashed',
-        }}
+        style={
+          embedded
+            ? {
+                display: 'flex',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.45rem',
+                paddingTop: '0.62rem',
+                borderTop: '1.5px dashed var(--border-subtle)',
+              }
+            : {
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.6rem',
+                borderStyle: 'dashed',
+              }
+        }
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
-          <Target size={16} color="var(--accent-primary)" style={{ flexShrink: 0 }} aria-hidden="true" />
-          <span style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-            ยังไม่ได้ตั้งงบประมาณเดือนนี้ ({formatThaiMonthAD(selectedMonth)})
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.42rem', minWidth: 0 }}>
+          <Target size={14} color="var(--accent-primary)" style={{ flexShrink: 0 }} aria-hidden="true" />
+          <span style={{ fontSize: embedded ? '0.76rem' : '0.84rem', color: 'var(--text-secondary)' }}>
+            {bi(
+              `ยังไม่ได้ตั้งงบเดือนนี้ (${formatShortMonth(selectedMonth)})`,
+              `No budget set for ${formatShortMonth(selectedMonth)}`
+            )}
           </span>
         </div>
         <button
@@ -103,15 +122,15 @@ export const CollapsibleBudgetStrip: React.FC<CollapsibleBudgetStripProps> = ({
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '0.28rem',
-            fontSize: '0.82rem',
+            gap: '0.22rem',
+            fontSize: embedded ? '0.75rem' : '0.82rem',
             fontWeight: 700,
             color: 'var(--accent-primary)',
             whiteSpace: 'nowrap',
           }}
         >
-          <span>ตั้งงบเลย</span>
-          <ArrowRight size={14} aria-hidden="true" />
+          <span>{t('dashboard.setBudget')}</span>
+          <ArrowRight size={13} aria-hidden="true" />
         </button>
       </section>
     );
@@ -124,38 +143,54 @@ export const CollapsibleBudgetStrip: React.FC<CollapsibleBudgetStripProps> = ({
         ? 'var(--color-warning)'
         : 'var(--accent-primary)';
 
-  const ringRadius = 13;
+  const ringRadius = embedded ? 11 : 13;
+  const ringSize = embedded ? 28 : 34;
+  const ringCenter = ringSize / 2;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const clampedPct = Math.min(100, Math.max(0, summary.overallPercentage));
   const ringOffset = ringCircumference * (1 - clampedPct / 100);
 
   return (
-    <section className="cpk-budget-strip" data-testid="collapsible-budget-strip">
-      {/* Compact Header Pill Row */}
-      <div className="cpk-budget-strip-head">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+    <section
+      className={embedded ? undefined : 'cpk-budget-strip'}
+      data-testid="collapsible-budget-strip"
+      style={
+        embedded
+          ? {
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.48rem',
+              paddingTop: '0.62rem',
+              borderTop: '1.5px dashed var(--border-subtle)',
+            }
+          : undefined
+      }
+    >
+      {/* Compact Header Row */}
+      <div className="cpk-budget-strip-head" style={{ gap: '0.45rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', minWidth: 0 }}>
           {/* Mini SVG Donut Progress Ring */}
-          <div style={{ position: 'relative', width: '34px', height: '34px', flexShrink: 0 }}>
-            <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+          <div style={{ position: 'relative', width: `${ringSize}px`, height: `${ringSize}px`, flexShrink: 0 }}>
+            <svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`} aria-hidden="true">
               <circle
-                cx="17"
-                cy="17"
+                cx={ringCenter}
+                cy={ringCenter}
                 r={ringRadius}
                 fill="none"
                 stroke="var(--surface-2)"
-                strokeWidth="4"
+                strokeWidth={embedded ? '3.4' : '4'}
               />
               <circle
-                cx="17"
-                cy="17"
+                cx={ringCenter}
+                cy={ringCenter}
                 r={ringRadius}
                 fill="none"
                 stroke={barColor}
-                strokeWidth="4"
+                strokeWidth={embedded ? '3.4' : '4'}
                 strokeLinecap="round"
                 strokeDasharray={ringCircumference}
                 strokeDashoffset={ringOffset}
-                transform="rotate(-90 17 17)"
+                transform={`rotate(-90 ${ringCenter} ${ringCenter})`}
               />
             </svg>
             <span
@@ -166,7 +201,7 @@ export const CollapsibleBudgetStrip: React.FC<CollapsibleBudgetStripProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: '0.58rem',
+                fontSize: embedded ? '0.52rem' : '0.58rem',
                 fontWeight: 700,
                 color: barColor,
               }}
@@ -175,51 +210,40 @@ export const CollapsibleBudgetStrip: React.FC<CollapsibleBudgetStripProps> = ({
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-              งบประมาณเดือนนี้
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', minWidth: 0 }}>
+            <span style={{ fontSize: embedded ? '0.8rem' : '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              {t('dashboard.monthlyBudget')}
             </span>
             <span
               className="stat-number"
               style={{
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                padding: '0.14rem 0.52rem',
-                borderRadius: 'var(--radius-pill)',
-                backgroundColor: 'var(--surface-2)',
+                fontSize: '0.74rem',
                 color: 'var(--text-secondary)',
               }}
             >
-              {remainingDays > 0 ? `เหลืออีก ${remainingDays} วัน` : 'สิ้นสุดเดือนแล้ว'}
-            </span>
-            <span
-              className="stat-number"
-              style={{
-                fontSize: '0.76rem',
-                fontWeight: 600,
-                color: summary.totalRemaining >= 0 ? 'var(--color-income)' : 'var(--color-expense)',
-              }}
-            >
-              งบคงเหลือ/วัน {maskCurrency(formatThb(dailyRemainingBudget), isPrivacyMode)}
+              <strong style={{ color: barColor }}>
+                {maskCurrency(formatThb(summary.totalSpent, isEn), isPrivacyMode)}
+              </strong>{' '}
+              / {maskCurrency(formatThb(summary.totalBudget, isEn), isPrivacyMode)}
             </span>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.42rem' }}>
           <button
             type="button"
             onClick={handleGoToBudget}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.24rem',
-              fontSize: '0.78rem',
+              gap: '0.2rem',
+              fontSize: '0.74rem',
               fontWeight: 600,
               color: 'var(--accent-primary)',
             }}
           >
-            <span>ตั้งค่างบ</span>
-            <ArrowRight size={13} aria-hidden="true" />
+            <span>{bi('ตั้งค่างบ', 'Edit')}</span>
+            <ArrowRight size={12} aria-hidden="true" />
           </button>
 
           <button
@@ -233,90 +257,114 @@ export const CollapsibleBudgetStrip: React.FC<CollapsibleBudgetStripProps> = ({
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.22rem',
-              padding: '0.24rem 0.58rem',
+              gap: '0.18rem',
+              padding: '0.18rem 0.5rem',
               borderRadius: 'var(--radius-pill)',
               backgroundColor: 'var(--surface-2)',
               border: '1px solid var(--border-color)',
-              fontSize: '0.73rem',
+              fontSize: '0.7rem',
               fontWeight: 600,
               color: 'var(--text-secondary)',
             }}
           >
             {isExpanded ? (
               <>
-                <ChevronUp size={13} aria-hidden="true" />
-                <span>ย่อ</span>
+                <ChevronUp size={12} aria-hidden="true" />
+                <span>{bi('ย่อ', 'Less')}</span>
               </>
             ) : (
               <>
-                <ChevronDown size={13} aria-hidden="true" />
-                <span>ขยาย</span>
+                <ChevronDown size={12} aria-hidden="true" />
+                <span>{bi('รายละเอียด', 'Details')}</span>
               </>
             )}
           </button>
         </div>
       </div>
 
-      {/* Collapsible Progress Body */}
-      {isExpanded && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-          <div className="cpk-budget-bar-track">
-            <div
-              className="cpk-budget-bar-fill"
-              style={{
-                width: `${clampedPct}%`,
-                background:
-                  summary.overallStatus === 'safe'
-                    ? 'var(--color-primary-gradient)'
-                    : barColor,
-              }}
-            />
-            {summary.elapsedMonthPct > 0 && summary.elapsedMonthPct < 100 && (
-              <div
-                title={`เวลาของเดือนผ่านไป ${summary.elapsedMonthPct}%`}
-                style={{
-                  position: 'absolute',
-                  left: `${summary.elapsedMonthPct}%`,
-                  top: 0,
-                  bottom: 0,
-                  width: '2px',
-                  backgroundColor: 'var(--text-primary)',
-                  opacity: 0.45,
-                }}
-              />
-            )}
-          </div>
-
+      {/* Always-visible slim progress track for quick scanning */}
+      <div className="cpk-budget-bar-track" style={{ height: embedded ? '7px' : '9px' }}>
+        <div
+          className="cpk-budget-bar-fill"
+          style={{
+            width: `${clampedPct}%`,
+            background:
+              summary.overallStatus === 'safe'
+                ? 'var(--color-primary-gradient)'
+                : barColor,
+          }}
+        />
+        {summary.elapsedMonthPct > 0 && summary.elapsedMonthPct < 100 && (
           <div
+            title={bi(
+              `เวลาของเดือนผ่านไป ${summary.elapsedMonthPct}%`,
+              `Month elapsed: ${summary.elapsedMonthPct}%`
+            )}
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '0.4rem',
-              fontSize: '0.78rem',
+              position: 'absolute',
+              left: `${summary.elapsedMonthPct}%`,
+              top: 0,
+              bottom: 0,
+              width: '2px',
+              backgroundColor: 'var(--text-primary)',
+              opacity: 0.45,
             }}
-          >
-            <span className="stat-number" style={{ color: 'var(--text-secondary)' }}>
-              ใช้ไป{' '}
-              <strong style={{ color: barColor }}>
-                {maskCurrency(formatThb(summary.totalSpent), isPrivacyMode)}
-              </strong>{' '}
-              / {maskCurrency(formatThb(summary.totalBudget), isPrivacyMode)} ({summary.overallPercentage}%)
-            </span>
+          />
+        )}
+      </div>
 
-            <span className="stat-number" style={{ color: 'var(--text-secondary)' }}>
-              {summary.totalRemaining >= 0 ? 'คงเหลือ ' : 'เกินงบ '}
-              <strong
-                style={{
-                  color: summary.totalRemaining >= 0 ? 'var(--color-income)' : 'var(--color-expense)',
-                }}
-              >
-                {maskCurrency(formatThb(Math.abs(summary.totalRemaining)), isPrivacyMode)}
-              </strong>
+      {/* Expandable Details */}
+      {isExpanded && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.45rem',
+            fontSize: '0.74rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.42rem', flexWrap: 'wrap' }}>
+            <span
+              className="stat-number"
+              style={{
+                fontSize: '0.7rem',
+                fontWeight: 600,
+                padding: '0.12rem 0.48rem',
+                borderRadius: 'var(--radius-pill)',
+                backgroundColor: 'var(--surface-2)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              {remainingDays > 0
+                ? bi(`เหลืออีก ${remainingDays} วัน`, `${remainingDays}d left`)
+                : bi('สิ้นสุดเดือนแล้ว', 'Month ended')}
+            </span>
+            <span
+              className="stat-number"
+              style={{
+                fontWeight: 600,
+                color: summary.totalRemaining >= 0 ? 'var(--color-income)' : 'var(--color-expense)',
+              }}
+            >
+              {bi('เฉลี่ยคงเหลือ/วัน', 'Daily left')}{' '}
+              {maskCurrency(formatThb(dailyRemainingBudget, isEn), isPrivacyMode)}
             </span>
           </div>
+
+          <span className="stat-number" style={{ color: 'var(--text-secondary)' }}>
+            {summary.totalRemaining >= 0
+              ? `${t('dashboard.budgetRemaining')} `
+              : `${t('dashboard.budgetOver')} `}
+            <strong
+              style={{
+                color: summary.totalRemaining >= 0 ? 'var(--color-income)' : 'var(--color-expense)',
+              }}
+            >
+              {maskCurrency(formatThb(Math.abs(summary.totalRemaining), isEn), isPrivacyMode)}
+            </strong>
+          </span>
         </div>
       )}
     </section>
