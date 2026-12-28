@@ -234,6 +234,12 @@ export type SyncSensorySettings = z.infer<typeof SyncSensorySettingsSchema>;
 export const SyncThemeSchema = z.enum(['light', 'dark']);
 export type SyncTheme = z.infer<typeof SyncThemeSchema>;
 
+export const SyncColorThemeSchema = z.enum(['rose', 'matcha', 'lavender', 'sky', 'latte']);
+export type SyncColorTheme = z.infer<typeof SyncColorThemeSchema>;
+
+export const SyncLocaleSchema = z.enum(['th', 'en']);
+export type SyncLocale = z.infer<typeof SyncLocaleSchema>;
+
 export const SyncPlacedStickerSchema = PlacedStickerSchema;
 export type SyncPlacedSticker = PlacedSticker;
 
@@ -253,6 +259,8 @@ export const WorkspaceSnapshotSchema = z.object({
   salaryPlan: SyncSalaryPlanSchema,
   sensorySettings: SyncSensorySettingsSchema,
   theme: SyncThemeSchema,
+  colorTheme: SyncColorThemeSchema.optional(),
+  locale: SyncLocaleSchema.optional(),
 });
 
 export type WorkspaceSnapshot = z.infer<typeof WorkspaceSnapshotSchema>;
@@ -274,5 +282,7 @@ export const DEFAULT_SYNC_SENSORY_SETTINGS: SyncSensorySettings = {
 };
 
 export const DEFAULT_SYNC_THEME: SyncTheme = 'light';
+export const DEFAULT_SYNC_COLOR_THEME: SyncColorTheme = 'rose';
+export const DEFAULT_SYNC_LOCALE: SyncLocale = 'th';
 
 export const DEFAULT_SYNC_PLANNER_JOURNAL: SyncPlannerJournal = DEFAULT_PLANNER_JOURNAL_STATE;

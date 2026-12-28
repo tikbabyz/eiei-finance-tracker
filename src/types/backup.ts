@@ -29,6 +29,8 @@ export const BackupMetadataSchema = z.object({
 export type BackupMetadata = z.infer<typeof BackupMetadataSchema>;
 
 export const BackupThemeSchema = z.enum(['light', 'dark']);
+export const BackupColorThemeSchema = z.enum(['rose', 'matcha', 'lavender', 'sky', 'latte']);
+export const BackupLocaleSchema = z.enum(['th', 'en']);
 
 export const BackupDataSchema = z
   .object({
@@ -48,6 +50,8 @@ export const BackupDataSchema = z
     salaryPlan: SalaryPlanSettingsSchema.optional(),
     sensorySettings: SensorySettingsSchema.optional(),
     theme: BackupThemeSchema.optional(),
+    colorTheme: BackupColorThemeSchema.optional(),
+    locale: BackupLocaleSchema.optional(),
   })
   .refine(
     (data) =>
@@ -88,4 +92,6 @@ export interface RestoreSummary {
   hasSalaryPlan: boolean;
   hasSensorySettings: boolean;
   hasTheme: boolean;
+  hasColorTheme: boolean;
+  hasLocale: boolean;
 }

@@ -119,7 +119,7 @@ describe('BackupRestoreService v2 & v1 Compatibility (US-12)', () => {
     },
   ];
 
-  it('exportBackup should produce valid v2 schema with CPK Finance metadata and all v2 entities', () => {
+  it('exportBackup should produce valid v2 schema with TT Finance metadata and all v2 entities', () => {
     const backup = BackupRestoreService.exportBackup(sampleTrans, sampleCats, [], [], {
       debts: sampleDebts,
       plannerTasks: sampleTasks,
@@ -136,8 +136,8 @@ describe('BackupRestoreService v2 & v1 Compatibility (US-12)', () => {
     });
 
     expect(backup.version).toBe('2.0');
-    expect(backup.appName).toBe('CPK Finance');
-    expect(backup.metadata.appName).toBe('CPK Finance');
+    expect(backup.appName).toBe('TT Finance');
+    expect(backup.metadata.appName).toBe('TT Finance');
     expect(backup.metadata.version).toBe('2.0');
     expect(backup.metadata.schemaVersion).toBe('2.0.0');
     expect(backup.exportedAt).toBeDefined();

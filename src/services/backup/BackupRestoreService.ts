@@ -15,7 +15,8 @@ import {
   BackupDataV2,
   RestoreSummary,
 } from '../../types/backup';
-import { StorageResult, ThemeMode } from '../../types/storage';
+import { ColorTheme, Locale, StorageResult, ThemeMode } from '../../types/storage';
+import { isValidColorTheme, isValidLocale } from '../../i18n/translations';
 import { StorageService } from '../storage/StorageService';
 import { TransactionRepository } from '../storage/TransactionRepository';
 import { CategoryRepository } from '../storage/CategoryRepository';
@@ -40,6 +41,20 @@ export interface ExportBackupOptions {
   salaryPlan?: SalaryPlanSettings;
   sensorySettings?: SensorySettings;
   theme?: ThemeMode;
+  colorTheme?: ColorTheme;
+  locale?: Locale;
+}
+
+function readStoredColorTheme(): ColorTheme {
+  const raw = StorageService.getRawItem(STORAGE_KEYS.COLOR_THEME);
+  const normalized = raw ? raw.replace(/^"|"$/g, '').trim() : '';
+  return isValidColorTheme(normalized) ? normalized : 'rose';
+}
+
+function readStoredLocale(): Locale {
+  const raw = StorageService.getRawItem(STORAGE_KEYS.LOCALE);
+  const normalized = raw ? raw.replace(/^"|"$/g, '').trim() : '';
+  return isValidLocale(normalized) ? normalized : 'th';
 }
 
 export class BackupRestoreService {
@@ -77,6 +92,8 @@ export class BackupRestoreService {
       salaryPlan: options?.salaryPlan ?? SalaryPlanRepository.getSettings(),
       sensorySettings: options?.sensorySettings ?? SoundSynthesizer.getSettings(),
       theme: options?.theme ?? StorageService.getTheme(),
+      colorTheme: options?.colorTheme ?? readStoredColorTheme(),
+      locale: options?.locale ?? readStoredLocale(),
     };
   }
 
@@ -87,7 +104,7 @@ export class BackupRestoreService {
     if (typeof window === 'undefined') return;
 
     const dateStr = getTodayDateString();
-    const finalFilename = filename || `CPK_Finance_Backup_${dateStr}.json`;
+    const finalFilename = filename || `TT_Finance_Backup_${dateStr}.json`;
 
     const jsonString = JSON.stringify(backup, null, 2);
     const blob = new Blob([jsonString], { type: 'application/json' });
@@ -260,6 +277,25 @@ export class BackupRestoreService {
       }
     }
 
+    if (data.colorTheme !== undefined) {
+      const colorThemeResult = StorageService.setRawItem(
+        STORAGE_KEYS.COLOR_THEME,
+        data.colorTheme
+      );
+      if (!colorThemeResult.success) {
+        rollback();
+        return colorThemeResult;
+      }
+    }
+
+    if (data.locale !== undefined) {
+      const localeResult = StorageService.setRawItem(STORAGE_KEYS.LOCALE, data.locale);
+      if (!localeResult.success) {
+        rollback();
+        return localeResult;
+      }
+    }
+
     // 4. Stamp schema version
     const versionResult = StorageService.setRawItem(
       STORAGE_KEYS.SCHEMA_VERSION,
@@ -285,6 +321,8 @@ export class BackupRestoreService {
         hasSalaryPlan: data.salaryPlan !== undefined,
         hasSensorySettings: data.sensorySettings !== undefined,
         hasTheme: data.theme !== undefined,
+        hasColorTheme: data.colorTheme !== undefined,
+        hasLocale: data.locale !== undefined,
       },
     };
   }

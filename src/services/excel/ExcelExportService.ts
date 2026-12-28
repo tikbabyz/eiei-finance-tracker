@@ -855,7 +855,7 @@ export class ExcelExportService {
    */
   public static downloadExcelBlob(
     blob: Blob,
-    filename = `CPK_Finance_Report_${getTodayDateString()}.xlsx`
+    filename = `TT_Finance_Report_${getTodayDateString()}.xlsx`
   ): void {
     if (typeof window === 'undefined') return;
 

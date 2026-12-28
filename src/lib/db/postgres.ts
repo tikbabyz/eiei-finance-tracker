@@ -8,10 +8,12 @@ import {
   DEFAULT_SYNC_THEME,
   SyncAccountBooksListSchema,
   SyncCategoryBucketSchema,
+  SyncColorThemeSchema,
   SyncDebtMonthlyScheduleItemSchema,
   SyncDebtPaymentModeSchema,
   SyncDebtTypeSchema,
   SyncLifeCategorySchema,
+  SyncLocaleSchema,
   SyncPlannerJournalSchema,
   SyncRecurringFrequencySchema,
   SyncSalaryPlanSchema,
@@ -709,6 +711,13 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
     const parsedTheme = SyncThemeSchema.safeParse(settingsMap.get('theme'));
     const theme: SyncTheme = parsedTheme.success ? parsedTheme.data : DEFAULT_SYNC_THEME;
 
+    const rawColorTheme = settingsMap.get('colorTheme');
+    const parsedColorTheme =
+      rawColorTheme !== undefined ? SyncColorThemeSchema.safeParse(rawColorTheme) : null;
+
+    const rawLocale = settingsMap.get('locale');
+    const parsedLocale = rawLocale !== undefined ? SyncLocaleSchema.safeParse(rawLocale) : null;
+
     const rawPlannerJournal = settingsMap.get('plannerJournal');
     const parsedPlannerJournal =
       rawPlannerJournal !== undefined
@@ -735,6 +744,8 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
         salaryPlan,
         sensorySettings,
         theme,
+        ...(parsedColorTheme?.success ? { colorTheme: parsedColorTheme.data } : {}),
+        ...(parsedLocale?.success ? { locale: parsedLocale.data } : {}),
       },
     };
   } catch (err) {
@@ -1025,6 +1036,14 @@ export async function writeWorkspaceToDb(data: WorkspaceSnapshot): Promise<Works
       ['sensorySettings', parsed.sensorySettings],
       ['theme', parsed.theme],
     ];
+
+    if (parsed.colorTheme !== undefined) {
+      settingsEntries.push(['colorTheme', parsed.colorTheme]);
+    }
+
+    if (parsed.locale !== undefined) {
+      settingsEntries.push(['locale', parsed.locale]);
+    }
 
     if (parsed.plannerJournal !== undefined) {
       settingsEntries.push(['plannerJournal', parsed.plannerJournal]);

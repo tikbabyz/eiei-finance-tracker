@@ -1,3 +1,5 @@
+import type { Locale } from '../types/storage';
+
 const THAI_MONTHS_SHORT = [
   'ม.ค.',
   'ก.พ.',
@@ -26,6 +28,36 @@ const THAI_MONTHS_FULL = [
   'ตุลาคม',
   'พฤศจิกายน',
   'ธันวาคม',
+] as const;
+
+const EN_MONTHS_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+const EN_MONTHS_FULL = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ] as const;
 
 const DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -219,6 +251,71 @@ export function formatRelativeThaiDate(dateStr: string, todayStr: string = getTo
     if (dateStr === addDays(todayStr, 1)) return 'พรุ่งนี้';
   }
   return formatThaiDateAD(dateStr);
+}
+
+/**
+ * Format YYYY-MM-DD as localized short date in AD year, e.g. "28 ธ.ค. 2026" (th) or "28 Dec 2026" (en).
+ */
+export function formatLocalizedDate(dateStr: string, locale: Locale): string {
+  if (!isValidCalendarDate(dateStr)) {
+    return dateStr;
+  }
+  if (locale === 'en') {
+    const [yearStr, monthStr, dayStr] = dateStr.split('-');
+    const monthIdx = Number.parseInt(monthStr, 10) - 1;
+    const dayNum = Number.parseInt(dayStr, 10);
+    return `${dayNum} ${EN_MONTHS_SHORT[monthIdx]} ${yearStr}`;
+  }
+  return formatThaiDateAD(dateStr);
+}
+
+/**
+ * Format YYYY-MM as localized full month name in AD year, e.g. "ธันวาคม 2026" (th) or "December 2026" (en).
+ */
+export function formatLocalizedMonth(monthStr: string, locale: Locale): string {
+  if (!isValidMonthString(monthStr)) {
+    return monthStr;
+  }
+  if (locale === 'en') {
+    const [yearStr, monthPart] = monthStr.split('-');
+    const monthIdx = Number.parseInt(monthPart, 10) - 1;
+    return `${EN_MONTHS_FULL[monthIdx]} ${yearStr}`;
+  }
+  return formatThaiMonthAD(monthStr);
+}
+
+/**
+ * Format YYYY-MM as localized short month name in AD year, e.g. "ธ.ค. 2026" (th) or "Dec 2026" (en).
+ */
+export function formatLocalizedShortMonth(monthStr: string, locale: Locale): string {
+  if (!isValidMonthString(monthStr)) {
+    return monthStr;
+  }
+  const [yearStr, monthPart] = monthStr.split('-');
+  const monthIdx = Number.parseInt(monthPart, 10) - 1;
+  if (locale === 'en') {
+    return `${EN_MONTHS_SHORT[monthIdx]} ${yearStr}`;
+  }
+  return `${THAI_MONTHS_SHORT[monthIdx]} ${yearStr}`;
+}
+
+/**
+ * Format YYYY-MM-DD relative to todayStr in Thai or English, falling back to formatLocalizedDate.
+ */
+export function formatLocalizedRelativeDate(
+  dateStr: string,
+  locale: Locale,
+  todayStr: string = getTodayDateString()
+): string {
+  if (!isValidCalendarDate(dateStr)) {
+    return dateStr;
+  }
+  if (isValidCalendarDate(todayStr)) {
+    if (dateStr === todayStr) return locale === 'en' ? 'Today' : 'วันนี้';
+    if (dateStr === addDays(todayStr, -1)) return locale === 'en' ? 'Yesterday' : 'เมื่อวาน';
+    if (dateStr === addDays(todayStr, 1)) return locale === 'en' ? 'Tomorrow' : 'พรุ่งนี้';
+  }
+  return formatLocalizedDate(dateStr, locale);
 }
 
 /**

@@ -2,8 +2,8 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'CPK Finance',
-    short_name: 'CPK Finance',
+    name: 'TT Finance',
+    short_name: 'TT Finance',
     description:
       'ระบบบันทึกรายรับ-รายจ่าย งบประมาณ หนี้สิน วางแผนชีวิตการเงิน และส่งออก Excel',
     start_url: '/',

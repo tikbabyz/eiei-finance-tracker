@@ -12,6 +12,8 @@ export const STORAGE_KEYS = {
   SENSORY_SETTINGS: 'cpk_sensory_settings_v1',
   PRIVACY_MODE: 'cpk_privacy_mode',
   THEME: 'cpk_theme',
+  COLOR_THEME: 'cpk_color_theme',
+  LOCALE: 'cpk_locale',
   SCHEMA_VERSION: 'cpk_schema_version',
 } as const;
 
@@ -19,7 +21,7 @@ export type StorageKeyName = keyof typeof STORAGE_KEYS;
 export type StorageKeyValue = (typeof STORAGE_KEYS)[StorageKeyName];
 
 export const APP_METADATA = {
-  APP_NAME: 'CPK Finance',
+  APP_NAME: 'TT Finance',
   SCHEMA_VERSION: '2.0.0',
   BACKUP_VERSION: '2.0',
   CURRENT_VERSION: 2,

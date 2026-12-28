@@ -1,6 +1,6 @@
 /* ==========================================================================
-   CPK Finance — Mochi Digital Planner Stationery Stylesheet
-   GoodNotes / Kawaii 2026 Mochi Planner Aesthetic (Light & Dark Cocoa Theme)
+   TT Finance — Mochi Digital Planner Stationery Stylesheet
+   GoodNotes / Kawaii 2026 Mochi Planner Aesthetic (5 Pastel Themes Light & Dark)
    ========================================================================== */
 
 /* 1. Mochi Stationery Design Tokens */
@@ -179,6 +179,263 @@
   --mochi-m10: #513858;
   --mochi-m11: #534038;
   --mochi-m12: #5b3849;
+}
+
+/* 1b. Five Pastel Color Theme Sync for Mochi Planner (Light & Dark) */
+
+/* Rose Pink (explicit default) */
+:root[data-color-theme='rose'],
+[data-theme='light'][data-color-theme='rose'] {
+  --mochi-desk: #fcf2f6;
+  --mochi-paper: #fffdf9;
+  --mochi-paper-warm: #fdf6ec;
+  --mochi-paper-blush: #fff0f6;
+  --mochi-border: #efdbe2;
+  --mochi-border-strong: #e3bfd0;
+  --mochi-gridline: #f1dfe5;
+  --mochi-ruled-line: rgba(214, 152, 178, 0.34);
+  --mochi-pink: #f6b8d0;
+  --mochi-pink-soft: #f9d5e5;
+  --mochi-pink-mist: #fff0f6;
+  --mochi-pink-accent: #d96b96;
+  --mochi-accent-fill: #c95684;
+  --mochi-pink-deep: #9e3962;
+  --mochi-focus-ring: 0 0 0 3px rgba(217, 107, 150, 0.32);
+}
+
+.dark[data-color-theme='rose'],
+[data-theme='dark'][data-color-theme='rose'] {
+  --mochi-desk: #181316;
+  --mochi-paper: #1f191c;
+  --mochi-paper-warm: #292125;
+  --mochi-paper-blush: #31242b;
+  --mochi-border: #43353b;
+  --mochi-border-strong: #5d4852;
+  --mochi-gridline: #3a2e33;
+  --mochi-ruled-line: rgba(212, 140, 168, 0.22);
+  --mochi-pink: #d48ca8;
+  --mochi-pink-soft: #4e313e;
+  --mochi-pink-mist: #38252e;
+  --mochi-pink-accent: #e59ab7;
+  --mochi-accent-fill: #b85c82;
+  --mochi-pink-deep: #f7bfd4;
+  --mochi-focus-ring: 0 0 0 3px rgba(212, 140, 168, 0.42);
+}
+
+/* Matcha Sage */
+:root[data-color-theme='matcha'],
+[data-theme='light'][data-color-theme='matcha'] {
+  --mochi-desk: #f2f8f3;
+  --mochi-paper: #fdfefb;
+  --mochi-paper-warm: #f2f8f1;
+  --mochi-paper-blush: #e8f5ec;
+  --mochi-paper-tile: #f6fbf5;
+  --mochi-cell-weekend: #f4faf5;
+  --mochi-cell-outside: #eef4ef;
+  --mochi-ink: #34473d;
+  --mochi-ink-strong: #23332a;
+  --mochi-ink-soft: #586e62;
+  --mochi-ink-muted: #7f9488;
+  --mochi-border: #d7e7da;
+  --mochi-border-strong: #b6d6be;
+  --mochi-gridline: #e0ede2;
+  --mochi-ruled-line: rgba(90, 158, 124, 0.28);
+  --mochi-pink: #a7d9be;
+  --mochi-pink-soft: #d7f0e2;
+  --mochi-pink-mist: #eaf7ef;
+  --mochi-pink-accent: #5a9e7c;
+  --mochi-accent-fill: #498768;
+  --mochi-pink-deep: #2a5e44;
+  --mochi-focus-ring: 0 0 0 3px rgba(90, 158, 124, 0.32);
+}
+
+.dark[data-color-theme='matcha'],
+[data-theme='dark'][data-color-theme='matcha'] {
+  --mochi-desk: #111714;
+  --mochi-paper: #19211d;
+  --mochi-paper-warm: #202b25;
+  --mochi-paper-blush: #22352c;
+  --mochi-paper-tile: #222e28;
+  --mochi-paper-elevated: #28362f;
+  --mochi-cell-weekend: #1d2722;
+  --mochi-cell-outside: #141b17;
+  --mochi-ink: #ebf4ee;
+  --mochi-ink-strong: #f6fbf8;
+  --mochi-ink-soft: #bed2c6;
+  --mochi-ink-muted: #8ea597;
+  --mochi-border: #304238;
+  --mochi-border-strong: #435c4e;
+  --mochi-gridline: #2a3a31;
+  --mochi-ruled-line: rgba(126, 196, 160, 0.22);
+  --mochi-pink: #7ec4a0;
+  --mochi-pink-soft: #284637;
+  --mochi-pink-mist: #1f362a;
+  --mochi-pink-accent: #8dd0ad;
+  --mochi-accent-fill: #519372;
+  --mochi-pink-deep: #bfe8d2;
+  --mochi-focus-ring: 0 0 0 3px rgba(126, 196, 160, 0.42);
+}
+
+/* Lavender */
+:root[data-color-theme='lavender'],
+[data-theme='light'][data-color-theme='lavender'] {
+  --mochi-desk: #f5f2fc;
+  --mochi-paper: #fefdff;
+  --mochi-paper-warm: #f6f2fd;
+  --mochi-paper-blush: #f1eafd;
+  --mochi-paper-tile: #f9f6fe;
+  --mochi-cell-weekend: #f8f5fe;
+  --mochi-cell-outside: #f1edf8;
+  --mochi-ink: #3f3754;
+  --mochi-ink-strong: #2c2540;
+  --mochi-ink-soft: #645a7d;
+  --mochi-ink-muted: #8b81a3;
+  --mochi-border: #e2daf5;
+  --mochi-border-strong: #c9bce9;
+  --mochi-gridline: #eae3f8;
+  --mochi-ruled-line: rgba(142, 124, 195, 0.28);
+  --mochi-pink: #cabaf0;
+  --mochi-pink-soft: #e6ddfa;
+  --mochi-pink-mist: #f3eefc;
+  --mochi-pink-accent: #8e7cc3;
+  --mochi-accent-fill: #7965b3;
+  --mochi-pink-deep: #523e8a;
+  --mochi-focus-ring: 0 0 0 3px rgba(142, 124, 195, 0.32);
+}
+
+.dark[data-color-theme='lavender'],
+[data-theme='dark'][data-color-theme='lavender'] {
+  --mochi-desk: #14121b;
+  --mochi-paper: #1c1926;
+  --mochi-paper-warm: #242031;
+  --mochi-paper-blush: #2d2642;
+  --mochi-paper-tile: #272235;
+  --mochi-paper-elevated: #2e283e;
+  --mochi-cell-weekend: #211d2d;
+  --mochi-cell-outside: #171420;
+  --mochi-ink: #f1eefb;
+  --mochi-ink-strong: #faf8ff;
+  --mochi-ink-soft: #c9c0df;
+  --mochi-ink-muted: #988eb3;
+  --mochi-border: #3a334f;
+  --mochi-border-strong: #51476d;
+  --mochi-gridline: #322c45;
+  --mochi-ruled-line: rgba(178, 159, 230, 0.22);
+  --mochi-pink: #b29fe6;
+  --mochi-pink-soft: #3c3259;
+  --mochi-pink-mist: #2d2542;
+  --mochi-pink-accent: #c1b0ee;
+  --mochi-accent-fill: #7f6bbd;
+  --mochi-pink-deep: #dfd6fa;
+  --mochi-focus-ring: 0 0 0 3px rgba(178, 159, 230, 0.42);
+}
+
+/* Sky Blue */
+:root[data-color-theme='sky'],
+[data-theme='light'][data-color-theme='sky'] {
+  --mochi-desk: #f1f7fd;
+  --mochi-paper: #fcfdff;
+  --mochi-paper-warm: #f1f7fe;
+  --mochi-paper-blush: #e8f2fc;
+  --mochi-paper-tile: #f5fafe;
+  --mochi-cell-weekend: #f4f9fe;
+  --mochi-cell-outside: #edf3f9;
+  --mochi-ink: #324354;
+  --mochi-ink-strong: #223040;
+  --mochi-ink-soft: #566b80;
+  --mochi-ink-muted: #7f94a8;
+  --mochi-border: #d7e6f6;
+  --mochi-border-strong: #b4d2ef;
+  --mochi-gridline: #e2edf9;
+  --mochi-ruled-line: rgba(91, 155, 213, 0.28);
+  --mochi-pink: #a7cff2;
+  --mochi-pink-soft: #d9ecfc;
+  --mochi-pink-mist: #ecf5fe;
+  --mochi-pink-accent: #5b9bd5;
+  --mochi-accent-fill: #4787c2;
+  --mochi-pink-deep: #2a5d8f;
+  --mochi-focus-ring: 0 0 0 3px rgba(91, 155, 213, 0.32);
+}
+
+.dark[data-color-theme='sky'],
+[data-theme='dark'][data-color-theme='sky'] {
+  --mochi-desk: #11161e;
+  --mochi-paper: #181f29;
+  --mochi-paper-warm: #202936;
+  --mochi-paper-blush: #223247;
+  --mochi-paper-tile: #212c3b;
+  --mochi-paper-elevated: #283446;
+  --mochi-cell-weekend: #1c2431;
+  --mochi-cell-outside: #141a23;
+  --mochi-ink: #edf4fb;
+  --mochi-ink-strong: #f7fbff;
+  --mochi-ink-soft: #bccde0;
+  --mochi-ink-muted: #8a9fb5;
+  --mochi-border: #314054;
+  --mochi-border-strong: #455a75;
+  --mochi-gridline: #2a3749;
+  --mochi-ruled-line: rgba(130, 184, 236, 0.22);
+  --mochi-pink: #82b8ec;
+  --mochi-pink-soft: #263d59;
+  --mochi-pink-mist: #1d2f45;
+  --mochi-pink-accent: #95c5f2;
+  --mochi-accent-fill: #4e8bc4;
+  --mochi-pink-deep: #cde4fa;
+  --mochi-focus-ring: 0 0 0 3px rgba(130, 184, 236, 0.42);
+}
+
+/* Warm Latte */
+:root[data-color-theme='latte'],
+[data-theme='light'][data-color-theme='latte'] {
+  --mochi-desk: #faf4ec;
+  --mochi-paper: #fffdfa;
+  --mochi-paper-warm: #faf2e7;
+  --mochi-paper-blush: #f7ebde;
+  --mochi-paper-tile: #fcf6ee;
+  --mochi-cell-weekend: #fbf5ed;
+  --mochi-cell-outside: #f4ece2;
+  --mochi-ink: #4a3b30;
+  --mochi-ink-strong: #362920;
+  --mochi-ink-soft: #756051;
+  --mochi-ink-muted: #9a8576;
+  --mochi-border: #eadcd0;
+  --mochi-border-strong: #d9bfa8;
+  --mochi-gridline: #efe3d7;
+  --mochi-ruled-line: rgba(196, 138, 90, 0.28);
+  --mochi-pink: #e2be9e;
+  --mochi-pink-soft: #f3e1cf;
+  --mochi-pink-mist: #faf1e8;
+  --mochi-pink-accent: #c48a5a;
+  --mochi-accent-fill: #af7546;
+  --mochi-pink-deep: #7f4f28;
+  --mochi-focus-ring: 0 0 0 3px rgba(196, 138, 90, 0.32);
+}
+
+.dark[data-color-theme='latte'],
+[data-theme='dark'][data-color-theme='latte'] {
+  --mochi-desk: #171310;
+  --mochi-paper: #201b17;
+  --mochi-paper-warm: #2a231e;
+  --mochi-paper-blush: #382c22;
+  --mochi-paper-tile: #2d2620;
+  --mochi-paper-elevated: #342c25;
+  --mochi-cell-weekend: #26201b;
+  --mochi-cell-outside: #1b1613;
+  --mochi-ink: #f7f0e8;
+  --mochi-ink-strong: #fffaf4;
+  --mochi-ink-soft: #d4c4b5;
+  --mochi-ink-muted: #a39282;
+  --mochi-border: #44382f;
+  --mochi-border-strong: #5e4d40;
+  --mochi-gridline: #3b3129;
+  --mochi-ruled-line: rgba(219, 165, 120, 0.22);
+  --mochi-pink: #dba578;
+  --mochi-pink-soft: #4c392a;
+  --mochi-pink-mist: #382a1f;
+  --mochi-pink-accent: #e5b58d;
+  --mochi-accent-fill: #b17748;
+  --mochi-pink-deep: #f5d8be;
+  --mochi-focus-ring: 0 0 0 3px rgba(219, 165, 120, 0.42);
 }
 
 /* 2. Planner Scope & Stationery Base */

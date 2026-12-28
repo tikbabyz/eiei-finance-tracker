@@ -60,7 +60,8 @@ import {
   UpdateRecurringTransactionDTO,
 } from '../types/recurringTransaction';
 import { DEFAULT_SENSORY_SETTINGS, SensorySettings } from '../types/sensory';
-import { TabType, ThemeMode, ToastMessage, ToastType } from '../types/storage';
+import { ColorTheme, Locale, TabType, ThemeMode, ToastMessage, ToastType } from '../types/storage';
+import { isValidColorTheme, isValidLocale } from '../i18n/translations';
 import { ExcelExportItem, ExcelExportPayload } from '../types/excel';
 import { STORAGE_KEYS } from '../constants/storageKeys';
 import { StorageService } from '../services/storage/StorageService';
@@ -139,6 +140,8 @@ export interface FinanceContextType {
   filter: TransactionFilter;
   activeTab: TabType;
   theme: ThemeMode;
+  colorTheme: ColorTheme;
+  locale: Locale;
   isPrivacyMode: boolean;
   toasts: ToastMessage[];
   isExporting: boolean;
@@ -172,6 +175,9 @@ export interface FinanceContextType {
   setFilter: React.Dispatch<React.SetStateAction<TransactionFilter>>;
   setSelectedBudgetMonth: (month: string) => void;
   toggleTheme: () => void;
+  setColorTheme: (next: ColorTheme) => void;
+  setLocale: (next: Locale) => void;
+  toggleLocale: () => void;
   togglePrivacyMode: () => void;
   addToast: (message: string, type?: ToastType, duration?: number) => void;
   removeToast: (id: string) => void;
@@ -341,6 +347,84 @@ function emitPrivacyModeChange(): void {
   privacyListeners.forEach((listener) => listener());
 }
 
+const colorThemeListeners = new Set<() => void>();
+
+function subscribeColorTheme(listener: () => void): () => void {
+  colorThemeListeners.add(listener);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEYS.COLOR_THEME || event.key === null) {
+      listener();
+    }
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', onStorage);
+  }
+  return () => {
+    colorThemeListeners.delete(listener);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('storage', onStorage);
+    }
+  };
+}
+
+function getColorThemeSnapshot(): ColorTheme {
+  const raw = StorageService.getRawItem(STORAGE_KEYS.COLOR_THEME);
+  const normalized = raw ? raw.replace(/^"|"$/g, '').trim() : '';
+  return isValidColorTheme(normalized) ? normalized : 'rose';
+}
+
+function getColorThemeServerSnapshot(): ColorTheme {
+  return 'rose';
+}
+
+function emitColorThemeChange(): void {
+  colorThemeListeners.forEach((listener) => listener());
+}
+
+const localeListeners = new Set<() => void>();
+
+function subscribeLocale(listener: () => void): () => void {
+  localeListeners.add(listener);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEYS.LOCALE || event.key === null) {
+      listener();
+    }
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', onStorage);
+  }
+  return () => {
+    localeListeners.delete(listener);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('storage', onStorage);
+    }
+  };
+}
+
+function getLocaleSnapshot(): Locale {
+  const raw = StorageService.getRawItem(STORAGE_KEYS.LOCALE);
+  const normalized = raw ? raw.replace(/^"|"$/g, '').trim() : '';
+  return isValidLocale(normalized) ? normalized : 'th';
+}
+
+function getLocaleServerSnapshot(): Locale {
+  return 'th';
+}
+
+function emitLocaleChange(): void {
+  localeListeners.forEach((listener) => listener());
+}
+
+function applyDocumentColorTheme(nextColorTheme: ColorTheme): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.setAttribute('data-color-theme', nextColorTheme);
+}
+
+function applyDocumentLocale(nextLocale: Locale): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.setAttribute('lang', nextLocale);
+}
+
 function normalizeActiveTab(tab: TabType): TabType {
   if (tab === 'budget') return 'planner';
   if (tab === 'categories' || tab === 'export') return 'settings';
@@ -405,6 +489,8 @@ function buildWorkspaceSnapshot(): WorkspaceSnapshot {
     salaryPlan: SalaryPlanRepository.getSettings(),
     sensorySettings: SoundSynthesizer.getSettings(),
     theme: StorageService.getTheme(),
+    colorTheme: getColorThemeSnapshot(),
+    locale: getLocaleSnapshot(),
   };
 }
 
@@ -452,6 +538,16 @@ function hydrateLocalRepositoriesFromSnapshot(snapshot: WorkspaceSnapshot): void
   SalaryPlanRepository.saveSettings(snapshot.salaryPlan);
   SoundSynthesizer.updateSettings(snapshot.sensorySettings);
   StorageService.setTheme(snapshot.theme);
+  if (snapshot.colorTheme && isValidColorTheme(snapshot.colorTheme)) {
+    StorageService.setRawItem(STORAGE_KEYS.COLOR_THEME, snapshot.colorTheme);
+    applyDocumentColorTheme(snapshot.colorTheme);
+    emitColorThemeChange();
+  }
+  if (snapshot.locale && isValidLocale(snapshot.locale)) {
+    StorageService.setRawItem(STORAGE_KEYS.LOCALE, snapshot.locale);
+    applyDocumentLocale(snapshot.locale);
+    emitLocaleChange();
+  }
 }
 
 /**
@@ -512,6 +608,26 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     getPrivacyModeSnapshot,
     getPrivacyModeServerSnapshot
   );
+
+  const colorTheme = useSyncExternalStore(
+    subscribeColorTheme,
+    getColorThemeSnapshot,
+    getColorThemeServerSnapshot
+  );
+
+  const locale = useSyncExternalStore(
+    subscribeLocale,
+    getLocaleSnapshot,
+    getLocaleServerSnapshot
+  );
+
+  useEffect(() => {
+    applyDocumentColorTheme(colorTheme);
+  }, [colorTheme]);
+
+  useEffect(() => {
+    applyDocumentLocale(locale);
+  }, [locale]);
 
   // Core Data State
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -847,6 +963,36 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       applyDocumentTheme(nextTheme);
       return nextTheme;
     });
+    scheduleCloudPush();
+  }, [scheduleCloudPush]);
+
+  const setColorTheme = useCallback(
+    (next: ColorTheme) => {
+      if (!isValidColorTheme(next)) return;
+      StorageService.setRawItem(STORAGE_KEYS.COLOR_THEME, next);
+      applyDocumentColorTheme(next);
+      emitColorThemeChange();
+      scheduleCloudPush();
+    },
+    [scheduleCloudPush]
+  );
+
+  const setLocale = useCallback(
+    (next: Locale) => {
+      if (!isValidLocale(next)) return;
+      StorageService.setRawItem(STORAGE_KEYS.LOCALE, next);
+      applyDocumentLocale(next);
+      emitLocaleChange();
+      scheduleCloudPush();
+    },
+    [scheduleCloudPush]
+  );
+
+  const toggleLocale = useCallback(() => {
+    const next: Locale = getLocaleSnapshot() === 'en' ? 'th' : 'en';
+    StorageService.setRawItem(STORAGE_KEYS.LOCALE, next);
+    applyDocumentLocale(next);
+    emitLocaleChange();
     scheduleCloudPush();
   }, [scheduleCloudPush]);
 
@@ -1987,7 +2133,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
       const blob = await ExcelExportService.generateExcelBlob({ ...payload, books });
       const dateStr = getTodayDateString();
-      ExcelExportService.downloadExcelBlob(blob, `รายงานรายรับรายจ่าย_CPK_${dateStr}.xlsx`);
+      ExcelExportService.downloadExcelBlob(blob, `รายงานรายรับรายจ่าย_TT_${dateStr}.xlsx`);
       addToast('ส่งออกไฟล์ Excel เรียบร้อยแล้ว', 'success');
     } catch (error) {
       console.error('[FinanceContext] Excel export failed:', error);
@@ -2012,6 +2158,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         salaryPlan,
         sensorySettings,
         theme,
+        colorTheme,
+        locale,
       }
     );
     BackupRestoreService.downloadBackupJson(backup);
@@ -2029,6 +2177,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     salaryPlan,
     sensorySettings,
     theme,
+    colorTheme,
+    locale,
     addToast,
   ]);
 
@@ -2047,6 +2197,16 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       }
 
       reloadAllFromLocal(restoreResult.data.hasTheme);
+      if (restoreResult.data.hasColorTheme) {
+        const nextColorTheme = getColorThemeSnapshot();
+        applyDocumentColorTheme(nextColorTheme);
+        emitColorThemeChange();
+      }
+      if (restoreResult.data.hasLocale) {
+        const nextLocale = getLocaleSnapshot();
+        applyDocumentLocale(nextLocale);
+        emitLocaleChange();
+      }
       addToast('กู้คืนข้อมูลครบทุกส่วนสำเร็จเรียบร้อยแล้ว', 'success');
       scheduleCloudPush();
       return true;
@@ -2182,6 +2342,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         filter,
         activeTab,
         theme,
+        colorTheme,
+        locale,
         isPrivacyMode,
         toasts,
         isExporting,
@@ -2206,6 +2368,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         setFilter,
         setSelectedBudgetMonth,
         toggleTheme,
+        setColorTheme,
+        setLocale,
+        toggleLocale,
         togglePrivacyMode,
         addToast,
         removeToast,

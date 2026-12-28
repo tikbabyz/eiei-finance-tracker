@@ -729,9 +729,9 @@ describe('Mochi Planner — IcsExportService (RFC-5545)', () => {
     // Valid VCALENDAR headers
     expect(ics).toContain('BEGIN:VCALENDAR\r\n');
     expect(ics).toContain('VERSION:2.0\r\n');
-    expect(ics).toContain('PRODID:-//CPK Finance//Planner//TH\r\n');
+    expect(ics).toContain('PRODID:-//TT Finance//Planner//TH\r\n');
     expect(ics).toContain('CALSCALE:GREGORIAN\r\n');
-    expect(ics).toContain('X-WR-CALNAME:CPK Finance Planner - ธันวาคม 2026\r\n');
+    expect(ics).toContain('X-WR-CALNAME:TT Finance Planner - ธันวาคม 2026\r\n');
     expect(ics).toContain('END:VCALENDAR\r\n');
 
     // Exactly 3 tasks + 3 financial commitments = 6 VEVENTs (daily_task & actual_transaction skipped)
@@ -769,7 +769,7 @@ describe('Mochi Planner — IcsExportService (RFC-5545)', () => {
 
   it('should emit exact default calendar name when monthLabel is omitted', () => {
     const ics = IcsExportService.generatePlannerIcs({ tasks: [] });
-    expect(ics).toContain('X-WR-CALNAME:CPK Finance Planner\r\n');
+    expect(ics).toContain('X-WR-CALNAME:TT Finance Planner\r\n');
     expect(ics).not.toContain('Mochi');
     expect(ics).not.toContain('BEGIN:VEVENT');
   });

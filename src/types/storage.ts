@@ -45,6 +45,10 @@ export type TabType =
 
 export type ThemeMode = 'light' | 'dark';
 
+export type ColorTheme = 'rose' | 'matcha' | 'lavender' | 'sky' | 'latte';
+
+export type Locale = 'th' | 'en';
+
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 
 export interface ToastMessage {

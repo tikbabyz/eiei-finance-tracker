@@ -38,7 +38,7 @@ describe('BackupRestoreService Property-Based Testing (Round-Trip Identity)', ()
           expect(parseResult.data.transactions).toEqual(transactions);
           expect(parseResult.data.categories).toEqual(categories);
           expect(parseResult.data.version).toBe('2.0');
-          expect(parseResult.data.appName).toBe('CPK Finance');
+          expect(parseResult.data.appName).toBe('TT Finance');
           expect(parseResult.data.metadata?.schemaVersion).toBe('2.0.0');
         }
       }),

@@ -153,7 +153,7 @@ function buildTaskEventLines(task: PlannerTask, dtStamp: string): string[] {
   }
 
   lines.push(`DESCRIPTION:${escapeIcsText(descriptionParts.join('\n'))}`);
-  lines.push(`CATEGORIES:CPK Finance,${escapeIcsText(task.lifeCategory)}`);
+  lines.push(`CATEGORIES:TT Finance,${escapeIcsText(task.lifeCategory)}`);
   lines.push('STATUS:CONFIRMED');
   lines.push('END:VEVENT');
 
@@ -200,7 +200,7 @@ function buildCommitmentEventLines(item: PlannedCashflowItem, dtStamp: string): 
     `DTEND;VALUE=DATE:${endCompact}`,
     `SUMMARY:${escapeIcsText(summaryText)}`,
     `DESCRIPTION:${escapeIcsText(descriptionParts.join('\n'))}`,
-    `CATEGORIES:CPK Finance,${item.kind}`,
+    `CATEGORIES:TT Finance,${item.kind}`,
     'STATUS:CONFIRMED',
     'END:VEVENT',
   ];
@@ -212,14 +212,14 @@ function buildCommitmentEventLines(item: PlannedCashflowItem, dtStamp: string): 
  */
 export function generatePlannerIcs(options: GeneratePlannerIcsOptions): string {
   const dtStamp = formatUtcTimestamp();
-  const baseCalName = 'CPK Finance Planner';
+  const baseCalName = 'TT Finance Planner';
   const trimmedMonthLabel = options.monthLabel?.trim();
   const calName = trimmedMonthLabel ? `${baseCalName} - ${trimmedMonthLabel}` : baseCalName;
 
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//CPK Finance//Planner//TH',
+    'PRODID:-//TT Finance//Planner//TH',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeIcsText(calName)}`,
@@ -249,7 +249,7 @@ export function downloadPlannerIcs(icsContent: string, filename?: string): void 
   }
 
   const dateStr = getTodayDateString();
-  const resolvedFilename = filename?.trim() || `CPK_Finance_Planner_${dateStr}.ics`;
+  const resolvedFilename = filename?.trim() || `TT_Finance_Planner_${dateStr}.ics`;
   const finalFilename = resolvedFilename.toLowerCase().endsWith('.ics')
     ? resolvedFilename
     : `${resolvedFilename}.ics`;
