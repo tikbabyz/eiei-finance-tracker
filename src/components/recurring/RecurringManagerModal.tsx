@@ -4,19 +4,20 @@ import React, { useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { RecurringTransaction } from '../../types/recurringTransaction';
+import type { Locale } from '../../types/storage';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { RecurringFormModal } from './RecurringFormModal';
 import { Repeat, Plus, Play, Pause, Trash2, Edit2, Zap, Clock } from 'lucide-react';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
-import { formatThaiDateAD } from '../../utils/dateUtils';
 
 export interface RecurringManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-const WEEKDAY_NAMES = [
+const WEEKDAY_NAMES_TH = [
   'อาทิตย์',
   'จันทร์',
   'อังคาร',
@@ -26,7 +27,17 @@ const WEEKDAY_NAMES = [
   'เสาร์',
 ] as const;
 
-const SHORT_MONTHS = [
+const WEEKDAY_NAMES_EN = [
+  'Sun',
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+] as const;
+
+const SHORT_MONTHS_TH = [
   'ม.ค.',
   'ก.พ.',
   'มี.ค.',
@@ -41,20 +52,44 @@ const SHORT_MONTHS = [
   'ธ.ค.',
 ] as const;
 
-export function formatRecurringScheduleLabel(item: RecurringTransaction): string {
+const SHORT_MONTHS_EN = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+export function formatRecurringScheduleLabel(
+  item: RecurringTransaction,
+  locale: Locale = 'th'
+): string {
+  const isEn = locale === 'en';
   switch (item.frequency) {
     case 'daily':
-      return 'ทุกวัน';
+      return isEn ? 'Daily' : 'ทุกวัน';
     case 'weekly': {
       const idx = item.dayOfWeek ?? 1;
-      const dayLabel = WEEKDAY_NAMES[idx] ?? 'จันทร์';
-      return `ทุกวัน${dayLabel}`;
+      return isEn
+        ? `Every ${WEEKDAY_NAMES_EN[idx] ?? 'Mon'}`
+        : `ทุกวัน${WEEKDAY_NAMES_TH[idx] ?? 'จันทร์'}`;
     }
     case 'monthly':
-      return `ทุกวันที่ ${item.dayOfMonth ?? 1}`;
+      return isEn
+        ? `Day ${item.dayOfMonth ?? 1} monthly`
+        : `ทุกวันที่ ${item.dayOfMonth ?? 1}`;
     case 'yearly': {
       const mIdx = Math.min(12, Math.max(1, item.monthOfYear ?? 1)) - 1;
-      return `ทุกวันที่ ${item.dayOfMonth ?? 1} ${SHORT_MONTHS[mIdx]}`;
+      return isEn
+        ? `Every ${SHORT_MONTHS_EN[mIdx]} ${item.dayOfMonth ?? 1}`
+        : `ทุกวันที่ ${item.dayOfMonth ?? 1} ${SHORT_MONTHS_TH[mIdx]}`;
     }
   }
 }
@@ -70,6 +105,7 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({
     toggleRecurringActive,
     processRecurringTransactions,
   } = useFinance();
+  const { locale, t, bi, tCat, formatDate } = useTranslation();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<RecurringTransaction | null>(null);
@@ -141,10 +177,13 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({
             </div>
             <div>
               <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                รายการประจำอัตโนมัติ (Recurring)
+                {bi('รายการประจำอัตโนมัติ (Recurring)', 'Automated Recurring Transactions')}
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 400 }}>
-                ตั้งค่ารายรับและบิลประจำให้ระบบช่วยลงรายการอัตโนมัติเมื่อถึงกำหนด
+                {bi(
+                  'ตั้งค่ารายรับและบิลประจำให้ระบบช่วยลงรายการอัตโนมัติเมื่อถึงกำหนด',
+                  'Schedule recurring income and bills to log automatically when due'
+                )}
               </div>
             </div>
           </div>
@@ -167,9 +206,12 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({
               icon={<Zap size={14} color="var(--color-warning)" />}
               onClick={handleProcessNow}
               isLoading={isProcessing}
-              title="ตรวจสอบและสร้างรายการประจำที่ถึงกำหนดในวันนี้ทันที"
+              title={bi(
+                'ตรวจสอบและสร้างรายการประจำที่ถึงกำหนดในวันนี้ทันที',
+                'Check and process recurring items due today'
+              )}
             >
-              ตรวจสอบรายการวันนี้ทันที
+              {bi('ตรวจสอบรายการวันนี้ทันที', 'Process Due Today')}
             </Button>
 
             <Button
@@ -178,7 +220,7 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({
               icon={<Plus size={15} />}
               onClick={handleCreateNew}
             >
-              สร้างรายการประจำใหม่
+              {bi('สร้างรายการประจำใหม่', 'New Recurring Item')}
             </Button>
           </div>
 
@@ -206,7 +248,7 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({
                   marginBottom: '0.25rem',
                 }}
               >
-                ยังไม่มีรายการประจำ
+                {bi('ยังไม่มีรายการประจำ', 'No Recurring Items Yet')}
               </div>
               <p
                 style={{
@@ -217,7 +259,10 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({
                   marginInline: 'auto',
                 }}
               >
-                สร้างรายการประจำ เช่น เงินเดือนทุกวันที่ 25 หรือค่าเช่าห้องทุกวันที่ 1 เพื่อให้ระบบช่วยติดตามและคำนวณ Safe-to-Spend
+                {bi(
+                  'สร้างรายการประจำ เช่น เงินเดือนทุกวันที่ 25 หรือค่าเช่าห้องทุกวันที่ 1 เพื่อให้ระบบช่วยติดตามบนปฏิทิน TT Planner อัตโนมัติ',
+                  'Add recurring items like salary on the 25th or rent on the 1st to track them automatically on TT Planner'
+                )}
               </p>
             </div>
           ) : (
@@ -290,7 +335,7 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({
                               color: item.isActive ? 'var(--color-income)' : 'var(--text-muted)',
                             }}
                           >
-                            {item.isActive ? 'เปิดใช้งาน' : 'พักชั่วคราว'}
+                            {item.isActive ? bi('เปิดใช้งาน', 'Active') : bi('พักชั่วคราว', 'Paused')}
                           </span>
                         </div>
                         <div
@@ -305,13 +350,15 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({
                           }}
                         >
                           <Clock size={12} />
-                          <span>{formatRecurringScheduleLabel(item)}</span>
+                          <span>{formatRecurringScheduleLabel(item, locale)}</span>
                           <span>•</span>
-                          <span>{cat?.name || 'หมวดหมู่ทั่วไป'}</span>
+                          <span>{cat ? tCat(cat) : bi('หมวดหมู่ทั่วไป', 'General')}</span>
                           {item.lastProcessedDate && (
                             <>
                               <span>•</span>
-                              <span>ล่าสุด: {formatThaiDateAD(item.lastProcessedDate)}</span>
+                              <span>
+                                {bi('ล่าสุด', 'Last')}: {formatDate(item.lastProcessedDate)}
+                              </span>
                             </>
                           )}
                         </div>
@@ -339,8 +386,16 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleToggle(item.id)}
-                          aria-label={item.isActive ? `พักรายการ ${item.name}` : `เปิดใช้งานรายการ ${item.name}`}
-                          title={item.isActive ? 'พักการใช้งานชั่วคราว' : 'เปิดใช้งานรายการนี้'}
+                          aria-label={
+                            item.isActive
+                              ? bi(`พักรายการ ${item.name}`, `Pause ${item.name}`)
+                              : bi(`เปิดใช้งานรายการ ${item.name}`, `Resume ${item.name}`)
+                          }
+                          title={
+                            item.isActive
+                              ? bi('พักการใช้งานชั่วคราว', 'Pause recurring item')
+                              : bi('เปิดใช้งานรายการนี้', 'Resume recurring item')
+                          }
                           className="icon-btn"
                           style={{
                             width: '36px',
@@ -354,8 +409,8 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleEdit(item)}
-                          aria-label={`แก้ไขรายการ ${item.name}`}
-                          title="แก้ไขรายการ"
+                          aria-label={bi(`แก้ไขรายการ ${item.name}`, `Edit ${item.name}`)}
+                          title={bi('แก้ไขรายการ', 'Edit item')}
                           className="icon-btn"
                           style={{ width: '36px', height: '36px' }}
                         >
@@ -368,8 +423,8 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({
                             SoundSynthesizer.playClickSound();
                             setDeletingItem(item);
                           }}
-                          aria-label={`ลบรายการ ${item.name}`}
-                          title="ลบรายการประจำนี้"
+                          aria-label={bi(`ลบรายการ ${item.name}`, `Delete ${item.name}`)}
+                          title={bi('ลบรายการประจำนี้', 'Delete recurring item')}
                           className="icon-btn"
                           style={{
                             width: '36px',
@@ -401,7 +456,7 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({
         isOpen={Boolean(deletingItem)}
         onClose={() => setDeletingItem(null)}
         maxWidth="420px"
-        title="ยืนยันการลบรายการประจำ"
+        title={bi('ยืนยันการลบรายการประจำ', 'Confirm Delete Recurring Item')}
         footer={
           <>
             <Button
@@ -409,7 +464,7 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({
               onClick={() => setDeletingItem(null)}
               disabled={isDeleting}
             >
-              ยกเลิก
+              {t('common.cancel')}
             </Button>
             <Button
               variant="danger"
@@ -417,17 +472,20 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({
               onClick={handleConfirmDelete}
               isLoading={isDeleting}
             >
-              ลบรายการประจำ
+              {bi('ลบรายการประจำ', 'Delete Item')}
             </Button>
           </>
         }
       >
         <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-          คุณต้องการลบรายการประจำ{' '}
+          {bi('คุณต้องการลบรายการประจำ ', 'Are you sure you want to delete recurring item ')}
           <strong style={{ color: 'var(--text-primary)' }}>
             &ldquo;{deletingItem?.name}&rdquo;
           </strong>{' '}
-          ใช่หรือไม่? ธุรกรรมที่เคยบันทึกไว้ก่อนหน้าจะไม่ถูกลบไปด้วย
+          {bi(
+            'ใช่หรือไม่? ธุรกรรมที่เคยบันทึกไว้ก่อนหน้าจะไม่ถูกลบไปด้วย',
+            '? Previously logged transactions will remain intact.'
+          )}
         </p>
       </Modal>
     </>

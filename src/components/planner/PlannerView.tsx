@@ -7,13 +7,13 @@ import {
   CalendarRange,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { CashflowPlannerEngine } from '../../services/analytics/CashflowPlannerEngine';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { MochiSticker } from './MochiStickers';
 import { CashflowCalendarPanel } from './CashflowCalendarPanel';
 import { WeeklyMochiSpread } from './WeeklyMochiSpread';
 import { DailyLifePlannerPanel } from './DailyLifePlannerPanel';
-import { maskCurrency } from '../../utils/calculatorUtils';
 import { getCurrentMonthString, getTodayDateString } from '../../utils/dateUtils';
 import './mochi-planner.css';
 
@@ -29,8 +29,8 @@ export function PlannerView() {
     salaryPlan,
     budgets,
     savingsGoals,
-    isPrivacyMode,
   } = useFinance();
+  const { bi } = useTranslation();
 
   const todayStr = getTodayDateString();
   const currentMonthStr = getCurrentMonthString();
@@ -38,7 +38,7 @@ export function PlannerView() {
   const [activeSubTab, setActiveSubTab] = useState<PlannerSubTab>('monthly');
   const [calendarMonth, setCalendarMonth] = useState<string>(currentMonthStr);
 
-  // Current month calendar for live Daily Safe-to-Spend context
+  // Current month calendar for live overdue badge context
   const todayCalendar = useMemo(() => {
     const currentBudget = budgets.find((b) => b.month === currentMonthStr);
     return CashflowPlannerEngine.buildMonthlyCashflowCalendar(currentMonthStr, {
@@ -104,13 +104,6 @@ export function PlannerView() {
 
   const overdueCommitmentsCount = todayCalendar.overdueItems.length;
 
-  const safeStatusClass =
-    todayCalendar.safeToSpend.status === 'deficit'
-      ? 'is-tight'
-      : todayCalendar.safeToSpend.status === 'tight'
-        ? 'is-caution'
-        : 'is-healthy';
-
   const tabs: Array<{
     key: PlannerSubTab;
     label: string;
@@ -120,25 +113,23 @@ export function PlannerView() {
   }> = [
     {
       key: 'monthly',
-      label: 'รายเดือน',
+      label: bi('รายเดือน', 'Monthly'),
       icon: <CalendarDays size={15} aria-hidden="true" />,
       badge: overdueCommitmentsCount > 0 ? overdueCommitmentsCount : undefined,
       badgeDanger: overdueCommitmentsCount > 0,
     },
     {
       key: 'weekly',
-      label: 'รายสัปดาห์',
+      label: bi('รายสัปดาห์', 'Weekly'),
       icon: <CalendarRange size={15} aria-hidden="true" />,
     },
     {
       key: 'daily',
-      label: 'รายวัน',
+      label: bi('รายวัน', 'Daily'),
       icon: <CalendarCheck2 size={15} aria-hidden="true" />,
       badge: pendingTodayCount > 0 ? pendingTodayCount : undefined,
     },
   ];
-
-  const safeAmountFormatted = `${todayCalendar.safeToSpend.safeToSpendPerDay < 0 ? '-' : ''}฿${Math.abs(todayCalendar.safeToSpend.safeToSpendPerDay).toLocaleString('th-TH')}`;
 
   return (
     <div
@@ -149,14 +140,14 @@ export function PlannerView() {
       <header className="mochi-planner-toolbar mochi-planner-topbar" style={{ marginBottom: 0 }}>
         <div className="mochi-topbar-brand">
           <MochiSticker id="mochi_bear" size={28} decorative />
-          <h1 className="mochi-topbar-title">CPK Planner</h1>
+          <h1 className="mochi-topbar-title">TT Planner</h1>
         </div>
 
         <div className="mochi-view-switcher-wrap no-scrollbar">
           <div
             className="mochi-view-switcher"
             role="tablist"
-            aria-label="มุมมองสมุดวางแผน CPK Planner"
+            aria-label={bi('มุมมองสมุดวางแผน TT Planner', 'TT Planner notebook views')}
           >
             {tabs.map((tab) => {
               const isActive = activeSubTab === tab.key;
@@ -201,15 +192,6 @@ export function PlannerView() {
             })}
           </div>
         </div>
-
-        {/* Live Safe-to-Spend per Day Pastel Pill */}
-        <div className={`mochi-safe-pill ${safeStatusClass}`}>
-          <MochiSticker id="coin_star" size={16} decorative />
-          <span className="mochi-safe-pill-label">ใช้ได้/วัน</span>
-          <strong className="stat-number">
-            {maskCurrency(safeAmountFormatted, isPrivacyMode)}
-          </strong>
-        </div>
       </header>
 
       {/* Active Notebook Spread Content */}
@@ -225,12 +207,7 @@ export function PlannerView() {
 
         {activeSubTab === 'weekly' && <WeeklyMochiSpread todayStr={todayStr} />}
 
-        {activeSubTab === 'daily' && (
-          <DailyLifePlannerPanel
-            safeToSpend={todayCalendar.safeToSpend}
-            todayStr={todayStr}
-          />
-        )}
+        {activeSubTab === 'daily' && <DailyLifePlannerPanel todayStr={todayStr} />}
       </div>
     </div>
   );

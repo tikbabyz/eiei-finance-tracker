@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 import { TabType } from '../../types/storage';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { getTodayDateString } from '../../utils/dateUtils';
@@ -44,6 +45,7 @@ function normalizePrimaryTab(tab: TabType): PrimaryTabId {
 
 export const TabNavigation: React.FC = () => {
   const { activeTab, setActiveTab, bookScopedTransactions, plannerTasks, debts } = useFinance();
+  const { t, bi } = useTranslation();
   const desktopTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const mobileTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -63,44 +65,44 @@ export const TabNavigation: React.FC = () => {
     () => [
       {
         id: 'dashboard',
-        label: 'ภาพรวม',
-        mobileLabel: 'ภาพรวม',
+        label: t('nav.dashboard'),
+        mobileLabel: t('nav.dashboard'),
         icon: <LayoutDashboard size={17} strokeWidth={2.1} aria-hidden="true" />,
         mobileIcon: <LayoutDashboard size={19} strokeWidth={2.1} aria-hidden="true" />,
       },
       {
         id: 'transactions',
-        label: 'ธุรกรรม',
-        mobileLabel: 'ธุรกรรม',
+        label: bi('ธุรกรรม', 'Transactions'),
+        mobileLabel: bi('ธุรกรรม', 'Activity'),
         icon: <ArrowLeftRight size={17} strokeWidth={2.1} aria-hidden="true" />,
         mobileIcon: <ArrowLeftRight size={19} strokeWidth={2.1} aria-hidden="true" />,
         badge: bookScopedTransactions.length > 0 ? bookScopedTransactions.length : undefined,
       },
       {
         id: 'planner',
-        label: 'แพลนเนอร์',
-        mobileLabel: 'แพลนเนอร์',
+        label: t('nav.planner'),
+        mobileLabel: t('nav.planner'),
         icon: <CalendarCheck2 size={17} strokeWidth={2.1} aria-hidden="true" />,
         mobileIcon: <CalendarCheck2 size={19} strokeWidth={2.1} aria-hidden="true" />,
         badge: pendingTodayTasksCount > 0 ? pendingTodayTasksCount : undefined,
       },
       {
         id: 'advisor',
-        label: 'หนี้ & ที่ปรึกษา',
-        mobileLabel: 'หนี้&แผน',
+        label: bi('หนี้ & ที่ปรึกษา', 'Debts & Plan'),
+        mobileLabel: bi('หนี้&แผน', 'Debts'),
         icon: <Sparkles size={17} strokeWidth={2.1} aria-hidden="true" />,
         mobileIcon: <Sparkles size={19} strokeWidth={2.1} aria-hidden="true" />,
         badge: activeDebtsCount > 0 ? activeDebtsCount : undefined,
       },
       {
         id: 'settings',
-        label: 'ตั้งค่า',
-        mobileLabel: 'ตั้งค่า',
+        label: t('nav.settings'),
+        mobileLabel: t('nav.settings'),
         icon: <Settings size={17} strokeWidth={2.1} aria-hidden="true" />,
         mobileIcon: <Settings size={19} strokeWidth={2.1} aria-hidden="true" />,
       },
     ],
-    [bookScopedTransactions.length, pendingTodayTasksCount, activeDebtsCount]
+    [t, bi, bookScopedTransactions.length, pendingTodayTasksCount, activeDebtsCount]
   );
 
   const handleSelectTab = (tabId: PrimaryTabId) => {
@@ -138,7 +140,7 @@ export const TabNavigation: React.FC = () => {
   return (
     <>
       {/* Desktop Top Segmented Pill Navigation (>= 768px) */}
-      <nav className="desktop-nav-tabs" aria-label="เมนูหลัก">
+      <nav className="desktop-nav-tabs" aria-label={bi('เมนูหลัก', 'Main navigation')}>
         <div className="desktop-nav-tablist no-scrollbar" role="tablist">
           {tabs.map((tab, index) => {
             const isActive = normalizedActiveTab === tab.id;
@@ -172,7 +174,11 @@ export const TabNavigation: React.FC = () => {
       </nav>
 
       {/* Mobile Fixed Bottom Tab Bar (< 768px) */}
-      <nav className="mobile-bottom-nav" aria-label="เมนูหลักบนมือถือ" role="tablist">
+      <nav
+        className="mobile-bottom-nav"
+        aria-label={bi('เมนูหลักบนมือถือ', 'Mobile navigation')}
+        role="tablist"
+      >
         {tabs.map((tab, index) => {
           const isActive = normalizedActiveTab === tab.id;
           return (

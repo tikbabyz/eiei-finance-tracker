@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Eraser, X } from 'lucide-react';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export const MOCHI_STICKER_LIST = [
   'mochi_bear',
@@ -46,44 +47,45 @@ export type MochiStickerGroup = 'mochi' | 'christmas' | 'deco' | 'life';
 export interface MochiStickerMeta {
   id: MochiStickerKey;
   label: string;
+  labelEn: string;
   group: MochiStickerGroup;
 }
 
 export const MOCHI_STICKER_META: Record<MochiStickerKey, MochiStickerMeta> = {
-  mochi_bear: { id: 'mochi_bear', label: 'หมีน้อยนุ่มนิ่ม', group: 'mochi' },
-  mochi_happy: { id: 'mochi_happy', label: 'แก้มชมพูยิ้มหวาน', group: 'mochi' },
-  mochi_sleepy: { id: 'mochi_sleepy', label: 'ง่วงนอนสุดๆ', group: 'mochi' },
-  mochi_coffee: { id: 'mochi_coffee', label: 'กาแฟเย็น', group: 'mochi' },
-  mochi_tea: { id: 'mochi_tea', label: 'ชานมไข่มุก', group: 'mochi' },
-  xmas_tree: { id: 'xmas_tree', label: 'ต้นคริสต์มาส', group: 'christmas' },
-  xmas_santa: { id: 'xmas_santa', label: 'หมีน้อยซานต้า', group: 'christmas' },
-  xmas_snowman: { id: 'xmas_snowman', label: 'ตุ๊กตาหิมะ', group: 'christmas' },
-  xmas_reindeer: { id: 'xmas_reindeer', label: 'กวางเรนเดียร์', group: 'christmas' },
-  xmas_stocking: { id: 'xmas_stocking', label: 'ถุงเท้าคริสต์มาส', group: 'christmas' },
-  xmas_gingerbread: { id: 'xmas_gingerbread', label: 'ขนมปังขิง', group: 'christmas' },
-  xmas_wreath: { id: 'xmas_wreath', label: 'พวงมาลัยคริสต์มาส', group: 'christmas' },
-  xmas_snowflake: { id: 'xmas_snowflake', label: 'เกล็ดหิมะ', group: 'christmas' },
-  xmas_candy_cane: { id: 'xmas_candy_cane', label: 'แคนดี้เคน', group: 'christmas' },
-  xmas_ornament: { id: 'xmas_ornament', label: 'ลูกบอลคริสต์มาส', group: 'christmas' },
-  pink_heart: { id: 'pink_heart', label: 'หัวใจชมพู', group: 'deco' },
-  gingham_heart: { id: 'gingham_heart', label: 'หัวใจลายสก็อต', group: 'deco' },
-  sparkle: { id: 'sparkle', label: 'วิ้งค์ประกาย', group: 'deco' },
-  ribbon_bow: { id: 'ribbon_bow', label: 'โบว์ริบบิ้น', group: 'deco' },
-  cherry: { id: 'cherry', label: 'เชอร์รี', group: 'deco' },
-  cake: { id: 'cake', label: 'เค้กสตรอว์เบอร์รี', group: 'deco' },
-  tree: { id: 'tree', label: 'ต้นไม้น้อย', group: 'deco' },
-  flower: { id: 'flower', label: 'ดอกไม้', group: 'deco' },
-  cloud: { id: 'cloud', label: 'ก้อนเมฆ', group: 'deco' },
-  moon: { id: 'moon', label: 'พระจันทร์', group: 'deco' },
-  paw: { id: 'paw', label: 'อุ้งเท้า', group: 'deco' },
-  sweater: { id: 'sweater', label: 'เสื้อไหมพรม', group: 'life' },
-  headphones: { id: 'headphones', label: 'หูฟังพาสเทล', group: 'life' },
-  tote_bag: { id: 'tote_bag', label: 'กระเป๋าผ้า', group: 'life' },
-  piggy_bank: { id: 'piggy_bank', label: 'กระปุกหมูออมสิน', group: 'life' },
-  coin_star: { id: 'coin_star', label: 'เหรียญดาว', group: 'life' },
-  book: { id: 'book', label: 'สมุดอ่านหนังสือ', group: 'life' },
-  dumbbell: { id: 'dumbbell', label: 'ดัมเบล', group: 'life' },
-  gift: { id: 'gift', label: 'กล่องของขวัญ', group: 'life' },
+  mochi_bear: { id: 'mochi_bear', label: 'หมีน้อยนุ่มนิ่ม', labelEn: 'Fluffy Bear', group: 'mochi' },
+  mochi_happy: { id: 'mochi_happy', label: 'แก้มชมพูยิ้มหวาน', labelEn: 'Happy Blush', group: 'mochi' },
+  mochi_sleepy: { id: 'mochi_sleepy', label: 'ง่วงนอนสุดๆ', labelEn: 'Sleepy Head', group: 'mochi' },
+  mochi_coffee: { id: 'mochi_coffee', label: 'กาแฟเย็น', labelEn: 'Iced Coffee', group: 'mochi' },
+  mochi_tea: { id: 'mochi_tea', label: 'ชานมไข่มุก', labelEn: 'Boba Milk Tea', group: 'mochi' },
+  xmas_tree: { id: 'xmas_tree', label: 'ต้นคริสต์มาส', labelEn: 'Christmas Tree', group: 'christmas' },
+  xmas_santa: { id: 'xmas_santa', label: 'หมีน้อยซานต้า', labelEn: 'Santa Bear', group: 'christmas' },
+  xmas_snowman: { id: 'xmas_snowman', label: 'ตุ๊กตาหิมะ', labelEn: 'Snowman', group: 'christmas' },
+  xmas_reindeer: { id: 'xmas_reindeer', label: 'กวางเรนเดียร์', labelEn: 'Reindeer', group: 'christmas' },
+  xmas_stocking: { id: 'xmas_stocking', label: 'ถุงเท้าคริสต์มาส', labelEn: 'Stocking', group: 'christmas' },
+  xmas_gingerbread: { id: 'xmas_gingerbread', label: 'ขนมปังขิง', labelEn: 'Gingerbread', group: 'christmas' },
+  xmas_wreath: { id: 'xmas_wreath', label: 'พวงมาลัยคริสต์มาส', labelEn: 'Holiday Wreath', group: 'christmas' },
+  xmas_snowflake: { id: 'xmas_snowflake', label: 'เกล็ดหิมะ', labelEn: 'Snowflake', group: 'christmas' },
+  xmas_candy_cane: { id: 'xmas_candy_cane', label: 'แคนดี้เคน', labelEn: 'Candy Cane', group: 'christmas' },
+  xmas_ornament: { id: 'xmas_ornament', label: 'ลูกบอลคริสต์มาส', labelEn: 'Ornament', group: 'christmas' },
+  pink_heart: { id: 'pink_heart', label: 'หัวใจชมพู', labelEn: 'Pink Heart', group: 'deco' },
+  gingham_heart: { id: 'gingham_heart', label: 'หัวใจลายสก็อต', labelEn: 'Gingham Heart', group: 'deco' },
+  sparkle: { id: 'sparkle', label: 'วิ้งค์ประกาย', labelEn: 'Sparkle', group: 'deco' },
+  ribbon_bow: { id: 'ribbon_bow', label: 'โบว์ริบบิ้น', labelEn: 'Ribbon Bow', group: 'deco' },
+  cherry: { id: 'cherry', label: 'เชอร์รี', labelEn: 'Cherry', group: 'deco' },
+  cake: { id: 'cake', label: 'เค้กสตรอว์เบอร์รี', labelEn: 'Strawberry Cake', group: 'deco' },
+  tree: { id: 'tree', label: 'ต้นไม้น้อย', labelEn: 'Little Tree', group: 'deco' },
+  flower: { id: 'flower', label: 'ดอกไม้', labelEn: 'Flower', group: 'deco' },
+  cloud: { id: 'cloud', label: 'ก้อนเมฆ', labelEn: 'Fluffy Cloud', group: 'deco' },
+  moon: { id: 'moon', label: 'พระจันทร์', labelEn: 'Crescent Moon', group: 'deco' },
+  paw: { id: 'paw', label: 'อุ้งเท้า', labelEn: 'Cute Paw', group: 'deco' },
+  sweater: { id: 'sweater', label: 'เสื้อไหมพรม', labelEn: 'Knit Sweater', group: 'life' },
+  headphones: { id: 'headphones', label: 'หูฟังพาสเทล', labelEn: 'Headphones', group: 'life' },
+  tote_bag: { id: 'tote_bag', label: 'กระเป๋าผ้า', labelEn: 'Tote Bag', group: 'life' },
+  piggy_bank: { id: 'piggy_bank', label: 'กระปุกหมูออมสิน', labelEn: 'Piggy Bank', group: 'life' },
+  coin_star: { id: 'coin_star', label: 'เหรียญดาว', labelEn: 'Star Coin', group: 'life' },
+  book: { id: 'book', label: 'สมุดอ่านหนังสือ', labelEn: 'Notebook', group: 'life' },
+  dumbbell: { id: 'dumbbell', label: 'ดัมเบล', labelEn: 'Dumbbell', group: 'life' },
+  gift: { id: 'gift', label: 'กล่องของขวัญ', labelEn: 'Gift Box', group: 'life' },
 };
 
 const INK = '#6b4f4b';
@@ -1313,10 +1315,11 @@ export function MochiSticker({
   title,
   decorative = false,
 }: MochiStickerProps) {
+  const { isEn } = useTranslation();
   const rawUid = useId();
   const uid = rawUid.replace(/[^a-zA-Z0-9_-]/g, '');
   const meta = MOCHI_STICKER_META[id];
-  const label = title ?? meta.label;
+  const label = title ?? (isEn ? meta.labelEn : meta.label);
 
   return (
     <svg
@@ -1346,12 +1349,16 @@ export function isMochiStickerKey(value: string): value is MochiStickerKey {
 
 type FilterGroup = 'all' | MochiStickerGroup;
 
-const STICKER_FILTER_TABS: ReadonlyArray<{ key: FilterGroup; label: string }> = [
-  { key: 'all', label: 'ทั้งหมด' },
-  { key: 'christmas', label: 'คริสต์มาส' },
-  { key: 'mochi', label: 'มาสคอต' },
-  { key: 'deco', label: 'ของน่ารัก' },
-  { key: 'life', label: 'ชีวิตประจำวัน' },
+const STICKER_FILTER_TABS: ReadonlyArray<{
+  key: FilterGroup;
+  labelTh: string;
+  labelEn: string;
+}> = [
+  { key: 'all', labelTh: 'ทั้งหมด', labelEn: 'All' },
+  { key: 'christmas', labelTh: 'คริสต์มาส', labelEn: 'Holiday' },
+  { key: 'mochi', labelTh: 'มาสคอต', labelEn: 'Mascots' },
+  { key: 'deco', labelTh: 'ของน่ารัก', labelEn: 'Cute Deco' },
+  { key: 'life', labelTh: 'ชีวิตประจำวัน', labelEn: 'Daily Life' },
 ];
 
 export interface MochiStickerPackSheetProps {
@@ -1389,6 +1396,7 @@ export function MochiStickerPackSheet({
   className = '',
   enableDrag = true,
 }: MochiStickerPackSheetProps) {
+  const { isEn, bi } = useTranslation();
   const [activeGroup, setActiveGroup] = useState<FilterGroup>('all');
 
   const effectiveMax = maxCount ?? maxPerDay ?? 24;
@@ -1517,19 +1525,24 @@ export function MochiStickerPackSheet({
   return (
     <section
       className={`mochi-sticker-sheet ${className}`.trim()}
-      aria-label="ชุดสติกเกอร์ตกแต่ง"
+      aria-label={bi('ชุดสติกเกอร์ตกแต่ง', 'Sticker Pack')}
     >
       <div className="mochi-sticker-sheet-header">
         <span className="mochi-sticker-hanger-hole" aria-hidden="true" />
         <div className="mochi-sticker-sheet-title-row">
           <div style={{ minWidth: 0 }}>
-            <h3 className="mochi-sticker-sheet-title">ชุดสติกเกอร์ตกแต่ง</h3>
+            <h3 className="mochi-sticker-sheet-title">
+              {bi('ชุดสติกเกอร์ตกแต่ง', 'Sticker Pack')}
+            </h3>
             <p className="mochi-sticker-sheet-sub">
               {selectedDateLabel
                 ? isPageScope
-                  ? `หน้า ${selectedDateLabel}`
-                  : `วันที่ ${selectedDateLabel}`
-                : 'แตะเพื่อแปะ หรือลากไปวางบนสมุด ✨'}
+                  ? bi(`หน้า ${selectedDateLabel}`, `Page: ${selectedDateLabel}`)
+                  : bi(`วันที่ ${selectedDateLabel}`, `Date: ${selectedDateLabel}`)
+                : bi(
+                    'แตะเพื่อแปะ หรือลากไปวางบนสมุด ✨',
+                    'Tap to place or drag onto your notebook ✨'
+                  )}
             </p>
           </div>
           <div className="mochi-sticker-sheet-meta">
@@ -1541,10 +1554,14 @@ export function MochiStickerPackSheet({
                 type="button"
                 className="mochi-sticker-clear-btn"
                 onClick={onClearDay}
-                title={isPageScope ? 'ล้างสติกเกอร์ทั้งหมดบนหน้านี้' : 'ล้างสติกเกอร์ของวันนี้'}
+                title={
+                  isPageScope
+                    ? bi('ล้างสติกเกอร์ทั้งหมดบนหน้านี้', 'Clear all stickers on this page')
+                    : bi('ล้างสติกเกอร์ของวันนี้', 'Clear stickers for this day')
+                }
               >
                 <Eraser size={13} aria-hidden="true" />
-                <span>ล้าง</span>
+                <span>{bi('ล้าง', 'Clear')}</span>
               </button>
             )}
             {onClose && (
@@ -1552,8 +1569,8 @@ export function MochiStickerPackSheet({
                 type="button"
                 className="mochi-sticker-close-btn"
                 onClick={onClose}
-                aria-label="ปิดแผงสติกเกอร์"
-                title="ปิดแผงสติกเกอร์"
+                aria-label={bi('ปิดแผงสติกเกอร์', 'Close sticker panel')}
+                title={bi('ปิดแผงสติกเกอร์', 'Close sticker panel')}
               >
                 <X size={15} strokeWidth={2.5} aria-hidden="true" />
               </button>
@@ -1566,7 +1583,7 @@ export function MochiStickerPackSheet({
         <div
           className="mochi-sticker-filters"
           role="tablist"
-          aria-label="หมวดหมู่สติกเกอร์"
+          aria-label={bi('หมวดหมู่สติกเกอร์', 'Sticker categories')}
         >
           {STICKER_FILTER_TABS.map((tab) => {
             const isActive = activeGroup === tab.key;
@@ -1579,16 +1596,21 @@ export function MochiStickerPackSheet({
                 className={`mochi-sticker-filter-pill ${isActive ? 'is-active' : ''}`.trim()}
                 onClick={() => setActiveGroup(tab.key)}
               >
-                {tab.label}
+                {isEn ? tab.labelEn : tab.labelTh}
               </button>
             );
           })}
         </div>
 
         <div className="mochi-sticker-scroll-body">
-          <div className="mochi-sticker-grid" role="group" aria-label="รายการสติกเกอร์">
+          <div
+            className="mochi-sticker-grid"
+            role="group"
+            aria-label={bi('รายการสติกเกอร์', 'Sticker list')}
+          >
             {filteredStickers.map((stickerId) => {
               const meta = MOCHI_STICKER_META[stickerId];
+              const stickerLabel = isEn ? meta.labelEn : meta.label;
               const count = countBySticker.get(stickerId) ?? 0;
               const isSelected = count > 0;
               const isClickDisabled = isMultiInstanceMode ? atLimit : atLimit && !isSelected;
@@ -1616,10 +1638,18 @@ export function MochiStickerPackSheet({
                   }}
                   aria-disabled={isClickDisabled}
                   aria-pressed={isSelected}
-                  aria-label={`${meta.label}${
-                    count > 0 ? ` (แปะแล้ว ${count} ชิ้น)` : ''
-                  } — ลากไปวางตรงไหนก็ได้บนหน้าสมุด หรือแตะเพื่อแปะ`}
-                  title={`${meta.label} · แตะเพื่อแปะ หรือลากไปวางตรงไหนก็ได้`}
+                  aria-label={bi(
+                    `${stickerLabel}${
+                      count > 0 ? ` (แปะแล้ว ${count} ชิ้น)` : ''
+                    } — ลากไปวางตรงไหนก็ได้บนหน้าสมุด หรือแตะเพื่อแปะ`,
+                    `${stickerLabel}${
+                      count > 0 ? ` (${count} placed)` : ''
+                    } — Drag anywhere on the page or tap to place`
+                  )}
+                  title={bi(
+                    `${stickerLabel} · แตะเพื่อแปะ หรือลากไปวางตรงไหนก็ได้`,
+                    `${stickerLabel} · Tap to place or drag anywhere`
+                  )}
                 >
                   {count > 0 && (
                     <span className="mochi-sticker-check" aria-hidden="true">
@@ -1627,7 +1657,7 @@ export function MochiStickerPackSheet({
                     </span>
                   )}
                   <MochiSticker id={stickerId} size={36} decorative />
-                  <span className="mochi-sticker-tile-label">{meta.label}</span>
+                  <span className="mochi-sticker-tile-label">{stickerLabel}</span>
                 </button>
               );
             })}
@@ -1637,11 +1667,23 @@ export function MochiStickerPackSheet({
         <p className="mochi-sticker-hint">
           {atLimit
             ? isPageScope
-              ? `ครบ ${effectiveMax} ชิ้นแล้ว — แตะสติกเกอร์บนสมุดเพื่อย้าย ย่อ-ขยาย หรือลบ`
-              : `ครบ ${effectiveMax} ชิ้นแล้ว — แตะสติกเกอร์เพื่อลบหรือจัดวางใหม่`
+              ? bi(
+                  `ครบ ${effectiveMax} ชิ้นแล้ว — แตะสติกเกอร์บนสมุดเพื่อย้าย ย่อ-ขยาย หรือลบ`,
+                  `Limit of ${effectiveMax} reached — tap a sticker on the page to move, resize, or remove`
+                )
+              : bi(
+                  `ครบ ${effectiveMax} ชิ้นแล้ว — แตะสติกเกอร์เพื่อลบหรือจัดวางใหม่`,
+                  `Limit of ${effectiveMax} reached — tap a sticker to remove or reposition`
+                )
             : isPageScope
-              ? `แตะเพื่อแปะ หรือลากวางอิสระบนสมุด (สูงสุด ${effectiveMax} ชิ้น/เดือน)`
-              : `แตะเพื่อแปะ หรือลากวางอิสระ (สูงสุด ${effectiveMax} ชิ้นต่อวัน)`}
+              ? bi(
+                  `แตะเพื่อแปะ หรือลากวางอิสระบนสมุด (สูงสุด ${effectiveMax} ชิ้น/เดือน)`,
+                  `Tap to place or drag freely onto the notebook (max ${effectiveMax}/month)`
+                )
+              : bi(
+                  `แตะเพื่อแปะ หรือลากวางอิสระ (สูงสุด ${effectiveMax} ชิ้นต่อวัน)`,
+                  `Tap to place or drag freely (max ${effectiveMax}/day)`
+                )}
         </p>
       </div>
     </section>

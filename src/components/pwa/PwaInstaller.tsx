@@ -3,11 +3,13 @@
 import React, { useState } from 'react';
 import { Smartphone, X } from 'lucide-react';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
+import { useTranslation } from '../../i18n/useTranslation';
 import { Button } from '../ui/Button';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 
 export const PwaInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, promptInstall } = usePwaInstall();
+  const { t, bi } = useTranslation();
 
   if (isInstalled || !isInstallable) return null;
 
@@ -22,17 +24,18 @@ export const PwaInstallButton: React.FC = () => {
       size="sm"
       icon={<Smartphone size={15} aria-hidden="true" />}
       onClick={handleInstall}
-      title="ติดตั้ง CPK Finance เป็นแอปบนอุปกรณ์ (PWA)"
-      aria-label="ติดตั้งแอป CPK Finance ลงเครื่อง"
+      title={bi('ติดตั้ง TT Finance เป็นแอปบนอุปกรณ์ (PWA)', 'Install TT Finance as an app (PWA)')}
+      aria-label={bi('ติดตั้งแอป TT Finance ลงเครื่อง', 'Install TT Finance app')}
       data-testid="pwa-install-btn"
     >
-      <span className="hide-mobile">ติดตั้งแอป</span>
+      <span className="hide-mobile">{t('pwa.installAction')}</span>
     </Button>
   );
 };
 
 export const PwaInstaller: React.FC = () => {
   const { isInstallable, isInstalled, promptInstall } = usePwaInstall();
+  const { t, bi } = useTranslation();
   const [dismissed, setDismissed] = useState(false);
 
   if (isInstalled || !isInstallable || dismissed) return null;
@@ -53,7 +56,7 @@ export const PwaInstaller: React.FC = () => {
   return (
     <aside
       role="region"
-      aria-label="แนะนำการติดตั้ง CPK Finance"
+      aria-label={bi('แนะนำการติดตั้ง TT Finance', 'TT Finance install prompt')}
       data-testid="pwa-install-banner"
       className="fintech-card animate-slide-in"
       style={{
@@ -88,22 +91,25 @@ export const PwaInstaller: React.FC = () => {
 
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-          ติดตั้ง CPK Finance
+          {t('pwa.installTitle')}
         </div>
         <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.35 }}>
-          เปิดใช้งานจากหน้าจอหลักได้ทันทีและรองรับการใช้งานแบบออฟไลน์
+          {bi(
+            'เปิดใช้งานจากหน้าจอหลักได้ทันทีและรองรับการใช้งานแบบออฟไลน์',
+            'Launch right from your home screen with offline support'
+          )}
         </p>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
         <Button variant="primary" size="sm" onClick={handleInstall}>
-          ติดตั้ง
+          {bi('ติดตั้ง', 'Install')}
         </Button>
         <button
           type="button"
           onClick={handleDismiss}
           className="icon-btn-ghost"
-          aria-label="ปิดแถบแนะนำการติดตั้ง"
+          aria-label={bi('ปิดแถบแนะนำการติดตั้ง', 'Dismiss install prompt')}
         >
           <X size={16} aria-hidden="true" />
         </button>

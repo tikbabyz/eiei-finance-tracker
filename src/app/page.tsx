@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { CloudUpload, Loader2, X } from 'lucide-react';
 import { FinanceProvider, useFinance } from '../context/FinanceContext';
+import { useTranslation } from '../i18n/useTranslation';
 import { AppHeader } from '../components/layout/AppHeader';
 import { TabNavigation } from '../components/layout/TabNavigation';
 import { ToastContainer } from '../components/ui/ToastContainer';
@@ -29,6 +30,7 @@ function AppShell() {
     openQuickAdd,
   } = useFinance();
 
+  const { t, bi } = useTranslation();
   const [isUploadingLocal, setIsUploadingLocal] = useState(false);
 
   // Avoid jarring flash of private financial data while checking auth / mounting client
@@ -52,7 +54,9 @@ function AppShell() {
           }}
         >
           <Loader2 size={32} className="animate-spin" color="var(--color-primary)" aria-hidden="true" />
-          <p style={{ fontSize: '0.925rem', fontWeight: 500 }}>กำลังเตรียมข้อมูล CPK Finance...</p>
+          <p style={{ fontSize: '0.925rem', fontWeight: 500 }}>
+            {bi('กำลังเตรียมข้อมูล TT Finance...', 'Preparing TT Finance...')}
+          </p>
         </div>
         <ToastContainer />
       </div>
@@ -153,7 +157,10 @@ function AppShell() {
                   lineHeight: 1.45,
                 }}
               >
-                ตรวจพบข้อมูลในเครื่อง — ต้องการอัปโหลดขึ้น Cloud Postgres เพื่อซิงก์ข้ามอุปกรณ์หรือไม่?
+                {bi(
+                  'ตรวจพบข้อมูลในเครื่อง — ต้องการอัปโหลดขึ้น Cloud Postgres เพื่อซิงก์ข้ามอุปกรณ์หรือไม่?',
+                  'Local data detected — would you like to upload it to Cloud Postgres to sync across devices?'
+                )}
               </p>
             </div>
 
@@ -166,7 +173,7 @@ function AppShell() {
                 onClick={handleUploadLocal}
                 data-testid="upload-local-to-cloud-btn"
               >
-                อัปโหลดขึ้น Cloud
+                {bi('อัปโหลดขึ้น Cloud', 'Upload to Cloud')}
               </Button>
               <Button
                 variant="secondary"
@@ -175,14 +182,14 @@ function AppShell() {
                 onClick={handleDismissPrompt}
                 data-testid="dismiss-local-upload-btn"
               >
-                ภายหลัง
+                {bi('ภายหลัง', 'Later')}
               </Button>
               <button
                 type="button"
                 onClick={handleDismissPrompt}
                 disabled={isUploadingLocal}
                 className="icon-btn-ghost"
-                aria-label="ปิดแถบแจ้งเตือนการอัปโหลด"
+                aria-label={bi('ปิดแถบแจ้งเตือนการอัปโหลด', 'Dismiss upload banner')}
               >
                 <X size={16} aria-hidden="true" />
               </button>
@@ -203,7 +210,7 @@ function AppShell() {
           marginTop: 'auto',
         }}
       >
-        CPK Finance &bull; รายรับ-รายจ่าย &amp; วางแผนชีวิตการเงิน
+        TT Finance &bull; {t('app.tagline')}
       </footer>
 
       <QuickAddFab onClick={() => openQuickAdd()} />
