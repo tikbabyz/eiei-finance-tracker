@@ -9,11 +9,11 @@ import { CategoryIcon, getCategoryEmoji } from '../ui/CategoryIcon';
 import { CategoryBudgetLimit, MonthlyBudget } from '../../types/budget';
 import { Category } from '../../types/category';
 import {
-  formatThaiMonthAD,
   getCurrentMonthString,
   isValidMonthString,
   round2,
 } from '../../utils/dateUtils';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export interface BudgetSettingModalProps {
   isOpen: boolean;
@@ -60,6 +60,8 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
   onSelectMonth,
   onClose,
 }) => {
+  const { bi, tCat, formatMonth, locale } = useTranslation();
+  const numLocale = locale === 'en' ? 'en-US' : 'th-TH';
   const initialDrafts = buildInitialDrafts(budgets, initialMonth);
 
   const [month, setMonth] = useState<string>(initialMonth);
@@ -134,13 +136,18 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
     setErrorMsg(null);
 
     if (!isValidMonthString(month)) {
-      setErrorMsg('กรุณาเลือกเดือนที่ถูกต้อง');
+      setErrorMsg(bi('กรุณาเลือกเดือนที่ถูกต้อง', 'Please select a valid month'));
       return;
     }
 
     const totalNum = totalBudget.trim() === '' ? 0 : Number.parseFloat(totalBudget);
     if (!Number.isFinite(totalNum) || totalNum < 0) {
-      setErrorMsg('กรุณาระบุงบประมาณรวมประจำเดือนเป็นตัวเลขที่มากกว่าหรือเท่ากับ 0');
+      setErrorMsg(
+        bi(
+          'กรุณาระบุงบประมาณรวมประจำเดือนเป็นตัวเลขที่มากกว่าหรือเท่ากับ 0',
+          'Total monthly budget must be 0 or greater'
+        )
+      );
       return;
     }
 
@@ -151,7 +158,13 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
       const parsedLimit = Number.parseFloat(cl.limit);
       if (!Number.isFinite(parsedLimit) || parsedLimit < 0) {
         const catObj = categories.find((c) => c.id === cl.categoryId);
-        setErrorMsg(`กรุณาระบุเพดานงบของหมวด "${catObj?.name || 'หมวดหมู่'}" เป็นตัวเลขที่ไม่ติดลบ`);
+        const catLabel = tCat(catObj);
+        setErrorMsg(
+          bi(
+            `กรุณาระบุเพดานงบของหมวด "${catLabel}" เป็นตัวเลขที่ไม่ติดลบ`,
+            `Limit for "${catLabel}" must be a non-negative number`
+          )
+        );
         return;
       }
       if (parsedLimit > 0) {
@@ -207,7 +220,7 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
           className="form-label"
           style={{ display: 'block', marginBottom: '0.375rem' }}
         >
-          ประจำเดือน <span style={{ color: 'var(--color-expense)' }}>*</span>
+          {bi('ประจำเดือน', 'Month')} <span style={{ color: 'var(--color-expense)' }}>*</span>
         </label>
         <input
           id="budget-month"
@@ -219,7 +232,7 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
         />
         {isValidMonthString(month) && (
           <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-            เดือนที่เลือก: {formatThaiMonthAD(month)}
+            {bi('เดือนที่เลือก:', 'Selected month:')} {formatMonth(month)}
           </p>
         )}
       </div>
@@ -231,7 +244,8 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
           className="form-label"
           style={{ display: 'block', marginBottom: '0.375rem' }}
         >
-          งบประมาณรายจ่ายรวมทั้งหมด (บาท) <span style={{ color: 'var(--color-expense)' }}>*</span>
+          {bi('งบประมาณรายจ่ายรวมทั้งหมด (บาท)', 'Total Monthly Expense Budget (THB)')}{' '}
+          <span style={{ color: 'var(--color-expense)' }}>*</span>
         </label>
         <div style={{ position: 'relative' }}>
           <span
@@ -261,7 +275,10 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
           />
         </div>
         <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-          เพดานรายจ่ายรวมที่ต้องการควบคุมในเดือนนี้ (กำหนดเป็น 0 หากยังไม่จำกัดงบรวม)
+          {bi(
+            'เพดานรายจ่ายรวมที่ต้องการควบคุมในเดือนนี้ (กำหนดเป็น 0 หากยังไม่จำกัดงบรวม)',
+            'Overall monthly expense cap (set to 0 if uncapped)'
+          )}
         </p>
       </div>
 
@@ -284,11 +301,12 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
             <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: '0.1rem' }} />
             <span>
-              ผลรวมเพดานรายหมวดหมู่ (
-              <strong className="stat-number">฿{categoryLimitsSum.toLocaleString('th-TH')}</strong>)
-              สูงกว่างบประมาณรวมที่ตั้งไว้ (
-              <strong className="stat-number">฿{safeTotalBudget.toLocaleString('th-TH')}</strong>)
-              อยู่ <strong className="stat-number">฿{excessAmount.toLocaleString('th-TH')}</strong>
+              {bi('ผลรวมเพดานรายหมวดหมู่ (', 'Category limits sum (')}
+              <strong className="stat-number">฿{categoryLimitsSum.toLocaleString(numLocale)}</strong>
+              {bi(') สูงกว่างบประมาณรวมที่ตั้งไว้ (', ') exceeds total budget (')}
+              <strong className="stat-number">฿{safeTotalBudget.toLocaleString(numLocale)}</strong>
+              {bi(') อยู่ ', ') by ')}
+              <strong className="stat-number">฿{excessAmount.toLocaleString(numLocale)}</strong>
             </span>
           </div>
           <div>
@@ -306,7 +324,10 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
                 cursor: 'pointer',
               }}
             >
-              ปรับงบประมาณรวมเป็น ฿{categoryLimitsSum.toLocaleString('th-TH')} ให้สอดคล้องกัน
+              {bi(
+                `ปรับงบประมาณรวมเป็น ฿${categoryLimitsSum.toLocaleString('th-TH')} ให้สอดคล้องกัน`,
+                `Match total budget to ฿${categoryLimitsSum.toLocaleString('en-US')}`
+              )}
             </button>
           </div>
         </div>
@@ -326,10 +347,13 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
         >
           <div>
             <h4 style={{ fontSize: '0.9375rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
-              กำหนดเพดานงบรายหมวดหมู่ (ไม่บังคับ)
+              {bi('กำหนดเพดานงบรายหมวดหมู่ (ไม่บังคับ)', 'Category Budget Limits (Optional)')}
             </h4>
             <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>
-              ปล่อยว่างหรือใส่ 0 หากไม่ต้องการกำหนดเพดานเฉพาะหมวดนั้น
+              {bi(
+                'ปล่อยว่างหรือใส่ 0 หากไม่ต้องการกำหนดเพดานเฉพาะหมวดนั้น',
+                'Leave blank or 0 to remove a category cap'
+              )}
             </p>
           </div>
           {categoryLimitsSum > 0 && (
@@ -337,7 +361,7 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
               className="stat-number"
               style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}
             >
-              รวมรายหมวด: ฿{categoryLimitsSum.toLocaleString('th-TH')}
+              {bi('รวมรายหมวด:', 'Categories sum:')} ฿{categoryLimitsSum.toLocaleString(numLocale)}
             </span>
           )}
         </div>
@@ -352,11 +376,15 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
                 padding: '0.5rem 0',
               }}
             >
-              ยังไม่มีการจำกัดงบรายหมวดหมู่ (ระบบจะติดตามจากงบรวมทั้งหมด)
+              {bi(
+                'ยังไม่มีการจำกัดงบรายหมวดหมู่ (ระบบจะติดตามจากงบรวมทั้งหมด)',
+                'No per-category limits yet (tracking overall total budget)'
+              )}
             </p>
           ) : (
             categoryLimits.map((cl) => {
               const cat = categories.find((c) => c.id === cl.categoryId);
+              const catLabel = tCat(cat);
               return (
                 <div
                   key={cl.categoryId}
@@ -381,7 +409,7 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
                   >
                     <CategoryIcon
                       icon={cat?.icon || 'Tag'}
-                      name={cat?.name || ''}
+                      name={catLabel}
                       color={cat?.color || 'var(--text-muted)'}
                       size={20}
                     />
@@ -395,7 +423,7 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
                         textOverflow: 'ellipsis',
                       }}
                     >
-                      {cat?.name || 'หมวดหมู่'}
+                      {catLabel}
                     </span>
                   </div>
 
@@ -405,7 +433,7 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
                       type="number"
                       min="0"
                       step="any"
-                      placeholder="ไม่จำกัด"
+                      placeholder={bi('ไม่จำกัด', 'No cap')}
                       value={cl.limit}
                       onChange={(e) => handleLimitAmountChange(cl.categoryId, e.target.value)}
                       className="input-field stat-number"
@@ -419,8 +447,8 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
                     <button
                       type="button"
                       onClick={() => handleRemoveCategoryLimit(cl.categoryId)}
-                      aria-label={`ลบเพดานหมวด ${cat?.name || ''}`}
-                      title="ลบเพดานหมวดหมู่นี้"
+                      aria-label={bi(`ลบเพดานหมวด ${catLabel}`, `Remove limit for ${catLabel}`)}
+                      title={bi('ลบเพดานหมวดหมู่นี้', 'Remove category limit')}
                       className="icon-btn-ghost"
                       style={{ color: 'var(--color-expense)' }}
                     >
@@ -442,10 +470,12 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
               className="input-field"
               style={{ flex: 1, fontSize: '0.875rem' }}
             >
-              <option value="">-- เลือกหมวดหมู่รายจ่ายที่ต้องการคุมงบ --</option>
+              <option value="">
+                {bi('-- เลือกหมวดหมู่รายจ่ายที่ต้องการคุมงบ --', '-- Select expense category to cap --')}
+              </option>
               {availableCategories.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {getCategoryEmoji(c.icon)} {c.name}
+                  {getCategoryEmoji(c.icon)} {tCat(c)}
                 </option>
               ))}
             </select>
@@ -458,7 +488,7 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
               disabled={!selectedCatToAdd}
               onClick={handleAddCategoryLimit}
             >
-              เพิ่ม
+              {bi('เพิ่ม', 'Add')}
             </Button>
           </div>
         )}
@@ -476,7 +506,7 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
         }}
       >
         <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
-          ยกเลิก
+          {bi('ยกเลิก', 'Cancel')}
         </Button>
         <Button
           type="submit"
@@ -484,7 +514,7 @@ const BudgetSettingForm: React.FC<BudgetSettingFormProps> = ({
           icon={<Save size={16} />}
           isLoading={isSubmitting}
         >
-          บันทึกงบประมาณ
+          {bi('บันทึกงบประมาณ', 'Save Budget')}
         </Button>
       </div>
     </form>
@@ -498,6 +528,7 @@ export const BudgetSettingModal: React.FC<BudgetSettingModalProps> = ({
 }) => {
   const { budgets, categories, setMonthlyBudget, selectedBudgetMonth, setSelectedBudgetMonth } =
     useFinance();
+  const { bi } = useTranslation();
 
   const initialMonth =
     (targetMonth && isValidMonthString(targetMonth) ? targetMonth : null) ||
@@ -525,7 +556,7 @@ export const BudgetSettingModal: React.FC<BudgetSettingModalProps> = ({
           >
             <Target size={18} />
           </div>
-          <span>ตั้งค่างบประมาณรายเดือน</span>
+          <span>{bi('ตั้งค่างบประมาณรายเดือน', 'Set Monthly Budget')}</span>
         </div>
       }
     >

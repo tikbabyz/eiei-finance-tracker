@@ -7,7 +7,7 @@ import { Button } from '../ui/Button';
 import { Transaction } from '../../types/transaction';
 import { Category } from '../../types/category';
 import { CategoryIcon } from '../ui/CategoryIcon';
-import { formatThaiDateAD } from '../../utils/dateUtils';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export interface ConfirmDeleteModalProps {
   isOpen: boolean;
@@ -26,6 +26,8 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
   category,
   isLoading = false,
 }) => {
+  const { bi, tCat, formatDate } = useTranslation();
+
   if (!transaction) return null;
 
   const formatCurrency = (val: number) => {
@@ -43,13 +45,13 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-expense)' }}>
           <AlertTriangle size={20} aria-hidden="true" />
-          <span>ยืนยันการลบรายการ</span>
+          <span>{bi('ยืนยันการลบรายการ', 'Confirm Delete Transaction')}</span>
         </div>
       }
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={isLoading}>
-            ยกเลิก
+            {bi('ยกเลิก', 'Cancel')}
           </Button>
           <Button
             variant="danger"
@@ -57,14 +59,17 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
             onClick={onConfirm}
             icon={<Trash2 size={16} aria-hidden="true" />}
           >
-            ยืนยันการลบ
+            {bi('ยืนยันการลบ', 'Delete')}
           </Button>
         </>
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-          คุณแน่ใจหรือไม่ว่าต้องการลบรายการนี้? การดำเนินการนี้ไม่สามารถย้อนกลับได้
+          {bi(
+            'คุณแน่ใจหรือไม่ว่าต้องการลบรายการนี้? การดำเนินการนี้ไม่สามารถย้อนกลับได้',
+            'Are you sure you want to delete this transaction? This action cannot be undone.'
+          )}
         </p>
 
         <div
@@ -80,20 +85,20 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
-            <span style={{ color: 'var(--text-muted)' }}>วันที่:</span>
+            <span style={{ color: 'var(--text-muted)' }}>{bi('วันที่:', 'Date:')}</span>
             <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
-              {formatThaiDateAD(transaction.date)}
+              {formatDate(transaction.date)}
             </span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
-            <span style={{ color: 'var(--text-muted)' }}>หมวดหมู่:</span>
+            <span style={{ color: 'var(--text-muted)' }}>{bi('หมวดหมู่:', 'Category:')}</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontWeight: 500 }}>
               <CategoryIcon icon={category?.icon || ''} size={16} color={category?.color} />
-              <span>{category?.name || 'ไม่ระบุ'}</span>
+              <span>{tCat(category)}</span>
             </span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
-            <span style={{ color: 'var(--text-muted)' }}>จำนวนเงิน:</span>
+            <span style={{ color: 'var(--text-muted)' }}>{bi('จำนวนเงิน:', 'Amount:')}</span>
             <span
               className="stat-number"
               style={{
@@ -107,7 +112,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
           </div>
           {transaction.description && (
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
-              <span style={{ color: 'var(--text-muted)' }}>รายละเอียด:</span>
+              <span style={{ color: 'var(--text-muted)' }}>{bi('รายละเอียด:', 'Note:')}</span>
               <span style={{ color: 'var(--text-primary)', textAlign: 'right' }}>
                 {transaction.description}
               </span>

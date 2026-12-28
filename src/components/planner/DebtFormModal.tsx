@@ -29,18 +29,24 @@ import {
   round2,
   stepMonth,
 } from '../../utils/dateUtils';
+import { useTranslation } from '../../i18n/useTranslation';
 
-export const DEBT_TYPE_META: Record<DebtType, { label: string; color: string }> = {
-  cash_card: { label: 'บัตรกดเงินสด', color: '#db2777' },
-  bnpl: { label: 'Shopee / TikTok PayLater', color: '#ee4d2d' },
-  credit_card: { label: 'บัตรเครดิต', color: '#e11d48' },
-  installment_0: { label: 'ผ่อน 0%', color: '#0284c7' },
-  personal_loan: { label: 'สินเชื่อส่วนบุคคล', color: '#d97706' },
-  mortgage: { label: 'สินเชื่อบ้าน', color: '#4f46e5' },
-  auto_loan: { label: 'สินเชื่อรถ', color: '#7c3aed' },
-  student_loan: { label: 'กยศ.', color: '#059669' },
-  other: { label: 'อื่นๆ', color: '#64748b' },
+export const DEBT_TYPE_META: Record<DebtType, { label: string; labelEn: string; color: string }> = {
+  cash_card: { label: 'บัตรกดเงินสด', labelEn: 'Cash Card', color: '#db2777' },
+  bnpl: { label: 'Shopee / TikTok PayLater', labelEn: 'Shopee / TikTok PayLater', color: '#ee4d2d' },
+  credit_card: { label: 'บัตรเครดิต', labelEn: 'Credit Card', color: '#e11d48' },
+  installment_0: { label: 'ผ่อน 0%', labelEn: '0% Installment', color: '#0284c7' },
+  personal_loan: { label: 'สินเชื่อส่วนบุคคล', labelEn: 'Personal Loan', color: '#d97706' },
+  mortgage: { label: 'สินเชื่อบ้าน', labelEn: 'Mortgage', color: '#4f46e5' },
+  auto_loan: { label: 'สินเชื่อรถ', labelEn: 'Auto Loan', color: '#7c3aed' },
+  student_loan: { label: 'กยศ.', labelEn: 'Student Loan', color: '#059669' },
+  other: { label: 'อื่นๆ', labelEn: 'Other', color: '#64748b' },
 };
+
+export function getDebtTypeLabel(debtType: DebtType, isEn: boolean): string {
+  const meta = DEBT_TYPE_META[debtType] ?? DEBT_TYPE_META.other;
+  return isEn ? meta.labelEn : meta.label;
+}
 
 export const DEBT_TYPE_LIST: DebtType[] = [
   'cash_card',
@@ -72,27 +78,6 @@ const PROVIDER_QUICK_CHIPS = [
   'Lazada PayLater',
   'บัตรเครดิต',
 ] as const;
-
-const THAI_SHORT_MONTHS = [
-  'ม.ค.',
-  'ก.พ.',
-  'มี.ค.',
-  'เม.ย.',
-  'พ.ค.',
-  'มิ.ย.',
-  'ก.ค.',
-  'ส.ค.',
-  'ก.ย.',
-  'ต.ค.',
-  'พ.ย.',
-  'ธ.ค.',
-] as const;
-
-function formatShortMonthAD(monthStr: string): string {
-  const [y, m] = monthStr.split('-');
-  const idx = Number.parseInt(m ?? '1', 10) - 1;
-  return `${THAI_SHORT_MONTHS[idx] ?? m} ${y}`;
-}
 
 interface ScheduleDraftRow {
   month: string; // YYYY-MM
@@ -152,6 +137,8 @@ interface DebtFormBodyProps {
 }
 
 const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, onUpdate }) => {
+  const { bi, isEn, locale, formatShortMonth } = useTranslation();
+  const numLocale = locale === 'en' ? 'en-US' : 'th-TH';
   const isEditing = Boolean(debt);
   const currentMonthStr = getCurrentMonthString();
 
@@ -367,7 +354,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
 
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setErrorMsg('กรุณาระบุชื่อรายการหนี้สินหรือสินค้าผ่อนชำระ');
+      setErrorMsg(bi('กรุณาระบุชื่อรายการหนี้สินหรือสินค้าผ่อนชำระ', 'Please enter a debt or installment name'));
       return;
     }
 
@@ -377,13 +364,13 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
         ? 0
         : Number.parseFloat(interestRateAPR);
     if (!Number.isFinite(parsedApr) || parsedApr < 0 || parsedApr > 100) {
-      setErrorMsg('อัตราดอกเบี้ยต่อปี (APR) ต้องอยู่ระหว่าง 0 ถึง 100%');
+      setErrorMsg(bi('อัตราดอกเบี้ยต่อปี (APR) ต้องอยู่ระหว่าง 0 ถึง 100%', 'Interest rate (APR) must be between 0% and 100%'));
       return;
     }
 
     const parsedDueDay = Number.parseInt(dueDayOfMonth, 10);
     if (!Number.isInteger(parsedDueDay) || parsedDueDay < 1 || parsedDueDay > 31) {
-      setErrorMsg('วันครบกำหนดชำระต้องอยู่ระหว่างวันที่ 1 ถึง 31');
+      setErrorMsg(bi('วันครบกำหนดชำระต้องอยู่ระหว่างวันที่ 1 ถึง 31', 'Due day must be between 1 and 31'));
       return;
     }
 
@@ -392,7 +379,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
     if (creditLimit.trim() !== '') {
       const val = Number.parseFloat(creditLimit);
       if (!Number.isFinite(val) || val < 0 || val > 999999999.99) {
-        setErrorMsg('วงเงินบัตร/สินเชื่อต้องไม่ติดลบ');
+        setErrorMsg(bi('วงเงินบัตร/สินเชื่อต้องไม่ติดลบ', 'Credit limit must not be negative'));
         return;
       }
       parsedCreditLimit = round2(val);
@@ -402,7 +389,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
     if (statementDay.trim() !== '') {
       const val = Number.parseInt(statementDay, 10);
       if (!Number.isInteger(val) || val < 1 || val > 31) {
-        setErrorMsg('วันสรุปยอดต้องอยู่ระหว่างวันที่ 1 ถึง 31');
+        setErrorMsg(bi('วันสรุปยอดต้องอยู่ระหว่างวันที่ 1 ถึง 31', 'Statement day must be between 1 and 31'));
         return;
       }
       parsedStatementDay = val;
@@ -412,7 +399,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
     if (minPaymentPct.trim() !== '') {
       const val = Number.parseFloat(minPaymentPct);
       if (!Number.isFinite(val) || val < 0 || val > 100) {
-        setErrorMsg('อัตราจ่ายขั้นต่ำ (%) ต้องอยู่ระหว่าง 0 ถึง 100%');
+        setErrorMsg(bi('อัตราจ่ายขั้นต่ำ (%) ต้องอยู่ระหว่าง 0 ถึง 100%', 'Minimum payment % must be between 0 and 100'));
         return;
       }
       parsedMinPaymentPct = round2(val);
@@ -422,7 +409,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
     if (minPaymentFloor.trim() !== '') {
       const val = Number.parseFloat(minPaymentFloor);
       if (!Number.isFinite(val) || val < 0 || val > 999999999.99) {
-        setErrorMsg('ยอดขั้นต่ำไม่น้อยกว่า (฿) ต้องไม่ติดลบ');
+        setErrorMsg(bi('ยอดขั้นต่ำไม่น้อยกว่า (฿) ต้องไม่ติดลบ', 'Minimum floor amount must not be negative'));
         return;
       }
       parsedMinPaymentFloor = round2(val);
@@ -433,13 +420,18 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
     if (paymentMode === 'variable') {
       const validRows = parsedScheduleItems.filter((item) => item.amount > 0);
       if (validRows.length === 0) {
-        setErrorMsg('กรุณาระบุยอดชำระอย่างน้อย 1 เดือน (มากกว่า 0 บาท) ในตารางรายเดือน');
+        setErrorMsg(
+          bi(
+            'กรุณาระบุยอดชำระอย่างน้อย 1 เดือน (มากกว่า 0 บาท) ในตารางรายเดือน',
+            'Please enter at least 1 month with an amount > 0 in the schedule'
+          )
+        );
         return;
       }
 
       const totals = recomputeVariableDebtTotals(validRows);
       if (totals.totalAmount <= 0) {
-        setErrorMsg('ยอดรวมในตารางผ่อนชำระต้องมากกว่า 0 บาท');
+        setErrorMsg(bi('ยอดรวมในตารางผ่อนชำระต้องมากกว่า 0 บาท', 'Total scheduled amount must be greater than 0'));
         return;
       }
 
@@ -501,20 +493,20 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
     // Fixed Monthly Installment Validation & Submit
     const parsedTotal = Number.parseFloat(totalAmount);
     if (!Number.isFinite(parsedTotal) || parsedTotal <= 0) {
-      setErrorMsg('ยอดหนี้ทั้งหมดต้องมากกว่า 0');
+      setErrorMsg(bi('ยอดหนี้ทั้งหมดต้องมากกว่า 0', 'Total debt amount must be greater than 0'));
       return;
     }
 
     const parsedRemaining =
       remainingBalance.trim() === '' ? parsedTotal : Number.parseFloat(remainingBalance);
     if (!Number.isFinite(parsedRemaining) || parsedRemaining < 0) {
-      setErrorMsg('ยอดคงเหลือต้องไม่ติดลบ');
+      setErrorMsg(bi('ยอดคงเหลือต้องไม่ติดลบ', 'Remaining balance must not be negative'));
       return;
     }
 
     const parsedMonthly = Number.parseFloat(monthlyPayment);
     if (!Number.isFinite(parsedMonthly) || parsedMonthly < 0) {
-      setErrorMsg('ค่างวดต่อเดือนต้องไม่ติดลบ');
+      setErrorMsg(bi('ค่างวดต่อเดือนต้องไม่ติดลบ', 'Monthly payment must not be negative'));
       return;
     }
 
@@ -522,7 +514,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
     if (remainingMonths.trim() !== '') {
       const val = Number.parseInt(remainingMonths, 10);
       if (!Number.isInteger(val) || val < 0) {
-        setErrorMsg('จำนวนงวดคงเหลือต้องเป็นจำนวนเต็มที่ไม่ติดลบ');
+        setErrorMsg(bi('จำนวนงวดคงเหลือต้องเป็นจำนวนเต็มที่ไม่ติดลบ', 'Remaining months must be a non-negative integer'));
         return;
       }
       parsedRemMonths = val;
@@ -532,7 +524,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
     if (totalMonths.trim() !== '') {
       const val = Number.parseInt(totalMonths, 10);
       if (!Number.isInteger(val) || val < 1) {
-        setErrorMsg('จำนวนงวดทั้งหมดต้องมากกว่าหรือเท่ากับ 1');
+        setErrorMsg(bi('จำนวนงวดทั้งหมดต้องมากกว่าหรือเท่ากับ 1', 'Total months must be at least 1'));
         return;
       }
       parsedTotalMonths = val;
@@ -633,7 +625,10 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
             <Sparkles size={14} color="var(--accent-primary)" />
             <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-              เทมเพลตสินเชื่อ/บัตรยอดนิยมในไทย (คลิกเพื่อตั้งค่าไว)
+              {bi(
+                'เทมเพลตสินเชื่อ/บัตรยอดนิยมในไทย (คลิกเพื่อตั้งค่าไว)',
+                'Popular Thai Credit & Loan Templates (1-Click Quick Fill)'
+              )}
             </span>
           </div>
 
@@ -693,7 +688,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                   style={{ flexShrink: 0, marginTop: '0.1rem' }}
                 />
                 <span>
-                  <strong>เกณฑ์อ้างอิง ธปท.:</strong> {activePreset.tip}
+                  <strong>{bi('เกณฑ์อ้างอิง ธปท.:', 'BoT Reference:')}</strong> {activePreset.tip}
                 </span>
               </div>
               <button
@@ -712,7 +707,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                   flexShrink: 0,
                 }}
               >
-                ใช้ดอกเบี้ยอ้างอิง {activePreset.referenceApr}%
+                {bi(`ใช้ดอกเบี้ยอ้างอิง ${activePreset.referenceApr}%`, `Use Reference ${activePreset.referenceApr}% APR`)}
               </button>
             </div>
           )}
@@ -733,7 +728,8 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
             className="form-label"
             style={{ display: 'block', marginBottom: '0.35rem' }}
           >
-            ชื่อหนี้สิน / รายการผ่อน <span style={{ color: 'var(--color-expense)' }}>*</span>
+            {bi('ชื่อหนี้สิน / รายการผ่อน', 'Debt / Installment Name')}{' '}
+            <span style={{ color: 'var(--color-expense)' }}>*</span>
           </label>
           <input
             id="debt-name"
@@ -741,7 +737,10 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
             required
             maxLength={80}
             autoFocus
-            placeholder="เช่น บัตรกดเงินสด ยูเมะพลัส, Shopee SPayLater, ผ่อน iPhone"
+            placeholder={bi(
+              'เช่น บัตรกดเงินสด ยูเมะพลัส, Shopee SPayLater, ผ่อน iPhone',
+              'e.g., Umay+ Cash Card, Shopee SPayLater, iPhone 0%'
+            )}
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="input-field"
@@ -754,7 +753,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
             className="form-label"
             style={{ display: 'block', marginBottom: '0.35rem' }}
           >
-            ประเภทหนี้สิน
+            {bi('ประเภทหนี้สิน', 'Debt Type')}
           </label>
           <select
             id="debt-type"
@@ -764,7 +763,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
           >
             {DEBT_TYPE_LIST.map((dt) => (
               <option key={dt} value={dt}>
-                {DEBT_TYPE_META[dt].label}
+                {getDebtTypeLabel(dt, isEn)}
               </option>
             ))}
           </select>
@@ -778,13 +777,16 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
           className="form-label"
           style={{ display: 'block', marginBottom: '0.35rem' }}
         >
-          ผู้ให้บริการ (ไม่บังคับ)
+          {bi('ผู้ให้บริการ (ไม่บังคับ)', 'Provider / Bank (Optional)')}
         </label>
         <input
           id="debt-provider"
           type="text"
           maxLength={60}
-          placeholder="เช่น ยูเมะพลัส (Umay+), Shopee SPayLater, KBank"
+          placeholder={bi(
+            'เช่น ยูเมะพลัส (Umay+), Shopee SPayLater, KBank',
+            'e.g., Umay+, Shopee SPayLater, KBank'
+          )}
           value={provider}
           onChange={(e) => setProvider(e.target.value)}
           className="input-field"
@@ -851,11 +853,11 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
       {/* Payment Mode Switcher: Fixed vs Variable Monthly Installments */}
       <div>
         <span className="form-label" style={{ display: 'block', marginBottom: '0.4rem' }}>
-          รูปแบบการผ่อนชำระ
+          {bi('รูปแบบการผ่อนชำระ', 'Payment Schedule Mode')}
         </span>
         <div
           role="radiogroup"
-          aria-label="รูปแบบการผ่อนชำระ"
+          aria-label={bi('รูปแบบการผ่อนชำระ', 'Payment schedule mode')}
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
@@ -881,9 +883,14 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
               cursor: 'pointer',
             }}
           >
-            <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>ยอดเท่ากันทุกเดือน / บัตรหมุนเวียน</div>
+            <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+              {bi('ยอดเท่ากันทุกเดือน / บัตรหมุนเวียน', 'Fixed Monthly / Revolving Card')}
+            </div>
             <div style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: '0.12rem' }}>
-              บัตรกดเงินสด, บัตรเครดิต, ผ่อน 0%, สินเชื่อบ้าน/รถ
+              {bi(
+                'บัตรกดเงินสด, บัตรเครดิต, ผ่อน 0%, สินเชื่อบ้าน/รถ',
+                'Cash cards, credit cards, 0% installments, mortgages/auto'
+              )}
             </div>
           </button>
 
@@ -909,10 +916,16 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
             }}
           >
             <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
-              ยอดไม่เท่ากันแต่ละเดือน (Shopee / TikTok)
+              {bi(
+                'ยอดไม่เท่ากันแต่ละเดือน (Shopee / TikTok)',
+                'Variable Monthly Bills (Shopee / TikTok)'
+              )}
             </div>
             <div style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: '0.12rem' }}>
-              ระบุยอดบิลจริงแยกทีละเดือน คำนวณยอดรวมให้อัตโนมัติ
+              {bi(
+                'ระบุยอดบิลจริงแยกทีละเดือน คำนวณยอดรวมให้อัตโนมัติ',
+                'Enter exact bill per month; remaining balance updates automatically'
+              )}
             </div>
           </button>
         </div>
@@ -940,7 +953,12 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
           onChange={(e) => handleZeroPercentToggle(e.target.checked)}
           style={{ width: '17px', height: '17px', accentColor: 'var(--color-info)' }}
         />
-        <span>เป็นรายการผ่อนชำระดอกเบี้ย 0% (ตั้งอัตราดอกเบี้ย APR = 0% อัตโนมัติ)</span>
+        <span>
+          {bi(
+            'เป็นรายการผ่อนชำระดอกเบี้ย 0% (ตั้งอัตราดอกเบี้ย APR = 0% อัตโนมัติ)',
+            '0% interest installment (automatically sets APR to 0%)'
+          )}
+        </span>
       </label>
 
       {paymentMode === 'variable' ? (
@@ -968,16 +986,18 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
               <CalendarRange size={15} color="#ee4d2d" />
               <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                ตารางยอดชำระรายเดือน
+                {bi('ตารางยอดชำระรายเดือน', 'Monthly Payment Schedule')}
               </span>
             </div>
 
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>เริ่มเดือน:</span>
+              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                {bi('เริ่มเดือน:', 'Start:')}
+              </span>
               <button
                 type="button"
                 onClick={() => setScheduleStartMonth((m) => stepMonth(m, -1))}
-                aria-label="เลื่อนเดือนเริ่มต้นก่อนหน้า"
+                aria-label={bi('เลื่อนเดือนเริ่มต้นก่อนหน้า', 'Previous start month')}
                 style={{
                   padding: '0.18rem 0.45rem',
                   borderRadius: '6px',
@@ -1000,12 +1020,12 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                   textAlign: 'center',
                 }}
               >
-                {formatShortMonthAD(scheduleStartMonth)}
+                {formatShortMonth(scheduleStartMonth)}
               </span>
               <button
                 type="button"
                 onClick={() => setScheduleStartMonth((m) => stepMonth(m, 1))}
-                aria-label="เลื่อนเดือนเริ่มต้นถัดไป"
+                aria-label={bi('เลื่อนเดือนเริ่มต้นถัดไป', 'Next start month')}
                 style={{
                   padding: '0.18rem 0.45rem',
                   borderRadius: '6px',
@@ -1039,7 +1059,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                   cursor: 'pointer',
                 }}
               >
-                สร้างตาราง {cnt} เดือน
+                {bi(`สร้างตาราง ${cnt} เดือน`, `Generate ${cnt} Months`)}
               </button>
             ))}
             <button
@@ -1060,7 +1080,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
               }}
             >
               <Plus size={12} />
-              <span>เพิ่มเดือนถัดไป</span>
+              <span>{bi('เพิ่มเดือนถัดไป', 'Add Next Month')}</span>
             </button>
           </div>
 
@@ -1101,7 +1121,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {formatShortMonthAD(row.month)}
+                  {formatShortMonth(row.month)}
                 </span>
 
                 <div style={{ position: 'relative' }}>
@@ -1123,7 +1143,10 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                     min="0"
                     step="any"
                     placeholder="0.00"
-                    aria-label={`ยอดชำระเดือน ${formatShortMonthAD(row.month)}`}
+                    aria-label={bi(
+                      `ยอดชำระเดือน ${formatShortMonth(row.month)}`,
+                      `Amount for ${formatShortMonth(row.month)}`
+                    )}
                     value={row.amountStr}
                     onChange={(e) =>
                       handleUpdateScheduleRow(row.month, { amountStr: e.target.value })
@@ -1140,8 +1163,11 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 <input
                   type="text"
                   maxLength={120}
-                  placeholder="หมายเหตุ เช่น หูฟัง + เสื้อ"
-                  aria-label={`หมายเหตุเดือน ${formatShortMonthAD(row.month)}`}
+                  placeholder={bi('หมายเหตุ เช่น หูฟัง + เสื้อ', 'Note e.g., Headphones + Jacket')}
+                  aria-label={bi(
+                    `หมายเหตุเดือน ${formatShortMonth(row.month)}`,
+                    `Note for ${formatShortMonth(row.month)}`
+                  )}
                   value={row.note}
                   onChange={(e) =>
                     handleUpdateScheduleRow(row.month, { note: e.target.value })
@@ -1155,7 +1181,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
 
                 {isEditing && (
                   <label
-                    title="ทำเครื่องหมายว่าจ่ายงวดเดือนนี้แล้ว"
+                    title={bi('ทำเครื่องหมายว่าจ่ายงวดเดือนนี้แล้ว', 'Mark this month as paid')}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -1174,15 +1200,15 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                       }
                       style={{ accentColor: 'var(--color-income)' }}
                     />
-                    <span>จ่ายแล้ว</span>
+                    <span>{bi('จ่ายแล้ว', 'Paid')}</span>
                   </label>
                 )}
 
                 <button
                   type="button"
                   onClick={() => handleRemoveScheduleRow(row.month)}
-                  aria-label={`ลบเดือน ${formatShortMonthAD(row.month)}`}
-                  title="ลบแถวเดือนนี้"
+                  aria-label={bi(`ลบเดือน ${formatShortMonth(row.month)}`, `Remove ${formatShortMonth(row.month)}`)}
+                  title={bi('ลบแถวเดือนนี้', 'Remove month row')}
                   style={{
                     width: '28px',
                     height: '28px',
@@ -1219,13 +1245,14 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
             }}
           >
             <span>
-              รวมยอดคงเหลือ{' '}
+              {bi('รวมยอดคงเหลือ', 'Remaining Total')}{' '}
               <strong style={{ color: 'var(--color-expense)' }}>
-                ฿{variableTotals.remainingBalance.toLocaleString('th-TH')}
+                ฿{variableTotals.remainingBalance.toLocaleString(numLocale)}
               </strong>{' '}
-              · เหลือ <strong>{variableTotals.remainingMonths}</strong> งวด · งวดถัดไป{' '}
+              · {bi('เหลือ', 'Left')} <strong>{variableTotals.remainingMonths}</strong>{' '}
+              {bi('งวด · งวดถัดไป', 'mos · Next')}{' '}
               <strong style={{ color: 'var(--accent-primary)' }}>
-                ฿{variableTotals.nextMonthlyPayment.toLocaleString('th-TH')}
+                ฿{variableTotals.nextMonthlyPayment.toLocaleString(numLocale)}
               </strong>
             </span>
           </div>
@@ -1238,7 +1265,8 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 className="form-label"
                 style={{ display: 'block', marginBottom: '0.35rem' }}
               >
-                วันครบกำหนดทุกเดือน (1–31) <span style={{ color: 'var(--color-expense)' }}>*</span>
+                {bi('วันครบกำหนดทุกเดือน (1–31)', 'Monthly Due Day (1–31)')}{' '}
+                <span style={{ color: 'var(--color-expense)' }}>*</span>
               </label>
               <input
                 id="debt-due-day"
@@ -1246,7 +1274,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 min="1"
                 max="31"
                 required
-                placeholder="เช่น 25"
+                placeholder={bi('เช่น 25', 'e.g., 25')}
                 value={dueDayOfMonth}
                 onChange={(e) => setDueDayOfMonth(e.target.value)}
                 className="input-field stat-number"
@@ -1259,7 +1287,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 className="form-label"
                 style={{ display: 'block', marginBottom: '0.35rem' }}
               >
-                ดอกเบี้ยต่อปี (% APR)
+                {bi('ดอกเบี้ยต่อปี (% APR)', 'Interest Rate (% APR)')}
               </label>
               <input
                 id="debt-apr"
@@ -1287,7 +1315,8 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 className="form-label"
                 style={{ display: 'block', marginBottom: '0.35rem' }}
               >
-                ยอดหนี้เริ่มต้นทั้งหมด (บาท) <span style={{ color: 'var(--color-expense)' }}>*</span>
+                {bi('ยอดหนี้เริ่มต้นทั้งหมด (บาท)', 'Original Total Debt (THB)')}{' '}
+                <span style={{ color: 'var(--color-expense)' }}>*</span>
               </label>
               <input
                 id="debt-total"
@@ -1309,7 +1338,8 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 className="form-label"
                 style={{ display: 'block', marginBottom: '0.35rem' }}
               >
-                ยอดหนี้คงเหลือปัจจุบัน (บาท) <span style={{ color: 'var(--color-expense)' }}>*</span>
+                {bi('ยอดหนี้คงเหลือปัจจุบัน (บาท)', 'Current Remaining Balance (THB)')}{' '}
+                <span style={{ color: 'var(--color-expense)' }}>*</span>
               </label>
               <input
                 id="debt-remaining"
@@ -1340,7 +1370,8 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 className="form-label"
                 style={{ display: 'block', marginBottom: '0.35rem' }}
               >
-                ค่างวดต่อเดือน (บาท) <span style={{ color: 'var(--color-expense)' }}>*</span>
+                {bi('ค่างวดต่อเดือน (บาท)', 'Monthly Payment (THB)')}{' '}
+                <span style={{ color: 'var(--color-expense)' }}>*</span>
               </label>
               <input
                 id="debt-monthly"
@@ -1362,7 +1393,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 className="form-label"
                 style={{ display: 'block', marginBottom: '0.35rem' }}
               >
-                ดอกเบี้ยต่อปี (% APR)
+                {bi('ดอกเบี้ยต่อปี (% APR)', 'Interest Rate (% APR)')}
               </label>
               <input
                 id="debt-apr"
@@ -1384,7 +1415,8 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 className="form-label"
                 style={{ display: 'block', marginBottom: '0.35rem' }}
               >
-                วันครบกำหนด (1–31) <span style={{ color: 'var(--color-expense)' }}>*</span>
+                {bi('วันครบกำหนด (1–31)', 'Due Day (1–31)')}{' '}
+                <span style={{ color: 'var(--color-expense)' }}>*</span>
               </label>
               <input
                 id="debt-due-day"
@@ -1392,7 +1424,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 min="1"
                 max="31"
                 required
-                placeholder="เช่น 25"
+                placeholder={bi('เช่น 25', 'e.g., 25')}
                 value={dueDayOfMonth}
                 onChange={(e) => setDueDayOfMonth(e.target.value)}
                 className="input-field stat-number"
@@ -1408,14 +1440,14 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 className="form-label"
                 style={{ display: 'block', marginBottom: '0.35rem' }}
               >
-                จำนวนงวดคงเหลือ (ไม่บังคับ)
+                {bi('จำนวนงวดคงเหลือ (ไม่บังคับ)', 'Remaining Months (Optional)')}
               </label>
               <input
                 id="debt-rem-months"
                 type="number"
                 min="0"
                 step="1"
-                placeholder="เช่น 6"
+                placeholder={bi('เช่น 6', 'e.g., 6')}
                 value={remainingMonths}
                 onChange={(e) => setRemainingMonths(e.target.value)}
                 className="input-field stat-number"
@@ -1428,14 +1460,14 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 className="form-label"
                 style={{ display: 'block', marginBottom: '0.35rem' }}
               >
-                จำนวนงวดทั้งหมด (ไม่บังคับ)
+                {bi('จำนวนงวดทั้งหมด (ไม่บังคับ)', 'Total Months (Optional)')}
               </label>
               <input
                 id="debt-total-months"
                 type="number"
                 min="1"
                 step="1"
-                placeholder="เช่น 10"
+                placeholder={bi('เช่น 10', 'e.g., 10')}
                 value={totalMonths}
                 onChange={(e) => setTotalMonths(e.target.value)}
                 className="input-field stat-number"
@@ -1474,7 +1506,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-            <span>ข้อมูลบัตรหมุนเวียน / เกณฑ์ขั้นต่ำ (ไม่บังคับ)</span>
+            <span>{bi('ข้อมูลบัตรหมุนเวียน / เกณฑ์ขั้นต่ำ (ไม่บังคับ)', 'Revolving Credit / Minimum Rules (Optional)')}</span>
             {hasAnyRevolvingValue && !revolvingOpen && (
               <span
                 style={{
@@ -1486,7 +1518,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                   color: 'var(--accent-primary)',
                 }}
               >
-                กรอกไว้แล้ว
+                {bi('กรอกไว้แล้ว', 'Configured')}
               </span>
             )}
           </span>
@@ -1510,14 +1542,14 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 className="form-label"
                 style={{ display: 'block', marginBottom: '0.35rem' }}
               >
-                วงเงินบัตร/สินเชื่อ (฿)
+                {bi('วงเงินบัตร/สินเชื่อ (฿)', 'Credit Limit (฿)')}
               </label>
               <input
                 id="debt-credit-limit"
                 type="number"
                 min="0"
                 step="any"
-                placeholder="เช่น 30,000"
+                placeholder={bi('เช่น 30,000', 'e.g., 30,000')}
                 value={creditLimit}
                 onChange={(e) => setCreditLimit(e.target.value)}
                 className="input-field stat-number"
@@ -1530,7 +1562,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 className="form-label"
                 style={{ display: 'block', marginBottom: '0.35rem' }}
               >
-                วันสรุปยอด (1–31)
+                {bi('วันสรุปยอด (1–31)', 'Statement Day (1–31)')}
               </label>
               <input
                 id="debt-statement-day"
@@ -1538,7 +1570,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 min="1"
                 max="31"
                 step="1"
-                placeholder="เช่น 12"
+                placeholder={bi('เช่น 12', 'e.g., 12')}
                 value={statementDay}
                 onChange={(e) => setStatementDay(e.target.value)}
                 className="input-field stat-number"
@@ -1551,7 +1583,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 className="form-label"
                 style={{ display: 'block', marginBottom: '0.35rem' }}
               >
-                จ่ายขั้นต่ำ (%)
+                {bi('จ่ายขั้นต่ำ (%)', 'Minimum Payment (%)')}
               </label>
               <input
                 id="debt-min-pct"
@@ -1559,7 +1591,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 min="0"
                 max="100"
                 step="any"
-                placeholder="เช่น 3 หรือ 8"
+                placeholder={bi('เช่น 3 หรือ 8', 'e.g., 3 or 8')}
                 value={minPaymentPct}
                 onChange={(e) => setMinPaymentPct(e.target.value)}
                 className="input-field stat-number"
@@ -1572,14 +1604,14 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
                 className="form-label"
                 style={{ display: 'block', marginBottom: '0.35rem' }}
               >
-                ขั้นต่ำไม่น้อยกว่า (฿)
+                {bi('ขั้นต่ำไม่น้อยกว่า (฿)', 'Minimum Floor (฿)')}
               </label>
               <input
                 id="debt-min-floor"
                 type="number"
                 min="0"
                 step="any"
-                placeholder="เช่น 200"
+                placeholder={bi('เช่น 200', 'e.g., 200')}
                 value={minPaymentFloor}
                 onChange={(e) => setMinPaymentFloor(e.target.value)}
                 className="input-field stat-number"
@@ -1596,13 +1628,13 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
           className="form-label"
           style={{ display: 'block', marginBottom: '0.35rem' }}
         >
-          หมายเหตุ (ไม่บังคับ)
+          {bi('หมายเหตุ (ไม่บังคับ)', 'Notes (Optional)')}
         </label>
         <input
           id="debt-notes"
           type="text"
           maxLength={255}
-          placeholder="เช่น บิลตัดรอบทุกวันที่ 10 จ่ายผ่านแอป"
+          placeholder={bi('เช่น บิลตัดรอบทุกวันที่ 10 จ่ายผ่านแอป', 'e.g., Statement closes on the 10th, pay via app')}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           className="input-field"
@@ -1620,7 +1652,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
         }}
       >
         <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
-          ยกเลิก
+          {bi('ยกเลิก', 'Cancel')}
         </Button>
         <Button
           type="submit"
@@ -1628,7 +1660,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
           icon={<Save size={16} />}
           isLoading={isSubmitting}
         >
-          {isEditing ? 'บันทึกการแก้ไข' : 'เพิ่มรายการหนี้สิน'}
+          {isEditing ? bi('บันทึกการแก้ไข', 'Save Changes') : bi('เพิ่มรายการหนี้สิน', 'Add Debt')}
         </Button>
       </div>
     </form>
@@ -1637,6 +1669,7 @@ const DebtFormBody: React.FC<DebtFormBodyProps> = ({ debt, onClose, onCreate, on
 
 export const DebtFormModal: React.FC<DebtFormModalProps> = ({ isOpen, onClose, debt }) => {
   const { addDebt, updateDebt } = useFinance();
+  const { bi } = useTranslation();
 
   return (
     <Modal
@@ -1659,7 +1692,11 @@ export const DebtFormModal: React.FC<DebtFormModalProps> = ({ isOpen, onClose, d
           >
             <CreditCard size={17} />
           </span>
-          <span>{debt ? 'แก้ไขข้อมูลหนี้สิน / ผ่อนชำระ' : 'เพิ่มรายการหนี้สิน / ผ่อนชำระ'}</span>
+          <span>
+            {debt
+              ? bi('แก้ไขข้อมูลหนี้สิน / ผ่อนชำระ', 'Edit Debt / Installment')
+              : bi('เพิ่มรายการหนี้สิน / ผ่อนชำระ', 'Add Debt / Installment')}
+          </span>
         </div>
       }
     >

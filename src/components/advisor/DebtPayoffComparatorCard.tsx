@@ -17,8 +17,9 @@ import { Button } from '../ui/Button';
 import { DebtItem } from '../../types/debt';
 import { PayoffStrategyResult } from '../../types/advisor';
 import { DebtPayoffEngine } from '../../services/analytics/DebtPayoffEngine';
-import { formatThaiMonthAD, round2, stepMonth } from '../../utils/dateUtils';
+import { round2, stepMonth } from '../../utils/dateUtils';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export interface DebtPayoffComparatorCardProps {
   debts: DebtItem[];
@@ -26,25 +27,25 @@ export interface DebtPayoffComparatorCardProps {
   referenceMonth: string;
 }
 
-function getSeverityMeta(severity: 'safe' | 'warning' | 'danger') {
+function getSeverityMeta(severity: 'safe' | 'warning' | 'danger', isEn: boolean) {
   switch (severity) {
     case 'danger':
       return {
-        label: 'เสี่ยงสูง',
+        label: isEn ? 'High Risk' : 'เสี่ยงสูง',
         color: 'var(--color-expense)',
         bg: 'var(--color-expense-bg)',
         border: 'var(--color-expense-border)',
       };
     case 'warning':
       return {
-        label: 'เฝ้าระวัง',
+        label: isEn ? 'Watch' : 'เฝ้าระวัง',
         color: 'var(--color-warning)',
         bg: 'var(--color-warning-bg)',
         border: 'var(--color-warning-border)',
       };
     default:
       return {
-        label: 'ปลอดภัย',
+        label: isEn ? 'Safe' : 'ปลอดภัย',
         color: 'var(--color-income)',
         bg: 'var(--color-income-bg)',
         border: 'var(--color-income-border)',
@@ -58,6 +59,7 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
   referenceMonth,
 }) => {
   const { setActiveTab } = useFinance();
+  const { bi, formatMonth, isEn, locale } = useTranslation();
   const [extraPayment, setExtraPayment] = useState<number>(0);
 
   const activeDebts = useMemo(
@@ -90,7 +92,7 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
     [debts, extraPayment, referenceMonth, monthlyIncome, comparison]
   );
 
-  const severityMeta = getSeverityMeta(zeroPercentAlert.severity);
+  const severityMeta = getSeverityMeta(zeroPercentAlert.severity, isEn);
 
   const handleExtraInputChange = (raw: string) => {
     if (raw.trim() === '') {
@@ -112,11 +114,11 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
     const isAvalanche = variant === 'avalanche';
     const accentColor = isAvalanche ? 'var(--color-expense)' : 'var(--color-info)';
     const title = isAvalanche
-      ? 'Avalanche (ปิดดอกเบี้ยสูงก่อน)'
-      : 'Snowball (ปิดยอดเล็กก่อน)';
+      ? bi('Avalanche (ปิดดอกเบี้ยสูงก่อน)', 'Avalanche (Highest APR First)')
+      : bi('Snowball (ปิดยอดเล็กก่อน)', 'Snowball (Smallest Balance First)');
     const subtitle = isAvalanche
-      ? 'ประหยัดดอกเบี้ยสะสมได้คุ้มค่าที่สุด'
-      : 'ปิดหนี้ก้อนเล็กไว สร้างกำลังใจและปลดล็อกสภาพคล่อง';
+      ? bi('ประหยัดดอกเบี้ยสะสมได้คุ้มค่าที่สุด', 'Minimizes total interest paid over time')
+      : bi('ปิดหนี้ก้อนเล็กไว สร้างกำลังใจและปลดล็อกสภาพคล่อง', 'Quick wins to build momentum and free up cashflow');
 
     const interestSavedVsBaseline = round2(
       Math.max(0, baselineResult.totalInterestPaid - result.totalInterestPaid)
@@ -125,6 +127,7 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
       isAvalanche && comparison.interestSavedByAvalanche > 0
         ? comparison.interestSavedByAvalanche
         : 0;
+    const numLocale = locale === 'en' ? 'en-US' : 'th-TH';
 
     return (
       <div
@@ -190,7 +193,7 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
                 flexShrink: 0,
               }}
             >
-              <Award size={12} /> แนะนำ
+              <Award size={12} /> {bi('แนะนำ', 'Recommended')}
             </span>
           )}
         </div>
@@ -221,14 +224,18 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
               border: '1px solid var(--border-subtle)',
             }}
           >
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>ระยะเวลาปลอดหนี้</div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              {bi('ระยะเวลาปลอดหนี้', 'Time to Debt-Free')}
+            </div>
             <div className="stat-number" style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-              {result.isPayoffAchievable ? `${result.totalMonthsToDebtFree} เดือน` : '> 360 เดือน'}
+              {result.isPayoffAchievable
+                ? `${result.totalMonthsToDebtFree} ${bi('เดือน', 'months')}`
+                : bi('> 360 เดือน', '> 360 mos')}
             </div>
             <div style={{ fontSize: '0.72rem', color: 'var(--color-primary)', fontWeight: 600 }}>
               {result.isPayoffAchievable
-                ? `คาดปิดครบ ${formatThaiMonthAD(result.projectedDebtFreeMonth)}`
-                : 'ต้องเพิ่มยอดผ่อน'}
+                ? `${bi('คาดปิดครบ', 'Est.')} ${formatMonth(result.projectedDebtFreeMonth)}`
+                : bi('ต้องเพิ่มยอดผ่อน', 'Increase monthly payment')}
             </div>
           </div>
 
@@ -240,7 +247,9 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
               border: '1px solid var(--border-subtle)',
             }}
           >
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>ดอกเบี้ยจ่ายรวม</div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              {bi('ดอกเบี้ยจ่ายรวม', 'Total Interest Paid')}
+            </div>
             <div
               className="stat-number"
               style={{
@@ -249,14 +258,20 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
                 color: result.totalInterestPaid > 0 ? 'var(--color-expense)' : 'var(--color-income)',
               }}
             >
-              ฿{result.totalInterestPaid.toLocaleString('th-TH')}
+              ฿{result.totalInterestPaid.toLocaleString(numLocale)}
             </div>
             <div className="stat-number" style={{ fontSize: '0.72rem', color: 'var(--color-income)', fontWeight: 600 }}>
               {interestSavedVsSnowball > 0
-                ? `ดอกเบี้ยที่ประหยัดได้: ฿${interestSavedVsSnowball.toLocaleString('th-TH')} (เทียบ Snowball)`
+                ? bi(
+                    `ดอกเบี้ยที่ประหยัดได้: ฿${interestSavedVsSnowball.toLocaleString(numLocale)} (เทียบ Snowball)`,
+                    `Saves ฿${interestSavedVsSnowball.toLocaleString(numLocale)} vs Snowball`
+                  )
                 : interestSavedVsBaseline > 0
-                  ? `ดอกเบี้ยที่ประหยัดได้: ฿${interestSavedVsBaseline.toLocaleString('th-TH')} (จากเงินโปะเพิ่ม)`
-                  : 'ดอกเบี้ยที่ประหยัดได้: ฿0 (เกณฑ์ฐาน)'}
+                  ? bi(
+                      `ดอกเบี้ยที่ประหยัดได้: ฿${interestSavedVsBaseline.toLocaleString(numLocale)} (จากเงินโปะเพิ่ม)`,
+                      `Saves ฿${interestSavedVsBaseline.toLocaleString(numLocale)} with extra payment`
+                    )
+                  : bi('ดอกเบี้ยที่ประหยัดได้: ฿0 (เกณฑ์ฐาน)', 'Interest saved: ฿0 (baseline)')}
             </div>
           </div>
         </div>
@@ -271,7 +286,10 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
               marginBottom: '0.45rem',
             }}
           >
-            ลำดับการปิดหนี้ ({result.payoffOrder.length} รายการ):
+            {bi(
+              `ลำดับการปิดหนี้ (${result.payoffOrder.length} รายการ):`,
+              `Payoff Sequence (${result.payoffOrder.length} debts):`
+            )}
           </div>
           <ol
             style={{
@@ -330,7 +348,8 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
                       {item.debtName}
                     </div>
                     <div className="stat-number" style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                      ยอด ฿{item.startingBalance.toLocaleString('th-TH')} · ดอกเบี้ย{' '}
+                      {bi('ยอด', 'Bal')} ฿{item.startingBalance.toLocaleString(numLocale)} ·{' '}
+                      {bi('ดอกเบี้ย', 'APR')}{' '}
                       {item.isZeroPercent ? '0%' : `${item.interestRateAPR}%`}
                     </div>
                   </div>
@@ -338,10 +357,10 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
 
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
                   <div className="stat-number" style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    เดือนที่ {item.payoffMonth}
+                    {bi(`เดือนที่ ${item.payoffMonth}`, `Month ${item.payoffMonth}`)}
                   </div>
                   <div style={{ fontSize: '0.69rem', color: 'var(--text-muted)' }}>
-                    {formatThaiMonthAD(item.payoffDate)}
+                    {formatMonth(item.payoffDate)}
                   </div>
                 </div>
               </li>
@@ -385,10 +404,16 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
           </div>
           <div>
             <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-              จำลองแผนปลดหนี้ (Snowball vs Avalanche) &amp; เตือนผ่อน 0%
+              {bi(
+                'จำลองแผนปลดหนี้ (Snowball vs Avalanche) & เตือนผ่อน 0%',
+                'Debt Payoff Simulator (Snowball vs Avalanche) & 0% Tracker'
+              )}
             </h2>
             <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-              เปรียบเทียบกลยุทธ์ปิดหนี้และลองปรับเงินโปะเพิ่มต่อเดือนแบบเรียลไทม์
+              {bi(
+                'เปรียบเทียบกลยุทธ์ปิดหนี้และลองปรับเงินโปะเพิ่มต่อเดือนแบบเรียลไทม์',
+                'Compare payoff strategies and simulate extra monthly payments in real time'
+              )}
             </p>
           </div>
         </div>
@@ -399,7 +424,7 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
           icon={<ArrowRight size={14} />}
           onClick={() => setActiveTab('planner')}
         >
-          จัดการหนี้ในวางแผน
+          {bi('จัดการหนี้ในวางแผน', 'Manage in Planner')}
         </Button>
       </div>
 
@@ -427,8 +452,10 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
               <Percent size={17} color={severityMeta.color} />
               <strong style={{ fontSize: '0.92rem', color: 'var(--text-primary)' }}>
-                สรุปภาระผ่อน 0% ({zeroPercentAlert.activeCount} รายการ · ฿
-                {zeroPercentAlert.totalMonthlyCommitment.toLocaleString('th-TH')}/เดือน)
+                {bi(
+                  `สรุปภาระผ่อน 0% (${zeroPercentAlert.activeCount} รายการ · ฿${zeroPercentAlert.totalMonthlyCommitment.toLocaleString('th-TH')}/เดือน)`,
+                  `0% Installments (${zeroPercentAlert.activeCount} active · ฿${zeroPercentAlert.totalMonthlyCommitment.toLocaleString('en-US')}/mo)`
+                )}
               </strong>
             </div>
 
@@ -444,7 +471,8 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
                 color: severityMeta.color,
               }}
             >
-              {severityMeta.label} ({zeroPercentAlert.shareOfMonthlyIncomePct.toFixed(1)}% ของรายได้)
+              {severityMeta.label} ({zeroPercentAlert.shareOfMonthlyIncomePct.toFixed(1)}%{' '}
+              {bi('ของรายได้', 'of income')})
             </span>
           </div>
 
@@ -456,7 +484,7 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
             {zeroPercentAlert.items.map((item) => {
               const finishMonth =
                 item.remainingMonths && item.remainingMonths > 0
-                  ? formatThaiMonthAD(stepMonth(referenceMonth, item.remainingMonths))
+                  ? formatMonth(stepMonth(referenceMonth, item.remainingMonths))
                   : null;
               return (
                 <span
@@ -471,8 +499,9 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
                     color: 'var(--text-primary)',
                   }}
                 >
-                  <strong>{item.name}</strong>: ฿{item.monthlyPayment.toLocaleString('th-TH')}/ด.
-                  {finishMonth ? ` · ครบ ${finishMonth}` : ''}
+                  <strong>{item.name}</strong>: ฿{item.monthlyPayment.toLocaleString(locale === 'en' ? 'en-US' : 'th-TH')}
+                  {bi('/ด.', '/mo')}
+                  {finishMonth ? ` · ${bi('ครบ', 'ends')} ${finishMonth}` : ''}
                 </span>
               );
             })}
@@ -511,10 +540,13 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
           </div>
           <div>
             <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--color-income)', margin: '0 0 0.25rem 0' }}>
-              ยอดเยี่ยม! คุณไม่มีภาระหนี้สินคงค้าง
+              {bi('ยอดเยี่ยม! คุณไม่มีภาระหนี้สินคงค้าง', 'Awesome! You have no active debts')}
             </h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0, maxWidth: '420px' }}>
-              คุณสามารถนำกระแสเงินสดส่วนเกินไปเพิ่มการออมและลงทุนเพื่อบรรลุเป้าหมายได้เร็วขึ้น หรือเพิ่มรายการผ่อนชำระในหน้าวางแผนหากต้องการติดตาม
+              {bi(
+                'คุณสามารถนำกระแสเงินสดส่วนเกินไปเพิ่มการออมและลงทุนเพื่อบรรลุเป้าหมายได้เร็วขึ้น หรือเพิ่มรายการผ่อนชำระในหน้าวางแผนหากต้องการติดตาม',
+                'Channel your surplus cashflow into savings and investments, or add installments in the planner if you want to track them.'
+              )}
             </p>
           </div>
           <Button
@@ -522,7 +554,7 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
             size="sm"
             onClick={() => setActiveTab('planner')}
           >
-            ไปที่หน้าจัดการหนี้สิน
+            {bi('ไปที่หน้าจัดการหนี้สิน', 'Go to Debt Manager')}
           </Button>
         </div>
       ) : (
@@ -554,7 +586,7 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
                   htmlFor="extra-debt-payment"
                   style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}
                 >
-                  เงินโปะเพิ่มต่อเดือน (Extra Monthly Payment)
+                  {bi('เงินโปะเพิ่มต่อเดือน (Extra Monthly Payment)', 'Extra Monthly Payment')}
                 </label>
               </div>
 
@@ -583,7 +615,7 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
               min={0}
               max={20000}
               step={500}
-              aria-label="สไลเดอร์เงินโปะเพิ่มต่อเดือน"
+              aria-label={bi('สไลเดอร์เงินโปะเพิ่มต่อเดือน', 'Extra monthly payment slider')}
               value={Math.min(20000, extraPayment)}
               onChange={(e) => setExtraPayment(Number(e.target.value))}
               style={{ width: '100%', accentColor: 'var(--color-primary)' }}
@@ -600,11 +632,17 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
                 gap: '0.4rem',
               }}
             >
-              <span>฿0 (จ่ายขั้นต่ำปกติ ฿{comparison.avalanche.totalMonthlyMinimum.toLocaleString('th-TH')}/ด.)</span>
               <span>
-                ยอดจ่ายรวม:{' '}
+                {bi(
+                  `฿0 (จ่ายขั้นต่ำปกติ ฿${comparison.avalanche.totalMonthlyMinimum.toLocaleString('th-TH')}/ด.)`,
+                  `฿0 (base min ฿${comparison.avalanche.totalMonthlyMinimum.toLocaleString('en-US')}/mo)`
+                )}
+              </span>
+              <span>
+                {bi('ยอดจ่ายรวม:', 'Total payment:')}{' '}
                 <strong style={{ color: 'var(--text-primary)' }}>
-                  ฿{(comparison.avalanche.totalMonthlyMinimum + extraPayment).toLocaleString('th-TH')}/เดือน
+                  ฿{(comparison.avalanche.totalMonthlyMinimum + extraPayment).toLocaleString(locale === 'en' ? 'en-US' : 'th-TH')}
+                  {bi('/เดือน', '/mo')}
                 </strong>
               </span>
               <span>฿20,000+</span>

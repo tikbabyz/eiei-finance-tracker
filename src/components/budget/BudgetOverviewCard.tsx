@@ -19,31 +19,31 @@ import { CategoryIcon } from '../ui/CategoryIcon';
 import { BudgetSettingModal } from './BudgetSettingModal';
 import { BudgetPacingStatus, BudgetStatusLevel } from '../../types/budget';
 import {
-  formatThaiMonthAD,
   getCurrentMonthString,
   isValidMonthString,
   stepMonth,
 } from '../../utils/dateUtils';
+import { useTranslation } from '../../i18n/useTranslation';
 
-function getPacingMeta(pacingStatus: BudgetPacingStatus) {
+function getPacingMeta(pacingStatus: BudgetPacingStatus, isEn: boolean) {
   switch (pacingStatus) {
     case 'over':
       return {
-        label: 'เกินงบ',
+        label: isEn ? 'Over Budget' : 'เกินงบ',
         color: 'var(--color-expense)',
         bg: 'var(--color-expense-bg)',
         border: 'var(--color-expense-border)',
       };
     case 'fast':
       return {
-        label: 'ใช้เร็วกว่ากำหนด',
+        label: isEn ? 'Spending Fast' : 'ใช้เร็วกว่ากำหนด',
         color: 'var(--color-warning)',
         bg: 'var(--color-warning-bg)',
         border: 'var(--color-warning-border)',
       };
     default:
       return {
-        label: 'ตามแผน',
+        label: isEn ? 'On Pace' : 'ตามแผน',
         color: 'var(--color-income)',
         bg: 'var(--color-income-bg)',
         border: 'var(--color-income-border)',
@@ -59,6 +59,8 @@ export const BudgetOverviewCard: React.FC = () => {
     setSelectedBudgetMonth,
     copyBudgetFromPreviousMonth,
   } = useFinance();
+  const { bi, tCat, formatMonth, isEn, locale } = useTranslation();
+  const numLocale = locale === 'en' ? 'en-US' : 'th-TH';
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
@@ -121,21 +123,21 @@ export const BudgetOverviewCard: React.FC = () => {
       case 'danger':
         return {
           icon: <AlertOctagon size={13} />,
-          text: `เกินงบ (${pct}%)`,
+          text: bi(`เกินงบ (${pct}%)`, `Over (${pct}%)`),
           bg: 'var(--color-expense-bg)',
           color: 'var(--color-expense)',
         };
       case 'warning':
         return {
           icon: <AlertTriangle size={13} />,
-          text: `ใกล้แตะงบ (${pct}%)`,
+          text: bi(`ใกล้แตะงบ (${pct}%)`, `Near Limit (${pct}%)`),
           bg: 'var(--color-warning-bg)',
           color: 'var(--color-warning)',
         };
       default:
         return {
           icon: <CheckCircle size={13} />,
-          text: `ปกติ (${pct}%)`,
+          text: bi(`ปกติ (${pct}%)`, `Healthy (${pct}%)`),
           bg: 'var(--color-income-bg)',
           color: 'var(--color-income)',
         };
@@ -144,7 +146,7 @@ export const BudgetOverviewCard: React.FC = () => {
 
   const overallBadge = getStatusBadge(overallStatus, overallPercentage);
   const overallColor = getStatusColor(overallStatus);
-  const pacingMeta = getPacingMeta(pacingStatus);
+  const pacingMeta = getPacingMeta(pacingStatus, isEn);
 
   return (
     <>
@@ -186,10 +188,13 @@ export const BudgetOverviewCard: React.FC = () => {
                   color: 'var(--text-primary)',
                 }}
               >
-                แผนงบประมาณรายจ่าย
+                {bi('แผนงบประมาณรายจ่าย', 'Monthly Expense Budget')}
               </h2>
               <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-                ติดตามสัดส่วนการใช้จ่ายเทียบเวลาที่ผ่านไปของเดือน {formatThaiMonthAD(effectiveMonth)}
+                {bi(
+                  `ติดตามสัดส่วนการใช้จ่ายเทียบเวลาที่ผ่านไปของเดือน ${formatMonth(effectiveMonth)}`,
+                  `Track spending pace against elapsed days for ${formatMonth(effectiveMonth)}`
+                )}
               </p>
             </div>
           </div>
@@ -210,8 +215,8 @@ export const BudgetOverviewCard: React.FC = () => {
               <button
                 type="button"
                 onClick={handlePrevMonth}
-                aria-label="เดือนก่อนหน้า"
-                title="เดือนก่อนหน้า"
+                aria-label={bi('เดือนก่อนหน้า', 'Previous month')}
+                title={bi('เดือนก่อนหน้า', 'Previous month')}
                 className="icon-btn-ghost"
               >
                 <ChevronLeft size={16} />
@@ -227,14 +232,14 @@ export const BudgetOverviewCard: React.FC = () => {
                   textAlign: 'center',
                 }}
               >
-                {formatThaiMonthAD(effectiveMonth)}
+                {formatMonth(effectiveMonth)}
               </span>
 
               <button
                 type="button"
                 onClick={handleNextMonth}
-                aria-label="เดือนถัดไป"
-                title="เดือนถัดไป"
+                aria-label={bi('เดือนถัดไป', 'Next month')}
+                title={bi('เดือนถัดไป', 'Next month')}
                 className="icon-btn-ghost"
               >
                 <ChevronRight size={16} />
@@ -243,7 +248,7 @@ export const BudgetOverviewCard: React.FC = () => {
 
             {effectiveMonth !== currentMonth && (
               <Button variant="ghost" size="sm" onClick={handleJumpCurrentMonth}>
-                เดือนนี้
+                {bi('เดือนนี้', 'This Month')}
               </Button>
             )}
 
@@ -254,9 +259,12 @@ export const BudgetOverviewCard: React.FC = () => {
                 icon={<Copy size={14} />}
                 onClick={handleCopyPreviousMonth}
                 isLoading={isCopying}
-                title={`คัดลอกงบประมาณจาก ${formatThaiMonthAD(prevMonth)}`}
+                title={bi(
+                  `คัดลอกงบประมาณจาก ${formatMonth(prevMonth)}`,
+                  `Copy budget from ${formatMonth(prevMonth)}`
+                )}
               >
-                คัดลอกงบจากเดือนก่อน
+                {bi('คัดลอกงบจากเดือนก่อน', 'Copy Last Month')}
               </Button>
             )}
 
@@ -266,7 +274,7 @@ export const BudgetOverviewCard: React.FC = () => {
               icon={<Settings size={15} />}
               onClick={() => setIsModalOpen(true)}
             >
-              ตั้งค่างบประมาณ
+              {bi('ตั้งค่างบประมาณ', 'Set Budget')}
             </Button>
           </div>
         </div>
@@ -293,7 +301,7 @@ export const BudgetOverviewCard: React.FC = () => {
                 }}
               >
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  งบประมาณรวมที่ตั้งไว้
+                  {bi('งบประมาณรวมที่ตั้งไว้', 'Total Monthly Budget')}
                 </span>
                 <div
                   className="stat-number"
@@ -304,7 +312,7 @@ export const BudgetOverviewCard: React.FC = () => {
                     marginTop: '0.25rem',
                   }}
                 >
-                  ฿{totalBudget.toLocaleString('th-TH')}
+                  ฿{totalBudget.toLocaleString(numLocale)}
                 </div>
               </div>
 
@@ -326,7 +334,7 @@ export const BudgetOverviewCard: React.FC = () => {
                   }}
                 >
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                    ใช้จ่ายไปแล้ว
+                    {bi('ใช้จ่ายไปแล้ว', 'Spent So Far')}
                   </span>
                   <span
                     style={{
@@ -354,7 +362,7 @@ export const BudgetOverviewCard: React.FC = () => {
                     marginTop: '0.25rem',
                   }}
                 >
-                  ฿{totalSpent.toLocaleString('th-TH')}
+                  ฿{totalSpent.toLocaleString(numLocale)}
                 </div>
               </div>
 
@@ -368,7 +376,9 @@ export const BudgetOverviewCard: React.FC = () => {
                 }}
               >
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  {totalRemaining >= 0 ? 'งบประมาณคงเหลือ' : 'ยอดที่ใช้เกินงบ'}
+                  {totalRemaining >= 0
+                    ? bi('งบประมาณคงเหลือ', 'Budget Remaining')
+                    : bi('ยอดที่ใช้เกินงบ', 'Over Budget By')}
                 </span>
                 <div
                   className="stat-number"
@@ -379,7 +389,7 @@ export const BudgetOverviewCard: React.FC = () => {
                     marginTop: '0.25rem',
                   }}
                 >
-                  {totalRemaining < 0 ? '-' : ''}฿{Math.abs(totalRemaining).toLocaleString('th-TH')}
+                  {totalRemaining < 0 ? '-' : ''}฿{Math.abs(totalRemaining).toLocaleString(numLocale)}
                 </div>
               </div>
             </div>
@@ -398,7 +408,7 @@ export const BudgetOverviewCard: React.FC = () => {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    ความคืบหน้างบประมาณรวม
+                    {bi('ความคืบหน้างบประมาณรวม', 'Overall Budget Progress')}
                   </span>
                   <span
                     style={{
@@ -415,16 +425,18 @@ export const BudgetOverviewCard: React.FC = () => {
                     }}
                   >
                     <Gauge size={12} />
-                    จังหวะการใช้เงิน: {pacingMeta.label}
+                    {bi('จังหวะการใช้เงิน:', 'Pace:')} {pacingMeta.label}
                   </span>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.8rem' }}>
                   <span style={{ color: 'var(--text-muted)' }}>
-                    ผ่านไปแล้ว <strong className="stat-number">{elapsedMonthPct}%</strong> ของเดือน
+                    {bi('ผ่านไปแล้ว', 'Month elapsed')}{' '}
+                    <strong className="stat-number">{elapsedMonthPct}%</strong>{' '}
+                    {bi('ของเดือน', '')}
                   </span>
                   <span className="stat-number" style={{ fontSize: '0.9375rem', fontWeight: 700, color: overallColor }}>
-                    ใช้ไป {overallPercentage}%
+                    {bi(`ใช้ไป ${overallPercentage}%`, `${overallPercentage}% used`)}
                   </span>
                 </div>
               </div>
@@ -451,7 +463,10 @@ export const BudgetOverviewCard: React.FC = () => {
                 />
                 {elapsedMonthPct > 0 && elapsedMonthPct < 100 && (
                   <div
-                    title={`เวลาของเดือนผ่านไปแล้ว ${elapsedMonthPct}%`}
+                    title={bi(
+                      `เวลาของเดือนผ่านไปแล้ว ${elapsedMonthPct}%`,
+                      `${elapsedMonthPct}% of the month has elapsed`
+                    )}
                     style={{
                       position: 'absolute',
                       left: `${elapsedMonthPct}%`,
@@ -493,10 +508,13 @@ export const BudgetOverviewCard: React.FC = () => {
                         color: 'var(--text-primary)',
                       }}
                     >
-                      รายจ่ายนอกหมวดที่ตั้งเพดานงบ
+                      {bi('รายจ่ายนอกหมวดที่ตั้งเพดานงบ', 'Spending Outside Category Caps')}
                     </div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                      มียอดใช้จ่ายจากหมวดหมู่ที่ยังไม่ได้กำหนดวงเงินย่อย (รวมอยู่ในยอดใช้จ่ายรวมแล้ว)
+                      {bi(
+                        'มียอดใช้จ่ายจากหมวดหมู่ที่ยังไม่ได้กำหนดวงเงินย่อย (รวมอยู่ในยอดใช้จ่ายรวมแล้ว)',
+                        'Expenses in categories without individual limits (already counted in total spending)'
+                      )}
                     </div>
                   </div>
                 </div>
@@ -504,7 +522,7 @@ export const BudgetOverviewCard: React.FC = () => {
                   className="stat-number"
                   style={{ fontSize: '0.95rem', color: 'var(--color-warning)' }}
                 >
-                  ฿{unbudgetedSpent.toLocaleString('th-TH')}
+                  ฿{unbudgetedSpent.toLocaleString(numLocale)}
                 </strong>
               </div>
             )}
@@ -522,10 +540,13 @@ export const BudgetOverviewCard: React.FC = () => {
                 }}
               >
                 <h3 style={{ fontSize: '0.975rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
-                  เพดานงบรายหมวดหมู่ ({categories.length} หมวด)
+                  {bi(
+                    `เพดานงบรายหมวดหมู่ (${categories.length} หมวด)`,
+                    `Category Budget Limits (${categories.length})`
+                  )}
                 </h3>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  แจ้งเตือนเมื่อใช้แตะ 75% และ 100%
+                  {bi('แจ้งเตือนเมื่อใช้แตะ 75% และ 100%', 'Alerts at 75% and 100%')}
                 </span>
               </div>
 
@@ -541,13 +562,17 @@ export const BudgetOverviewCard: React.FC = () => {
                     fontSize: '0.85rem',
                   }}
                 >
-                  ยังไม่ได้กำหนดเพดานงบแยกรายหมวดหมู่ — กดปุ่ม &ldquo;ตั้งค่างบประมาณ&rdquo; เพื่อคุมวงเงินเฉพาะหมวด
+                  {bi(
+                    'ยังไม่ได้กำหนดเพดานงบแยกรายหมวดหมู่ — กดปุ่ม "ตั้งค่างบประมาณ" เพื่อคุมวงเงินเฉพาะหมวด',
+                    'No per-category limits configured yet — click "Set Budget" to cap specific categories'
+                  )}
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                   {categories.map((cat) => {
                     const catBadge = getStatusBadge(cat.status, cat.percentage);
                     const catColor = getStatusColor(cat.status);
+                    const catLabel = tCat({ id: cat.categoryId, name: cat.categoryName });
 
                     return (
                       <div
@@ -584,7 +609,7 @@ export const BudgetOverviewCard: React.FC = () => {
                             >
                               <CategoryIcon
                                 icon={cat.icon}
-                                name={cat.categoryName}
+                                name={catLabel}
                                 color={cat.color}
                                 size={18}
                               />
@@ -597,14 +622,14 @@ export const BudgetOverviewCard: React.FC = () => {
                                   color: 'var(--text-primary)',
                                 }}
                               >
-                                {cat.categoryName}
+                                {catLabel}
                               </span>
                               <div
                                 className="stat-number"
                                 style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}
                               >
-                                ใช้ไป ฿{cat.spent.toLocaleString('th-TH')} / เพดาน ฿
-                                {cat.limit.toLocaleString('th-TH')}
+                                {bi('ใช้ไป', 'Spent')} ฿{cat.spent.toLocaleString(numLocale)} /{' '}
+                                {bi('เพดาน', 'Cap')} ฿{cat.limit.toLocaleString(numLocale)}
                               </div>
                             </div>
                           </div>
@@ -612,7 +637,9 @@ export const BudgetOverviewCard: React.FC = () => {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                             <div style={{ textAlign: 'right' }}>
                               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                                {cat.remaining >= 0 ? 'คงเหลือ: ' : 'เกินงบ: '}
+                                {cat.remaining >= 0
+                                  ? bi('คงเหลือ: ', 'Left: ')
+                                  : bi('เกินงบ: ', 'Over: ')}
                               </span>
                               <strong
                                 className="stat-number"
@@ -624,7 +651,7 @@ export const BudgetOverviewCard: React.FC = () => {
                                       : 'var(--color-expense)',
                                 }}
                               >
-                                ฿{Math.abs(cat.remaining).toLocaleString('th-TH')}
+                                ฿{Math.abs(cat.remaining).toLocaleString(numLocale)}
                               </strong>
                             </div>
 
@@ -710,7 +737,10 @@ export const BudgetOverviewCard: React.FC = () => {
                   margin: '0 0 0.25rem 0',
                 }}
               >
-                ยังไม่ได้กำหนดงบประมาณประจำเดือน {formatThaiMonthAD(effectiveMonth)}
+                {bi(
+                  `ยังไม่ได้กำหนดงบประมาณประจำเดือน ${formatMonth(effectiveMonth)}`,
+                  `No budget set for ${formatMonth(effectiveMonth)}`
+                )}
               </h3>
               <p
                 style={{
@@ -721,8 +751,14 @@ export const BudgetOverviewCard: React.FC = () => {
                 }}
               >
                 {totalSpent > 0
-                  ? `เดือนนี้มีรายจ่ายที่บันทึกแล้ว ฿${totalSpent.toLocaleString('th-TH')} — ตั้งงบประมาณเพื่อให้ระบบช่วยติดตามจังหวะการใช้เงิน`
-                  : 'การกำหนดงบประมาณช่วยให้คุณวางแผน ควบคุมรายจ่าย และติดตามจังหวะการใช้เงินในแต่ละเดือน'}
+                  ? bi(
+                      `เดือนนี้มีรายจ่ายที่บันทึกแล้ว ฿${totalSpent.toLocaleString('th-TH')} — ตั้งงบประมาณเพื่อให้ระบบช่วยติดตามจังหวะการใช้เงิน`,
+                      `You have already logged ฿${totalSpent.toLocaleString('en-US')} in expenses this month — set a budget to monitor your pace.`
+                    )
+                  : bi(
+                      'การกำหนดงบประมาณช่วยให้คุณวางแผน ควบคุมรายจ่าย และติดตามจังหวะการใช้เงินในแต่ละเดือน',
+                      'Setting a monthly budget helps you plan, control expenses, and pace spending throughout the month.'
+                    )}
               </p>
             </div>
             <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -734,7 +770,10 @@ export const BudgetOverviewCard: React.FC = () => {
                   onClick={handleCopyPreviousMonth}
                   isLoading={isCopying}
                 >
-                  คัดลอกงบจากเดือนก่อน ({formatThaiMonthAD(prevMonth)})
+                  {bi(
+                    `คัดลอกงบจากเดือนก่อน (${formatMonth(prevMonth)})`,
+                    `Copy Previous Month (${formatMonth(prevMonth)})`
+                  )}
                 </Button>
               )}
               <Button
@@ -743,7 +782,7 @@ export const BudgetOverviewCard: React.FC = () => {
                 icon={<Settings size={16} />}
                 onClick={() => setIsModalOpen(true)}
               >
-                กำหนดงบประมาณเดือนนี้
+                {bi('กำหนดงบประมาณเดือนนี้', 'Set Monthly Budget')}
               </Button>
             </div>
           </div>

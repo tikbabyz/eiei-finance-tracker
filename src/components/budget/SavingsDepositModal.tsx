@@ -9,6 +9,7 @@ import { useFinance } from '../../context/FinanceContext';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { ConfettiEffect } from '../ui/ConfettiEffect';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export interface SavingsDepositModalProps {
   isOpen: boolean;
@@ -36,6 +37,8 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
   onWithdraw,
   onTriggerConfetti,
 }) => {
+  const { bi, locale } = useTranslation();
+  const numLocale = locale === 'en' ? 'en-US' : 'th-TH';
   const [amount, setAmount] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -78,12 +81,17 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
 
     const val = Number.parseFloat(amount);
     if (!Number.isFinite(val) || val <= 0) {
-      setErrorMsg('กรุณาระบุจำนวนเงินที่มากกว่า 0');
+      setErrorMsg(bi('กรุณาระบุจำนวนเงินที่มากกว่า 0', 'Please enter an amount greater than 0'));
       return;
     }
 
     if (!isDeposit && val > current) {
-      setErrorMsg(`ไม่สามารถถอนเงินเกินยอดสะสมปัจจุบัน (฿${current.toLocaleString('th-TH')}) ได้`);
+      setErrorMsg(
+        bi(
+          `ไม่สามารถถอนเงินเกินยอดสะสมปัจจุบัน (฿${current.toLocaleString('th-TH')}) ได้`,
+          `Cannot withdraw more than current balance (฿${current.toLocaleString('en-US')})`
+        )
+      );
       return;
     }
 
@@ -151,15 +159,22 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
         </div>
         <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
           {celebrationInfo.reachedTarget
-            ? `ยินดีด้วย! บรรลุเป้าหมาย "${goal.name}" แล้ว`
-            : `ฝากเงินออมสำเร็จ +฿${celebrationInfo.depositedAmount.toLocaleString('th-TH')}`}
+            ? bi(
+                `ยินดีด้วย! บรรลุเป้าหมาย "${goal.name}" แล้ว`,
+                `Congratulations! Goal "${goal.name}" reached!`
+              )
+            : bi(
+                `ฝากเงินออมสำเร็จ +฿${celebrationInfo.depositedAmount.toLocaleString('th-TH')}`,
+                `Deposited +฿${celebrationInfo.depositedAmount.toLocaleString('en-US')}`
+              )}
         </h3>
         <p className="stat-number" style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', margin: 0 }}>
-          ยอดสะสมล่าสุด: <strong>฿{celebrationInfo.newBalance.toLocaleString('th-TH')}</strong> / ฿
-          {target.toLocaleString('th-TH')}
+          {bi('ยอดสะสมล่าสุด:', 'Updated balance:')}{' '}
+          <strong>฿{celebrationInfo.newBalance.toLocaleString(numLocale)}</strong> / ฿
+          {target.toLocaleString(numLocale)}
         </p>
         <Button variant="secondary" size="sm" onClick={onClose}>
-          ปิดหน้าต่าง
+          {bi('ปิดหน้าต่าง', 'Close')}
         </Button>
       </div>
     );
@@ -232,11 +247,11 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
             {goal.name}
           </h4>
           <div className="stat-number" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            ยอดสะสมปัจจุบัน:{' '}
+            {bi('ยอดสะสมปัจจุบัน:', 'Current:')}{' '}
             <strong style={{ color: 'var(--text-primary)' }}>
-              ฿{current.toLocaleString('th-TH')}
+              ฿{current.toLocaleString(numLocale)}
             </strong>{' '}
-            / เป้าหมาย ฿{target.toLocaleString('th-TH')}
+            / {bi('เป้าหมาย', 'Target')} ฿{target.toLocaleString(numLocale)}
           </div>
         </div>
       </div>
@@ -248,7 +263,9 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
           className="form-label"
           style={{ display: 'block', marginBottom: '0.375rem' }}
         >
-          {isDeposit ? 'จำนวนเงินที่ต้องการฝาก (บาท)' : 'จำนวนเงินที่ต้องการถอน (บาท)'}{' '}
+          {isDeposit
+            ? bi('จำนวนเงินที่ต้องการฝาก (บาท)', 'Deposit Amount (THB)')
+            : bi('จำนวนเงินที่ต้องการถอน (บาท)', 'Withdraw Amount (THB)')}{' '}
           <span style={{ color: 'var(--color-expense)' }}>*</span>
         </label>
         <div style={{ position: 'relative' }}>
@@ -284,7 +301,7 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
       {/* Quick Amount Buttons */}
       <div>
         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem' }}>
-          เพิ่มจำนวนเงินด่วน:
+          {bi('เพิ่มจำนวนเงินด่วน:', 'Quick add:')}
         </span>
         <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
           {QUICK_AMOUNTS.map((amt) => (
@@ -304,7 +321,7 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
                 cursor: 'pointer',
               }}
             >
-              +{amt.toLocaleString('th-TH')}
+              +{amt.toLocaleString(numLocale)}
             </button>
           ))}
         </div>
@@ -324,7 +341,9 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
             justifyContent: 'space-between',
           }}
         >
-          <span style={{ color: 'var(--text-secondary)' }}>ยอดเงินสะสมหลังทำรายการ:</span>
+          <span style={{ color: 'var(--text-secondary)' }}>
+            {bi('ยอดเงินสะสมหลังทำรายการ:', 'Balance after transaction:')}
+          </span>
           <strong
             className="stat-number"
             style={{
@@ -332,7 +351,7 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
               color: isDeposit ? 'var(--color-income)' : 'var(--color-warning)',
             }}
           >
-            ฿{projectedBalance.toLocaleString('th-TH')}
+            ฿{projectedBalance.toLocaleString(numLocale)}
           </strong>
         </div>
       )}
@@ -348,7 +367,7 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
         }}
       >
         <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
-          ยกเลิก
+          {bi('ยกเลิก', 'Cancel')}
         </Button>
         <Button
           type="submit"
@@ -356,7 +375,7 @@ const SavingsDepositForm: React.FC<SavingsDepositFormProps> = ({
           isLoading={isSubmitting}
           disabled={parsedAmount <= 0}
         >
-          {isDeposit ? 'ยืนยันการฝากเงิน' : 'ยืนยันการถอนเงิน'}
+          {isDeposit ? bi('ยืนยันการฝากเงิน', 'Confirm Deposit') : bi('ยืนยันการถอนเงิน', 'Confirm Withdrawal')}
         </Button>
       </div>
     </form>
@@ -370,6 +389,7 @@ export const SavingsDepositModal: React.FC<SavingsDepositModalProps> = ({
   mode,
 }) => {
   const { depositSavingsGoal, withdrawSavingsGoal } = useFinance();
+  const { bi } = useTranslation();
   const [showConfetti, setShowConfetti] = useState(false);
 
   const isDeposit = mode === 'deposit';
@@ -396,7 +416,9 @@ export const SavingsDepositModal: React.FC<SavingsDepositModalProps> = ({
             >
               {isDeposit ? <PlusCircle size={18} /> : <MinusCircle size={18} />}
             </div>
-            <span>{isDeposit ? 'ฝากเงินเข้าเป้าหมาย' : 'ถอนเงินจากเป้าหมาย'}</span>
+            <span>
+              {isDeposit ? bi('ฝากเงินเข้าเป้าหมาย', 'Deposit to Goal') : bi('ถอนเงินจากเป้าหมาย', 'Withdraw from Goal')}
+            </span>
           </div>
         }
       >

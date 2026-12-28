@@ -6,6 +6,7 @@ import { useFinance } from '../../context/FinanceContext';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export const BackupRestoreCard: React.FC = () => {
   const {
@@ -20,6 +21,7 @@ export const BackupRestoreCard: React.FC = () => {
     recurringTransactions,
     salaryPlan,
   } = useFinance();
+  const { bi, locale } = useTranslation();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [pendingJson, setPendingJson] = useState<string | null>(null);
@@ -62,16 +64,19 @@ export const BackupRestoreCard: React.FC = () => {
   };
 
   const coverageItems = [
-    { label: 'ธุรกรรม', count: `${transactions.length} รายการ` },
-    { label: 'หมวดหมู่', count: `${categories.length} หมวด` },
-    { label: 'งบประมาณ', count: `${budgets.length} เดือน` },
-    { label: 'เป้าหมายออม', count: `${savingsGoals.length} เป้าหมาย` },
-    { label: 'หนี้สิน/ผ่อนชำระ', count: `${debts.length} รายการ` },
-    { label: 'แผนชีวิตประจำวัน', count: `${plannerTasks.length} กิจกรรม` },
-    { label: 'รายการประจำ', count: `${recurringTransactions.length} รายการ` },
+    { label: bi('ธุรกรรม', 'Transactions'), count: `${transactions.length} ${bi('รายการ', 'items')}` },
+    { label: bi('หมวดหมู่', 'Categories'), count: `${categories.length} ${bi('หมวด', 'items')}` },
+    { label: bi('งบประมาณ', 'Budgets'), count: `${budgets.length} ${bi('เดือน', 'months')}` },
+    { label: bi('เป้าหมายออม', 'Savings Goals'), count: `${savingsGoals.length} ${bi('เป้าหมาย', 'goals')}` },
+    { label: bi('หนี้สิน/ผ่อนชำระ', 'Debts'), count: `${debts.length} ${bi('รายการ', 'items')}` },
+    { label: bi('แผนชีวิตประจำวัน', 'Planner Tasks'), count: `${plannerTasks.length} ${bi('กิจกรรม', 'tasks')}` },
+    { label: bi('รายการประจำ', 'Recurring'), count: `${recurringTransactions.length} ${bi('รายการ', 'items')}` },
     {
-      label: 'แผนเงินเดือน',
-      count: salaryPlan.baseSalary > 0 ? `฿${salaryPlan.baseSalary.toLocaleString('th-TH')}` : 'ค่าเริ่มต้น',
+      label: bi('แผนเงินเดือน', 'Salary Plan'),
+      count:
+        salaryPlan.baseSalary > 0
+          ? `฿${salaryPlan.baseSalary.toLocaleString(locale === 'en' ? 'en-US' : 'th-TH')}`
+          : bi('ค่าเริ่มต้น', 'Default'),
     },
   ];
 
@@ -95,10 +100,13 @@ export const BackupRestoreCard: React.FC = () => {
         </div>
         <div>
           <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>
-            สำรองและกู้คืนข้อมูลครบชุด (JSON Backup v2)
+            {bi('สำรองและกู้คืนข้อมูลครบชุด (JSON Backup v2)', 'Full Backup & Restore (JSON v2)')}
           </h3>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-            ย้ายเครื่อง เก็บสำรองข้อมูลทั้งหมดทุกหมวด หรือกู้คืนได้ทั้งไฟล์เวอร์ชัน 1 และ 2
+            {bi(
+              'ย้ายเครื่อง เก็บสำรองข้อมูลทั้งหมดทุกหมวด หรือกู้คืนได้ทั้งไฟล์เวอร์ชัน 1 และ 2',
+              'Move devices, archive all workspace data, or restore v1 & v2 backup files'
+            )}
           </p>
         </div>
       </div>
@@ -153,10 +161,13 @@ export const BackupRestoreCard: React.FC = () => {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600, fontSize: '0.92rem' }}>
               <Download size={17} color="var(--color-primary)" aria-hidden="true" />
-              <span>ดาวน์โหลดไฟล์สำรองข้อมูล (v2)</span>
+              <span>{bi('ดาวน์โหลดไฟล์สำรองข้อมูล (v2)', 'Download Backup File (v2)')}</span>
             </div>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.35rem', lineHeight: 1.5 }}>
-              ส่งออกครบทุกส่วน ได้แก่ ธุรกรรม หมวดหมู่ งบประมาณ เป้าหมายออม หนี้สิน แผนชีวิต รายการประจำ แผนเงินเดือน และการตั้งค่า
+              {bi(
+                'ส่งออกครบทุกส่วน ได้แก่ ธุรกรรม หมวดหมู่ งบประมาณ เป้าหมายออม หนี้สิน แผนชีวิต รายการประจำ แผนเงินเดือน และการตั้งค่า',
+                'Exports everything: transactions, categories, budgets, savings goals, debts, planner tasks, recurring items, salary plan, and preferences'
+              )}
             </p>
           </div>
 
@@ -169,7 +180,7 @@ export const BackupRestoreCard: React.FC = () => {
             }}
             icon={<FileJson size={16} aria-hidden="true" />}
           >
-            ดาวน์โหลด Backup JSON v2
+            {bi('ดาวน์โหลด Backup JSON v2', 'Download Backup JSON v2')}
           </Button>
         </div>
 
@@ -189,10 +200,13 @@ export const BackupRestoreCard: React.FC = () => {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600, fontSize: '0.92rem' }}>
               <Upload size={17} color="var(--color-primary)" aria-hidden="true" />
-              <span>กู้คืนข้อมูลจากไฟล์ JSON</span>
+              <span>{bi('กู้คืนข้อมูลจากไฟล์ JSON', 'Restore from JSON Backup')}</span>
             </div>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.35rem', lineHeight: 1.5 }}>
-              เลือกไฟล์สำรอง JSON (รองรับ v1 และ v2) ระบบตรวจสอบโครงสร้างและกู้คืนแบบ Atomic พร้อมย้อนกลับอัตโนมัติหากไฟล์เสียหาย
+              {bi(
+                'เลือกไฟล์สำรอง JSON (รองรับ v1 และ v2) ระบบตรวจสอบโครงสร้างและกู้คืนแบบ Atomic พร้อมย้อนกลับอัตโนมัติหากไฟล์เสียหาย',
+                'Select a JSON backup (v1 or v2). Validated and restored atomically with automatic rollback if corrupted'
+              )}
             </p>
           </div>
 
@@ -202,7 +216,7 @@ export const BackupRestoreCard: React.FC = () => {
             accept=".json,application/json"
             style={{ display: 'none' }}
             onChange={handleFileChange}
-            aria-label="เลือกไฟล์สำรองข้อมูล JSON"
+            aria-label={bi('เลือกไฟล์สำรองข้อมูล JSON', 'Select JSON backup file')}
           />
 
           <Button
@@ -214,7 +228,7 @@ export const BackupRestoreCard: React.FC = () => {
             }}
             icon={<Upload size={16} aria-hidden="true" />}
           >
-            เลือกไฟล์ JSON เพื่อกู้คืน
+            {bi('เลือกไฟล์ JSON เพื่อกู้คืน', 'Choose JSON File to Restore')}
           </Button>
         </div>
       </div>
@@ -229,7 +243,7 @@ export const BackupRestoreCard: React.FC = () => {
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-warning)' }}>
             <AlertTriangle size={20} aria-hidden="true" />
-            <span>ยืนยันการกู้คืนข้อมูล</span>
+            <span>{bi('ยืนยันการกู้คืนข้อมูล', 'Confirm Data Restore')}</span>
           </div>
         }
         footer={
@@ -242,7 +256,7 @@ export const BackupRestoreCard: React.FC = () => {
               }}
               disabled={isRestoring}
             >
-              ยกเลิก
+              {bi('ยกเลิก', 'Cancel')}
             </Button>
             <Button
               variant="primary"
@@ -250,14 +264,15 @@ export const BackupRestoreCard: React.FC = () => {
               onClick={handleConfirmRestore}
               icon={<Check size={16} aria-hidden="true" />}
             >
-              ยืนยันการเขียนทับข้อมูล
+              {bi('ยืนยันการเขียนทับข้อมูล', 'Confirm & Overwrite Data')}
             </Button>
           </>
         }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
           <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-            คุณกำลังจะกู้คืนข้อมูลจากไฟล์: <strong style={{ color: 'var(--text-primary)' }}>{fileName}</strong>
+            {bi('คุณกำลังจะกู้คืนข้อมูลจากไฟล์:', 'You are about to restore data from:')}{' '}
+            <strong style={{ color: 'var(--text-primary)' }}>{fileName}</strong>
           </p>
           <div
             style={{
@@ -270,7 +285,11 @@ export const BackupRestoreCard: React.FC = () => {
               lineHeight: 1.55,
             }}
           >
-            <strong>คำเตือน:</strong> การกู้คืนข้อมูลจะแทนที่ข้อมูลเดิมทั้งหมดในทุกส่วน (ธุรกรรม หมวดหมู่ งบประมาณ เป้าหมาย หนี้สิน แผนงาน และรายการประจำ) ด้วยข้อมูลจากไฟล์สำรองนี้ คุณแน่ใจหรือไม่?
+            <strong>{bi('คำเตือน:', 'Warning:')}</strong>{' '}
+            {bi(
+              'การกู้คืนข้อมูลจะแทนที่ข้อมูลเดิมทั้งหมดในทุกส่วน (ธุรกรรม หมวดหมู่ งบประมาณ เป้าหมาย หนี้สิน แผนงาน และรายการประจำ) ด้วยข้อมูลจากไฟล์สำรองนี้ คุณแน่ใจหรือไม่?',
+              'Restoring will overwrite all existing data (transactions, categories, budgets, goals, debts, planner tasks, and recurring items) with this backup file. Continue?'
+            )}
           </div>
         </div>
       </Modal>

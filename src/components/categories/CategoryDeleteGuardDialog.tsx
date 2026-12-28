@@ -6,6 +6,7 @@ import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Category } from '../../types/category';
 import { CategoryIcon } from '../ui/CategoryIcon';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export interface CategoryDeleteGuardDialogProps {
   isOpen: boolean;
@@ -20,7 +21,11 @@ export const CategoryDeleteGuardDialog: React.FC<CategoryDeleteGuardDialogProps>
   category,
   linkedCount,
 }) => {
+  const { bi, tCat, locale } = useTranslation();
+
   if (!category) return null;
+
+  const catLabel = tCat(category);
 
   return (
     <Modal
@@ -30,12 +35,12 @@ export const CategoryDeleteGuardDialog: React.FC<CategoryDeleteGuardDialogProps>
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-warning)' }}>
           <ShieldAlert size={20} aria-hidden="true" />
-          <span>ไม่สามารถลบหมวดหมู่ที่กำลังใช้งานอยู่</span>
+          <span>{bi('ไม่สามารถลบหมวดหมู่ที่กำลังใช้งานอยู่', 'Cannot Delete Active Category')}</span>
         </div>
       }
       footer={
         <Button variant="primary" onClick={onClose}>
-          รับทราบและปิด
+          {bi('รับทราบและปิด', 'Got It')}
         </Button>
       }
     >
@@ -69,17 +74,18 @@ export const CategoryDeleteGuardDialog: React.FC<CategoryDeleteGuardDialogProps>
                 flexWrap: 'wrap',
               }}
             >
-              <span>ไม่สามารถลบหมวดหมู่</span>
+              <span>{bi('ไม่สามารถลบหมวดหมู่', 'Cannot delete category')}</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: category.color }}>
                 <CategoryIcon icon={category.icon} size={16} color={category.color} />
-                <strong>&quot;{category.name}&quot;</strong>
+                <strong>&quot;{catLabel}&quot;</strong>
               </span>
-              <span>ได้</span>
+              {locale === 'th' && <span>ได้</span>}
             </div>
             <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-              ปัจจุบันมีรายการที่ผูกอยู่กับหมวดหมู่นี้จำนวน{' '}
+              {bi('ปัจจุบันมีรายการที่ผูกอยู่กับหมวดหมู่นี้จำนวน ', 'Currently linked to ')}
               <strong className="stat-number" style={{ color: 'var(--color-expense)' }}>
-                {linkedCount.toLocaleString('th-TH')} รายการ
+                {linkedCount.toLocaleString(locale === 'en' ? 'en-US' : 'th-TH')}{' '}
+                {bi('รายการ', 'items')}
               </strong>
             </div>
           </div>
@@ -97,12 +103,26 @@ export const CategoryDeleteGuardDialog: React.FC<CategoryDeleteGuardDialogProps>
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontWeight: 600, color: 'var(--text-primary)' }}>
             <Info size={16} color="var(--color-primary)" aria-hidden="true" />
-            <span>แนวทางที่แนะนำ:</span>
+            <span>{bi('แนวทางที่แนะนำ:', 'Recommended steps:')}</span>
           </div>
           <ol style={{ paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-            <li>ไปที่แท็บ <strong>&quot;ธุรกรรม&quot;</strong> แล้วกรองรายการตามหมวดหมู่นี้</li>
-            <li>แก้ไขรายการเพื่อย้ายไปยังหมวดหมู่อื่น หรือลบรายการที่ไม่ต้องการ</li>
-            <li>เมื่อไม่มีรายการใดผูกอยู่แล้ว จึงจะสามารถลบหมวดหมู่นี้ได้อย่างปลอดภัย</li>
+            <li>
+              {bi('ไปที่แท็บ ', 'Go to the ')}
+              <strong>&quot;{bi('รายการ', 'Transactions')}&quot;</strong>
+              {bi(' แล้วกรองรายการตามหมวดหมู่นี้', ' tab and filter by this category')}
+            </li>
+            <li>
+              {bi(
+                'แก้ไขรายการเพื่อย้ายไปยังหมวดหมู่อื่น หรือลบรายการที่ไม่ต้องการ',
+                'Reassign those items to another category or delete unwanted items'
+              )}
+            </li>
+            <li>
+              {bi(
+                'เมื่อไม่มีรายการใดผูกอยู่แล้ว จึงจะสามารถลบหมวดหมู่นี้ได้อย่างปลอดภัย',
+                'Once no items remain linked, you can safely delete this category'
+              )}
+            </li>
           </ol>
         </div>
       </div>

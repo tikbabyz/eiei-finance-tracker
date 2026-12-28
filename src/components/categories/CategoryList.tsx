@@ -12,25 +12,22 @@ import { CategoryFormModal } from './CategoryFormModal';
 import { CategoryDeleteGuardDialog } from './CategoryDeleteGuardDialog';
 import { inferExpenseCategoryBucket } from '../../constants/defaultCategories';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+import { useTranslation } from '../../i18n/useTranslation';
 
-const BUCKET_META: Record<CategoryBucket, { label: string; color: string; bg: string }> = {
+const BUCKET_COLORS: Record<CategoryBucket, { color: string; bg: string }> = {
   needs: {
-    label: 'สิ่งจำเป็น',
     color: 'var(--color-info)',
     bg: 'var(--color-info-bg)',
   },
   wants: {
-    label: 'ไลฟ์สไตล์',
     color: 'var(--color-primary)',
     bg: 'var(--color-primary-bg)',
   },
   debt: {
-    label: 'หนี้สิน/ผ่อน',
     color: 'var(--color-expense)',
     bg: 'var(--color-expense-bg)',
   },
   savings: {
-    label: 'ออม/ลงทุน',
     color: 'var(--color-income)',
     bg: 'var(--color-income-bg)',
   },
@@ -38,6 +35,14 @@ const BUCKET_META: Record<CategoryBucket, { label: string; color: string; bg: st
 
 export const CategoryList: React.FC = () => {
   const { categories, transactions, recurringTransactions, deleteCategory } = useFinance();
+  const { bi, tCat } = useTranslation();
+
+  const bucketLabels: Record<CategoryBucket, string> = {
+    needs: bi('สิ่งจำเป็น', 'Needs'),
+    wants: bi('ไลฟ์สไตล์', 'Wants'),
+    debt: bi('หนี้สิน/ผ่อน', 'Debt'),
+    savings: bi('ออม/ลงทุน', 'Savings'),
+  };
 
   const [activeTypeTab, setActiveTypeTab] = useState<'all' | TransactionType>('all');
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
@@ -112,9 +117,11 @@ export const CategoryList: React.FC = () => {
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Tag size={19} color="var(--color-primary)" aria-hidden="true" />
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>จัดการหมวดหมู่</h3>
+          <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>
+            {bi('จัดการหมวดหมู่', 'Manage Categories')}
+          </h3>
           <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            ({categories.length} หมวดหมู่)
+            ({categories.length} {bi('หมวดหมู่', 'categories')})
           </span>
         </div>
 
@@ -127,7 +134,7 @@ export const CategoryList: React.FC = () => {
             setIsCreating(true);
           }}
         >
-          เพิ่มหมวดหมู่ใหม่
+          {bi('เพิ่มหมวดหมู่ใหม่', 'Add Category')}
         </Button>
       </div>
 
@@ -135,14 +142,14 @@ export const CategoryList: React.FC = () => {
       <div
         className="sub-tabs"
         role="group"
-        aria-label="กรองหมวดหมู่ตามประเภท"
+        aria-label={bi('กรองหมวดหมู่ตามประเภท', 'Filter categories by type')}
         style={{ marginBottom: '1.15rem' }}
       >
         {(
           [
-            { id: 'all', label: 'ทั้งหมด' },
-            { id: 'expense', label: 'หมวดรายจ่าย' },
-            { id: 'income', label: 'หมวดรายรับ' },
+            { id: 'all', label: bi('ทั้งหมด', 'All') },
+            { id: 'expense', label: bi('หมวดรายจ่าย', 'Expenses') },
+            { id: 'income', label: bi('หมวดรายรับ', 'Income') },
           ] as const
         ).map((tab) => {
           const isActive = activeTypeTab === tab.id;
@@ -176,7 +183,9 @@ export const CategoryList: React.FC = () => {
           const isIncome = cat.type === 'income';
           const resolvedBucket =
             cat.type === 'expense' ? (cat.bucket ?? inferExpenseCategoryBucket(cat)) : undefined;
-          const bucketMeta = resolvedBucket ? BUCKET_META[resolvedBucket] : null;
+          const bucketStyle = resolvedBucket ? BUCKET_COLORS[resolvedBucket] : null;
+          const bucketLabel = resolvedBucket ? bucketLabels[resolvedBucket] : null;
+          const catLabel = tCat(cat);
 
           return (
             <div
@@ -223,14 +232,14 @@ export const CategoryList: React.FC = () => {
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
                     }}
-                    title={cat.name}
+                    title={catLabel}
                   >
-                    {cat.name}
+                    {catLabel}
                   </span>
 
                   {cat.isSystem && (
                     <span
-                      title="หมวดหมู่มาตรฐานของระบบ"
+                      title={bi('หมวดหมู่มาตรฐานของระบบ', 'Default system category')}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -246,7 +255,7 @@ export const CategoryList: React.FC = () => {
                       }}
                     >
                       <Lock size={9} aria-hidden="true" />
-                      ระบบ
+                      {bi('ระบบ', 'System')}
                     </span>
                   )}
                 </div>
@@ -267,26 +276,28 @@ export const CategoryList: React.FC = () => {
                       color: isIncome ? 'var(--color-income)' : 'var(--color-expense)',
                     }}
                   >
-                    {isIncome ? 'รายรับ' : 'รายจ่าย'}
+                    {isIncome ? bi('รายรับ', 'Income') : bi('รายจ่าย', 'Expense')}
                   </span>
 
-                  {bucketMeta && (
+                  {bucketStyle && bucketLabel && (
                     <span
                       style={{
                         fontSize: '0.68rem',
                         fontWeight: 600,
                         padding: '0.08rem 0.45rem',
                         borderRadius: 'var(--radius-pill)',
-                        backgroundColor: bucketMeta.bg,
-                        color: bucketMeta.color,
+                        backgroundColor: bucketStyle.bg,
+                        color: bucketStyle.color,
                       }}
                     >
-                      {bucketMeta.label}
+                      {bucketLabel}
                     </span>
                   )}
 
                   <span>•</span>
-                  <span className="stat-number">{count} รายการ</span>
+                  <span className="stat-number">
+                    {count} {bi('รายการ', 'items')}
+                  </span>
                 </div>
               </div>
 
@@ -298,8 +309,8 @@ export const CategoryList: React.FC = () => {
                     SoundSynthesizer.playClickSound();
                     setEditingCategory(cat);
                   }}
-                  aria-label={`แก้ไขหมวดหมู่ ${cat.name}`}
-                  title="แก้ไขหมวดหมู่"
+                  aria-label={bi(`แก้ไขหมวดหมู่ ${catLabel}`, `Edit category ${catLabel}`)}
+                  title={bi('แก้ไขหมวดหมู่', 'Edit category')}
                   style={{
                     width: '36px',
                     height: '36px',
@@ -319,8 +330,8 @@ export const CategoryList: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleRequestDelete(cat)}
-                    aria-label={`ลบหมวดหมู่ ${cat.name}`}
-                    title="ลบหมวดหมู่"
+                    aria-label={bi(`ลบหมวดหมู่ ${catLabel}`, `Delete category ${catLabel}`)}
+                    title={bi('ลบหมวดหมู่', 'Delete category')}
                     style={{
                       width: '36px',
                       height: '36px',
@@ -363,7 +374,7 @@ export const CategoryList: React.FC = () => {
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-expense)' }}>
             <AlertTriangle size={19} aria-hidden="true" />
-            <span>ยืนยันการลบหมวดหมู่</span>
+            <span>{bi('ยืนยันการลบหมวดหมู่', 'Confirm Delete Category')}</span>
           </div>
         }
         footer={
@@ -373,7 +384,7 @@ export const CategoryList: React.FC = () => {
               onClick={() => setConfirmDeleteCategory(null)}
               disabled={isDeleting}
             >
-              ยกเลิก
+              {bi('ยกเลิก', 'Cancel')}
             </Button>
             <Button
               variant="danger"
@@ -381,18 +392,18 @@ export const CategoryList: React.FC = () => {
               onClick={handleConfirmDelete}
               icon={<Trash2 size={15} aria-hidden="true" />}
             >
-              ยืนยันการลบ
+              {bi('ยืนยันการลบ', 'Delete')}
             </Button>
           </>
         }
       >
         {confirmDeleteCategory && (
           <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-            คุณต้องการลบหมวดหมู่{' '}
+            {bi('คุณต้องการลบหมวดหมู่ ', 'Are you sure you want to delete category ')}
             <strong style={{ color: 'var(--text-primary)' }}>
-              &quot;{confirmDeleteCategory.name}&quot;
-            </strong>{' '}
-            ใช่หรือไม่? การดำเนินการนี้ไม่สามารถย้อนกลับได้
+              &quot;{tCat(confirmDeleteCategory)}&quot;
+            </strong>
+            {bi(' ใช่หรือไม่? การดำเนินการนี้ไม่สามารถย้อนกลับได้', '? This action cannot be undone.')}
           </p>
         )}
       </Modal>

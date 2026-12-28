@@ -10,6 +10,7 @@ import { useFinance } from '../../context/FinanceContext';
 import { AVAILABLE_LUCIDE_ICONS, CategoryIcon } from '../ui/CategoryIcon';
 import { inferExpenseCategoryBucket } from '../../constants/defaultCategories';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export interface CategoryFormModalProps {
   isOpen: boolean;
@@ -17,32 +18,25 @@ export interface CategoryFormModalProps {
   category?: Category | null;
 }
 
-const COLOR_PALETTE: Array<{ hex: string; label: string }> = [
-  { hex: '#dc5774', label: 'สีเบอร์รีคอรัล' },
-  { hex: '#e08d58', label: 'สีพีชคาราเมล' },
-  { hex: '#d48a28', label: 'สีน้ำผึ้งอำพัน' },
-  { hex: '#2d9f74', label: 'สีเขียวมิ้นต์เซจ' },
-  { hex: '#4aa89c', label: 'สีเขียวมัทฉะอมฟ้า' },
-  { hex: '#6c8cc4', label: 'สีฟ้าคอร์นฟลาวเวอร์' },
-  { hex: '#e8729a', label: 'สีสตรอว์เบอร์รีโรส' },
-  { hex: '#9b85d4', label: 'สีม่วงลาเวนเดอร์' },
-  { hex: '#e594b3', label: 'สีชมพูพาสเทล' },
-  { hex: '#5c85c6', label: 'สีฟ้าพาสเทล' },
-  { hex: '#7ba65a', label: 'สีเขียวใบชา' },
-  { hex: '#8f756e', label: 'สีโกโก้อุ่น' },
+const COLOR_PALETTE: Array<{ hex: string; labelTh: string; labelEn: string }> = [
+  { hex: '#dc5774', labelTh: 'สีเบอร์รีคอรัล', labelEn: 'Berry Coral' },
+  { hex: '#e08d58', labelTh: 'สีพีชคาราเมล', labelEn: 'Peach Caramel' },
+  { hex: '#d48a28', labelTh: 'สีน้ำผึ้งอำพัน', labelEn: 'Honey Amber' },
+  { hex: '#2d9f74', labelTh: 'สีเขียวมิ้นต์เซจ', labelEn: 'Mint Sage' },
+  { hex: '#4aa89c', labelTh: 'สีเขียวมัทฉะอมฟ้า', labelEn: 'Matcha Teal' },
+  { hex: '#6c8cc4', labelTh: 'สีฟ้าคอร์นฟลาวเวอร์', labelEn: 'Cornflower Blue' },
+  { hex: '#e8729a', labelTh: 'สีสตรอว์เบอร์รีโรส', labelEn: 'Strawberry Rose' },
+  { hex: '#9b85d4', labelTh: 'สีม่วงลาเวนเดอร์', labelEn: 'Lavender Purple' },
+  { hex: '#e594b3', labelTh: 'สีชมพูพาสเทล', labelEn: 'Pastel Pink' },
+  { hex: '#5c85c6', labelTh: 'สีฟ้าพาสเทล', labelEn: 'Pastel Blue' },
+  { hex: '#7ba65a', labelTh: 'สีเขียวใบชา', labelEn: 'Tea Green' },
+  { hex: '#8f756e', labelTh: 'สีโกโก้อุ่น', labelEn: 'Warm Cocoa' },
 ];
 
 const EMOJI_PRESETS = [
   '🍔', '🚗', '🏠', '🎮', '🏥', '✈️', '💻', '💰',
   '📈', '🎁', '🎓', '🛍️', '☕', '📱', '🚌', '⚡',
   '🛒', '🎬', '🏋️', '📚', '👕', '🐶', '🧾', '🍕',
-];
-
-const BUCKET_OPTIONS: Array<{ value: CategoryBucket; label: string; hint: string }> = [
-  { value: 'needs', label: 'สิ่งจำเป็น (Needs)', hint: 'อาหาร ที่พัก เดินทาง สุขภาพ' },
-  { value: 'wants', label: 'ไลฟ์สไตล์ (Wants)', hint: 'ช้อปปิ้ง ท่องเที่ยว บันเทิง' },
-  { value: 'debt', label: 'หนี้สิน/ผ่อน (Debt)', hint: 'บัตรเครดิต ผ่อนชำระ สินเชื่อ' },
-  { value: 'savings', label: 'ออม/ลงทุน (Savings)', hint: 'เงินออม กองทุน ลงทุนระยะยาว' },
 ];
 
 const LUCIDE_ICON_SET = new Set<string>(AVAILABLE_LUCIDE_ICONS);
@@ -54,8 +48,32 @@ interface CategoryFormBodyProps {
 
 const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }) => {
   const { addCategory, updateCategory } = useFinance();
+  const { bi, isEn } = useTranslation();
   const isEditing = Boolean(category);
   const nameInputId = useId();
+
+  const bucketOptions: Array<{ value: CategoryBucket; label: string; hint: string }> = [
+    {
+      value: 'needs',
+      label: bi('สิ่งจำเป็น (Needs)', 'Needs'),
+      hint: bi('อาหาร ที่พัก เดินทาง สุขภาพ', 'Food, housing, transit, health'),
+    },
+    {
+      value: 'wants',
+      label: bi('ไลฟ์สไตล์ (Wants)', 'Wants'),
+      hint: bi('ช้อปปิ้ง ท่องเที่ยว บันเทิง', 'Shopping, travel, leisure'),
+    },
+    {
+      value: 'debt',
+      label: bi('หนี้สิน/ผ่อน (Debt)', 'Debt'),
+      hint: bi('บัตรเครดิต ผ่อนชำระ สินเชื่อ', 'Credit cards, loans, installments'),
+    },
+    {
+      value: 'savings',
+      label: bi('ออม/ลงทุน (Savings)', 'Savings'),
+      hint: bi('เงินออม กองทุน ลงทุนระยะยาว', 'Savings, funds, long-term investing'),
+    },
+  ];
 
   const [name, setName] = useState<string>(category?.name ?? '');
   const [type, setType] = useState<TransactionType>(category?.type ?? 'expense');
@@ -75,7 +93,7 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setErrorMsg('กรุณาระบุชื่อหมวดหมู่');
+      setErrorMsg(bi('กรุณาระบุชื่อหมวดหมู่', 'Please enter a category name'));
       return;
     }
 
@@ -114,7 +132,7 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
       {!isEditing && (
         <div
           role="group"
-          aria-label="เลือกประเภทหมวดหมู่"
+          aria-label={bi('เลือกประเภทหมวดหมู่', 'Select category type')}
           style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}
         >
           <button
@@ -138,7 +156,7 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
               color: type === 'expense' ? 'var(--color-expense)' : 'var(--text-secondary)',
             }}
           >
-            หมวดหมู่รายจ่าย
+            {bi('หมวดหมู่รายจ่าย', 'Expense Category')}
           </button>
           <button
             type="button"
@@ -161,7 +179,7 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
               color: type === 'income' ? 'var(--color-income)' : 'var(--text-secondary)',
             }}
           >
-            หมวดหมู่รายรับ
+            {bi('หมวดหมู่รายรับ', 'Income Category')}
           </button>
         </div>
       )}
@@ -169,12 +187,12 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
       {/* Category Name */}
       <div className="form-group" style={{ marginBottom: 0 }}>
         <label htmlFor={nameInputId} className="form-label">
-          ชื่อหมวดหมู่ *
+          {bi('ชื่อหมวดหมู่ *', 'Category Name *')}
         </label>
         <input
           id={nameInputId}
           type="text"
-          placeholder="เช่น อาหาร, เงินเดือน, ท่องเที่ยว..."
+          placeholder={bi('เช่น อาหาร, เงินเดือน, ท่องเที่ยว...', 'e.g., Food, Salary, Travel...')}
           value={name}
           onChange={(e) => {
             setName(e.target.value);
@@ -189,17 +207,19 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
       {/* Expense Bucket Selector (for Salary Advisor & 4-bucket budgeting) */}
       {type === 'expense' && (
         <div className="form-group" style={{ marginBottom: 0 }}>
-          <span className="form-label">กลุ่มจัดสรรงบประมาณ (Expense Bucket)</span>
+          <span className="form-label">
+            {bi('กลุ่มจัดสรรงบประมาณ (Expense Bucket)', 'Budget Allocation Bucket')}
+          </span>
           <div
             role="group"
-            aria-label="เลือกกลุ่มจัดสรรงบประมาณ"
+            aria-label={bi('เลือกกลุ่มจัดสรรงบประมาณ', 'Select budget bucket')}
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
               gap: '0.45rem',
             }}
           >
-            {BUCKET_OPTIONS.map((opt) => {
+            {bucketOptions.map((opt) => {
               const isSelected = bucket === opt.value;
               return (
                 <button
@@ -244,21 +264,22 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
 
       {/* Color Palette Picker */}
       <div className="form-group" style={{ marginBottom: 0 }}>
-        <span className="form-label">สีประจำหมวดหมู่</span>
+        <span className="form-label">{bi('สีประจำหมวดหมู่', 'Category Color')}</span>
         <div
           role="group"
-          aria-label="เลือกสีประจำหมวดหมู่"
+          aria-label={bi('เลือกสีประจำหมวดหมู่', 'Select category color')}
           style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', padding: '0.2rem 0' }}
         >
           {COLOR_PALETTE.map((swatch) => {
             const isSelected = color.toLowerCase() === swatch.hex.toLowerCase();
+            const swatchLabel = isEn ? swatch.labelEn : swatch.labelTh;
             return (
               <button
                 key={swatch.hex}
                 type="button"
-                aria-label={`เลือก${swatch.label}`}
+                aria-label={bi(`เลือก${swatch.labelTh}`, `Select ${swatch.labelEn}`)}
                 aria-pressed={isSelected}
-                title={swatch.label}
+                title={swatchLabel}
                 onClick={() => {
                   SoundSynthesizer.playClickSound();
                   setColor(swatch.hex);
@@ -295,8 +316,8 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
             marginBottom: '0.25rem',
           }}
         >
-          <span className="form-label">ไอคอน</span>
-          <div className="sub-tabs" role="tablist" aria-label="ประเภทชุดไอคอน">
+          <span className="form-label">{bi('ไอคอน', 'Icon')}</span>
+          <div className="sub-tabs" role="tablist" aria-label={bi('ประเภทชุดไอคอน', 'Icon style')}>
             <button
               type="button"
               role="tab"
@@ -308,7 +329,7 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
               className={`sub-tab-btn ${iconTab === 'lucide' ? 'active' : ''}`}
               style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
             >
-              ไอคอนเวกเตอร์
+              {bi('ไอคอนเวกเตอร์', 'Vector Icons')}
             </button>
             <button
               type="button"
@@ -321,7 +342,7 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
               className={`sub-tab-btn ${iconTab === 'emoji' ? 'active' : ''}`}
               style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
             >
-              อิโมจิ
+              {bi('อิโมจิ', 'Emoji')}
             </button>
           </div>
         </div>
@@ -346,7 +367,7 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
                   <button
                     key={iconName}
                     type="button"
-                    aria-label={`เลือกไอคอน ${iconName}`}
+                    aria-label={bi(`เลือกไอคอน ${iconName}`, `Select icon ${iconName}`)}
                     aria-pressed={isSelected}
                     onClick={() => {
                       SoundSynthesizer.playClickSound();
@@ -375,7 +396,7 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
                   <button
                     key={ic}
                     type="button"
-                    aria-label={`เลือกอิโมจิ ${ic}`}
+                    aria-label={bi(`เลือกอิโมจิ ${ic}`, `Select emoji ${ic}`)}
                     aria-pressed={isSelected}
                     onClick={() => {
                       SoundSynthesizer.playClickSound();
@@ -403,7 +424,9 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
 
       {/* Live Preview */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>ตัวอย่างแสดงผล:</span>
+        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+          {bi('ตัวอย่างแสดงผล:', 'Preview:')}
+        </span>
         <span
           style={{
             display: 'inline-flex',
@@ -419,7 +442,7 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
           }}
         >
           <CategoryIcon icon={icon} size={16} color={color} />
-          <span>{name.trim() || 'ชื่อหมวดหมู่'}</span>
+          <span>{name.trim() || bi('ชื่อหมวดหมู่', 'Category Name')}</span>
         </span>
       </div>
 
@@ -441,7 +464,7 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
         }}
       >
         <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
-          ยกเลิก
+          {bi('ยกเลิก', 'Cancel')}
         </Button>
         <Button
           type="submit"
@@ -449,7 +472,7 @@ const CategoryFormBody: React.FC<CategoryFormBodyProps> = ({ category, onClose }
           isLoading={isSubmitting}
           icon={<Check size={16} aria-hidden="true" />}
         >
-          {isEditing ? 'บันทึกการแก้ไข' : 'สร้างหมวดหมู่'}
+          {isEditing ? bi('บันทึกการแก้ไข', 'Save Changes') : bi('สร้างหมวดหมู่', 'Create Category')}
         </Button>
       </div>
     </form>
@@ -461,6 +484,7 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
   onClose,
   category,
 }) => {
+  const { bi } = useTranslation();
   const isEditing = Boolean(category);
 
   return (
@@ -471,7 +495,7 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Tag size={18} color="var(--color-primary)" aria-hidden="true" />
-          <span>{isEditing ? 'แก้ไขหมวดหมู่' : 'สร้างหมวดหมู่ใหม่'}</span>
+          <span>{isEditing ? bi('แก้ไขหมวดหมู่', 'Edit Category') : bi('สร้างหมวดหมู่ใหม่', 'New Category')}</span>
         </div>
       }
     >

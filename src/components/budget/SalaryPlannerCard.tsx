@@ -22,11 +22,11 @@ import { AllocationPreset, SalaryPlanSettings } from '../../types/salaryPlan';
 import { CategoryBucket } from '../../types/category';
 import { SalaryAdvisorEngine } from '../../services/analytics/SalaryAdvisorEngine';
 import {
-  formatThaiMonthAD,
   getCurrentMonthString,
   isValidMonthString,
   round2,
 } from '../../utils/dateUtils';
+import { useTranslation } from '../../i18n/useTranslation';
 
 interface Custom4BucketPct {
   needs: number;
@@ -65,6 +65,8 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
     savingsGoals,
     addToast,
   } = useFinance();
+  const { bi, tCat, formatMonth, locale } = useTranslation();
+  const numLocale = locale === 'en' ? 'en-US' : 'th-TH';
 
   const [salaryInput, setSalaryInput] = useState<string>(
     salaryPlan.baseSalary > 0 ? String(salaryPlan.baseSalary) : ''
@@ -145,7 +147,13 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
     if (avg > 0) {
       setSalaryInput(String(avg));
     } else {
-      addToast('ยังไม่มีประวัติรายรับเพียงพอ กรุณากรอกเงินเดือนของคุณ', 'info');
+      addToast(
+        bi(
+          'ยังไม่มีประวัติรายรับเพียงพอ กรุณากรอกเงินเดือนของคุณ',
+          'Not enough income history yet — please enter your monthly salary'
+        ),
+        'info'
+      );
     }
   };
 
@@ -226,10 +234,30 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
   };
 
   const customValidationMessage = isCustomValid
-    ? '✓ ครบ 100% พร้อมใช้งาน'
+    ? bi('✓ ครบ 100% พร้อมใช้งาน', '✓ Total is 100% — ready to use')
     : customTotal > 100
-      ? `เกิน 100% อยู่ +${round2(customTotal - 100)}% (กรุณาลดลงให้ครบ 100%)`
-      : `ขาดอีก ${round2(100 - customTotal)}% (กรุณาเพิ่มให้ครบ 100%)`;
+      ? bi(
+          `เกิน 100% อยู่ +${round2(customTotal - 100)}% (กรุณาลดลงให้ครบ 100%)`,
+          `Over 100% by +${round2(customTotal - 100)}% (reduce to 100%)`
+        )
+      : bi(
+          `ขาดอีก ${round2(100 - customTotal)}% (กรุณาเพิ่มให้ครบ 100%)`,
+          `${round2(100 - customTotal)}% remaining (increase to 100%)`
+        );
+
+  const bucketDisplayName = (key: CategoryBucket, fallback: string) => {
+    if (locale !== 'en') return fallback;
+    switch (key) {
+      case 'needs':
+        return 'Needs';
+      case 'debt':
+        return 'Debt Payoff';
+      case 'wants':
+        return 'Wants & Lifestyle';
+      case 'savings':
+        return 'Savings & Investing';
+    }
+  };
 
   return (
     <>
@@ -271,10 +299,13 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                   color: 'var(--text-primary)',
                 }}
               >
-                วางแผนจัดสรรเงินเดือน (4-Bucket Salary Planner)
+                {bi('วางแผนจัดสรรเงินเดือน (4-Bucket Salary Planner)', '4-Bucket Salary Allocation Planner')}
               </h2>
               <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-                แบ่งสัดส่วนรายจ่ายจำเป็น หนี้สิน เงินออม และความสุขส่วนตัว พร้อมเทียบกับยอดใช้จริง
+                {bi(
+                  'แบ่งสัดส่วนรายจ่ายจำเป็น หนี้สิน เงินออม และความสุขส่วนตัว พร้อมเทียบกับยอดใช้จริง',
+                  'Split income into Needs, Debt, Savings & Wants and compare with actual spending'
+                )}
               </p>
             </div>
           </div>
@@ -288,7 +319,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
               isLoading={isSaving}
               disabled={!isCustomValid}
             >
-              บันทึกแผนเงินเดือน
+              {bi('บันทึกแผนเงินเดือน', 'Save Plan')}
             </Button>
 
             <Button
@@ -299,7 +330,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
               isLoading={isApplying}
               disabled={!isCustomValid || parsedSalary <= 0}
             >
-              นำไปตั้งเป็นงบประมาณเดือนนี้
+              {bi('นำไปตั้งเป็นงบประมาณเดือนนี้', 'Apply to This Month Budget')}
             </Button>
           </div>
         </div>
@@ -321,7 +352,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
               className="form-label"
               style={{ display: 'block', marginBottom: '0.4rem' }}
             >
-              ฐานเงินเดือน / รายได้ต่อเดือน (บาท)
+              {bi('ฐานเงินเดือน / รายได้ต่อเดือน (บาท)', 'Monthly Salary / Income (THB)')}
             </label>
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
               <div style={{ position: 'relative', flex: 1 }}>
@@ -343,7 +374,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                   type="number"
                   min="0"
                   step="any"
-                  placeholder="ระบุเงินเดือนของคุณ เช่น 25,000"
+                  placeholder={bi('ระบุเงินเดือนของคุณ เช่น 25,000', 'Enter monthly salary e.g., 25,000')}
                   value={salaryInput}
                   onChange={(e) => setSalaryInput(e.target.value)}
                   className="input-field stat-number"
@@ -356,20 +387,26 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                 size="sm"
                 icon={<RefreshCw size={14} />}
                 onClick={handleFetchAverage}
-                title="ดึงยอดรายรับเฉลี่ยจากประวัติรายการธุรกรรมจริง"
+                title={bi(
+                  'ดึงยอดรายรับเฉลี่ยจากประวัติรายการธุรกรรมจริง',
+                  'Fill with average monthly income from your transaction history'
+                )}
               >
-                ดึงรายรับเฉลี่ย
+                {bi('ดึงรายรับเฉลี่ย', 'Use Avg Income')}
               </Button>
             </div>
             <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>
-              ใช้คำนวณสัดส่วนทั้ง 4 ตะกร้าและประมาณการ Safe-to-Spend รายเดือน
+              {bi(
+                'ใช้คำนวณสัดส่วนทั้ง 4 ตะกร้าและประมาณการ Safe-to-Spend รายเดือน',
+                'Used to calculate all 4 buckets and monthly Safe-to-Spend guidance'
+              )}
             </p>
           </div>
 
           {/* Formula Presets */}
           <div>
             <span className="form-label" style={{ display: 'block', marginBottom: '0.4rem' }}>
-              เลือกสูตรการจัดสรรเงิน
+              {bi('เลือกสูตรการจัดสรรเงิน', 'Allocation Formula Preset')}
             </span>
             <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
               {(Object.keys(SalaryAdvisorEngine.PRESET_CONFIGS) as AllocationPreset[]).map(
@@ -434,7 +471,10 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                 className="stat-number"
                 style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}
               >
-                ปรับสัดส่วน 4 ตะกร้า (ผลรวมปัจจุบัน: {customTotal}%)
+                {bi(
+                  `ปรับสัดส่วน 4 ตะกร้า (ผลรวมปัจจุบัน: ${customTotal}%)`,
+                  `Adjust 4 Buckets (Current Total: ${customTotal}%)`
+                )}
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <span
@@ -461,7 +501,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                       fontWeight: 600,
                     }}
                   >
-                    ปรับให้ครบ 100% อัตโนมัติ
+                    {bi('ปรับให้ครบ 100% อัตโนมัติ', 'Auto-balance to 100%')}
                   </button>
                 )}
               </div>
@@ -476,10 +516,10 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
             >
               {(
                 [
-                  { key: 'needs', label: 'จำเป็น (Needs)', color: 'var(--color-info)' },
-                  { key: 'debt', label: 'หนี้สิน (Debt)', color: 'var(--color-expense)' },
-                  { key: 'savings', label: 'เงินออม (Savings)', color: 'var(--color-income)' },
-                  { key: 'wants', label: 'ส่วนตัว (Wants)', color: 'var(--color-warning)' },
+                  { key: 'needs', label: bi('จำเป็น (Needs)', 'Needs'), color: 'var(--color-info)' },
+                  { key: 'debt', label: bi('หนี้สิน (Debt)', 'Debt'), color: 'var(--color-expense)' },
+                  { key: 'savings', label: bi('เงินออม (Savings)', 'Savings'), color: 'var(--color-income)' },
+                  { key: 'wants', label: bi('ส่วนตัว (Wants)', 'Wants'), color: 'var(--color-warning)' },
                 ] as const
               ).map((item) => (
                 <div
@@ -508,7 +548,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                         type="number"
                         min={0}
                         max={100}
-                        aria-label={`เปอร์เซ็นต์ ${item.label}`}
+                        aria-label={bi(`เปอร์เซ็นต์ ${item.label}`, `${item.label} percentage`)}
                         value={customPct[item.key]}
                         onChange={(e) =>
                           handleUpdateCustomPct(item.key, Number.parseFloat(e.target.value))
@@ -528,7 +568,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                     type="range"
                     min="0"
                     max="100"
-                    aria-label={`สไลเดอร์ ${item.label}`}
+                    aria-label={bi(`สไลเดอร์ ${item.label}`, `${item.label} slider`)}
                     value={customPct[item.key]}
                     onChange={(e) => handleUpdateCustomPct(item.key, Number(e.target.value))}
                     style={{ width: '100%', accentColor: item.color }}
@@ -577,7 +617,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                 margin: 0,
               }}
             >
-              เริ่มต้นวางแผนด้วยการกรอกรายได้ต่อเดือนของคุณ
+              {bi('เริ่มต้นวางแผนด้วยการกรอกรายได้ต่อเดือนของคุณ', 'Start by entering your monthly income')}
             </h3>
             <p
               style={{
@@ -588,8 +628,10 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                 lineHeight: 1.55,
               }}
             >
-              กรอกฐานเงินเดือนหรือรายได้ต่อเดือนในช่องด้านบน (หรือกด &quot;ดึงรายรับเฉลี่ย&quot;)
-              เพื่อคำนวณสัดส่วนทั้ง 4 ตะกร้าและเพดานงบแนะนำเฉพาะหมวดให้อัตโนมัติ
+              {bi(
+                'กรอกฐานเงินเดือนหรือรายได้ต่อเดือนในช่องด้านบน (หรือกด "ดึงรายรับเฉลี่ย") เพื่อคำนวณสัดส่วนทั้ง 4 ตะกร้าและเพดานงบแนะนำเฉพาะหมวดให้อัตโนมัติ',
+                'Enter your monthly salary above (or click "Use Avg Income") to automatically calculate all 4 buckets and suggested category caps.'
+              )}
             </p>
           </div>
         ) : (
@@ -652,7 +694,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                           color: 'var(--text-primary)',
                         }}
                       >
-                        {b.label}
+                        {bucketDisplayName(b.bucketKey, b.label)}
                       </h4>
                     </div>
                     <span
@@ -681,7 +723,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                       marginBottom: '0.3rem',
                     }}
                   >
-                    ฿{b.amount.toLocaleString('th-TH')}
+                    ฿{b.amount.toLocaleString(numLocale)}
                   </div>
                   <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>
                     {b.description}
@@ -708,7 +750,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                       }}
                     >
                       <span style={{ color: 'var(--text-muted)' }}>
-                        ใช้จริง ({formatThaiMonthAD(effectiveMonth)})
+                        {bi('ใช้จริง', 'Actual')} ({formatMonth(effectiveMonth)})
                       </span>
                       <strong
                         className="stat-number"
@@ -720,7 +762,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                             : 'var(--color-income)',
                         }}
                       >
-                        ฿{actualAmount.toLocaleString('th-TH')} ({actualPct.toFixed(0)}%)
+                        ฿{actualAmount.toLocaleString(numLocale)} ({actualPct.toFixed(0)}%)
                       </strong>
                     </div>
 
@@ -758,11 +800,23 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                     >
                       {isSavings
                         ? varianceAmount >= 0
-                          ? `เกินเป้าออม +฿${varianceAmount.toLocaleString('th-TH')}`
-                          : `ต่ำกว่าเป้าออม ฿${Math.abs(varianceAmount).toLocaleString('th-TH')}`
+                          ? bi(
+                              `เกินเป้าออม +฿${varianceAmount.toLocaleString(numLocale)}`,
+                              `Above savings target +฿${varianceAmount.toLocaleString(numLocale)}`
+                            )
+                          : bi(
+                              `ต่ำกว่าเป้าออม ฿${Math.abs(varianceAmount).toLocaleString(numLocale)}`,
+                              `Below savings target by ฿${Math.abs(varianceAmount).toLocaleString(numLocale)}`
+                            )
                         : varianceAmount > 0
-                          ? `เกินแผน ฿${varianceAmount.toLocaleString('th-TH')}`
-                          : `เหลือจากแผน ฿${Math.abs(varianceAmount).toLocaleString('th-TH')}`}
+                          ? bi(
+                              `เกินแผน ฿${varianceAmount.toLocaleString(numLocale)}`,
+                              `Over plan by ฿${varianceAmount.toLocaleString(numLocale)}`
+                            )
+                          : bi(
+                              `เหลือจากแผน ฿${Math.abs(varianceAmount).toLocaleString(numLocale)}`,
+                              `Under plan by ฿${Math.abs(varianceAmount).toLocaleString(numLocale)}`
+                            )}
                     </div>
                   </div>
                 </div>
@@ -780,7 +834,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                           marginBottom: '0.35rem',
                         }}
                       >
-                        เพดานงบแนะนำเฉพาะหมวด:
+                        {bi('เพดานงบแนะนำเฉพาะหมวด:', 'Suggested category caps:')}
                       </span>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
                         {b.suggestedCategories.map((sc) => (
@@ -800,7 +854,8 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                             }}
                           >
                             <CategoryIcon icon={sc.icon} color={sc.color} size={13} />
-                            {sc.categoryName}: ฿{sc.suggestedLimit.toLocaleString('th-TH')}
+                            {tCat({ id: sc.categoryId, name: sc.categoryName })}: ฿
+                            {sc.suggestedLimit.toLocaleString(numLocale)}
                           </span>
                         ))}
                       </div>
@@ -815,7 +870,10 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                         color: 'var(--color-income)',
                       }}
                     >
-                      แนะนำแบ่งฝากเข้าเป้าหมายการออมเงิน ({savingsGoals.length} เป้าหมายที่ตั้งไว้)
+                      {bi(
+                        `แนะนำแบ่งฝากเข้าเป้าหมายการออมเงิน (${savingsGoals.length} เป้าหมายที่ตั้งไว้)`,
+                        `Channel into your savings goals (${savingsGoals.length} active goals)`
+                      )}
                     </div>
                   ) : b.bucketKey === 'debt' ? (
                     <div
@@ -828,8 +886,14 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                       }}
                     >
                       {activeDebts.length > 0
-                        ? `ภาระค่างวดหนี้ปัจจุบัน ${activeDebts.length} รายการ รวม ฿${totalActiveDebtMonthly.toLocaleString('th-TH')}/เดือน`
-                        : 'ยังไม่มีรายการหนี้สินคงค้าง สามารถนำสัดส่วนนี้ไปเสริมการออมได้'}
+                        ? bi(
+                            `ภาระค่างวดหนี้ปัจจุบัน ${activeDebts.length} รายการ รวม ฿${totalActiveDebtMonthly.toLocaleString(numLocale)}/เดือน`,
+                            `Current debt payments: ${activeDebts.length} active · ฿${totalActiveDebtMonthly.toLocaleString(numLocale)}/mo`
+                          )
+                        : bi(
+                            'ยังไม่มีรายการหนี้สินคงค้าง สามารถนำสัดส่วนนี้ไปเสริมการออมได้',
+                            'No active debts — redirect this allocation into savings'
+                          )}
                     </div>
                   ) : (
                     <div
@@ -842,7 +906,10 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                         color: 'var(--text-muted)',
                       }}
                     >
-                      ยังไม่มีหมวดหมู่รายจ่ายที่ผูกกับกลุ่มนี้ ระบบจะรวมวงเงินไว้ในงบประมาณรวม
+                      {bi(
+                        'ยังไม่มีหมวดหมู่รายจ่ายที่ผูกกับกลุ่มนี้ ระบบจะรวมวงเงินไว้ในงบประมาณรวม',
+                        'No expense categories linked to this bucket — allocation is included in total budget'
+                      )}
                     </div>
                   )}
                 </div>
@@ -869,14 +936,15 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)' }}>
             <Info size={16} color="var(--color-primary)" style={{ flexShrink: 0 }} />
             <span>
-              งบรายจ่ายรวมที่จะปรับใช้:{' '}
+              {bi('งบรายจ่ายรวมที่จะปรับใช้:', 'Total expense budget to apply:')}{' '}
               <strong className="stat-number" style={{ color: 'var(--text-primary)' }}>
-                ฿{adviceSummary.totalExpenseBudget.toLocaleString('th-TH')}
+                ฿{adviceSummary.totalExpenseBudget.toLocaleString(numLocale)}
               </strong>{' '}
-              (จำเป็น
-              {effectiveDebtPct > 0 ? ' + หนี้สิน' : ''} + ส่วนตัว) และเป้าเงินออม{' '}
+              ({bi('จำเป็น', 'Needs')}
+              {effectiveDebtPct > 0 ? bi(' + หนี้สิน', ' + Debt') : ''}{' '}
+              {bi('+ ส่วนตัว) และเป้าเงินออม', '+ Wants) & savings target')}{' '}
               <strong className="stat-number" style={{ color: 'var(--color-income)' }}>
-                ฿{adviceSummary.totalSavingsBudget.toLocaleString('th-TH')}
+                ฿{adviceSummary.totalSavingsBudget.toLocaleString(numLocale)}
               </strong>
             </span>
           </div>
@@ -899,7 +967,10 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
               padding: 0,
             }}
           >
-            นำไปตั้งเป็นงบเดือน {formatThaiMonthAD(effectiveMonth)} →
+            {bi(
+              `นำไปตั้งเป็นงบเดือน ${formatMonth(effectiveMonth)} →`,
+              `Apply to ${formatMonth(effectiveMonth)} Budget →`
+            )}
           </button>
         </div>
           </>
@@ -914,7 +985,12 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <AlertTriangle size={18} color="var(--color-warning)" />
-            <span>ยืนยันการเขียนทับงบประมาณเดือน {formatThaiMonthAD(effectiveMonth)}</span>
+            <span>
+              {bi(
+                `ยืนยันการเขียนทับงบประมาณเดือน ${formatMonth(effectiveMonth)}`,
+                `Overwrite Budget for ${formatMonth(effectiveMonth)}?`
+              )}
+            </span>
           </div>
         }
         footer={
@@ -924,7 +1000,7 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
               onClick={() => setIsOverwriteConfirmOpen(false)}
               disabled={isApplying}
             >
-              ยกเลิก
+              {bi('ยกเลิก', 'Cancel')}
             </Button>
             <Button
               variant="primary"
@@ -932,15 +1008,21 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
               onClick={executeApplyToBudget}
               isLoading={isApplying}
             >
-              ยืนยันการปรับใช้งบใหม่
+              {bi('ยืนยันการปรับใช้งบใหม่', 'Apply New Budget')}
             </Button>
           </>
         }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-            เดือน <strong>{formatThaiMonthAD(effectiveMonth)}</strong> มีงบประมาณที่ตั้งไว้เดิมอยู่แล้ว
-            ต้องการแทนที่ด้วยแผนจัดสรรเงินเดือนสูตร <strong>{adviceSummary.presetLabel}</strong> หรือไม่?
+            {bi('เดือน ', 'Month ')}
+            <strong>{formatMonth(effectiveMonth)}</strong>{' '}
+            {bi(
+              'มีงบประมาณที่ตั้งไว้เดิมอยู่แล้ว ต้องการแทนที่ด้วยแผนจัดสรรเงินเดือนสูตร ',
+              'already has a budget configured. Replace it with the '
+            )}
+            <strong>{adviceSummary.presetLabel}</strong>
+            {bi(' หรือไม่?', ' salary allocation plan?')}
           </p>
 
           <div
@@ -958,15 +1040,17 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                 border: '1px solid var(--border-color)',
               }}
             >
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>งบประมาณเดิม</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                {bi('งบประมาณเดิม', 'Current Budget')}
+              </div>
               <div
                 className="stat-number"
                 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.2rem' }}
               >
-                ฿{(existingBudget?.totalBudget ?? 0).toLocaleString('th-TH')}
+                ฿{(existingBudget?.totalBudget ?? 0).toLocaleString(numLocale)}
               </div>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
-                {existingBudget?.categoryLimits.length ?? 0} หมวดที่คุมวงเงิน
+                {existingBudget?.categoryLimits.length ?? 0} {bi('หมวดที่คุมวงเงิน', 'capped categories')}
               </div>
             </div>
 
@@ -978,15 +1062,17 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
                 border: '1px solid var(--color-primary-border)',
               }}
             >
-              <div style={{ fontSize: '0.75rem', color: 'var(--color-primary)' }}>งบประมาณใหม่</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--color-primary)' }}>
+                {bi('งบประมาณใหม่', 'New Budget')}
+              </div>
               <div
                 className="stat-number"
                 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--color-primary)', marginTop: '0.2rem' }}
               >
-                ฿{adviceSummary.totalExpenseBudget.toLocaleString('th-TH')}
+                ฿{adviceSummary.totalExpenseBudget.toLocaleString(numLocale)}
               </div>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-                {plannedCategorySuggestionsCount} หมวดตามสูตรแนะนำ
+                {plannedCategorySuggestionsCount} {bi('หมวดตามสูตรแนะนำ', 'suggested categories')}
               </div>
             </div>
           </div>

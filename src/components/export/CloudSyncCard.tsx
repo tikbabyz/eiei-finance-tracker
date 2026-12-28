@@ -15,12 +15,13 @@ import {
 import { useFinance } from '../../context/FinanceContext';
 import { Button } from '../ui/Button';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+import { useTranslation } from '../../i18n/useTranslation';
 
-function formatThaiTimestamp(isoString: string | null): string {
-  if (!isoString) return 'ยังไม่เคยซิงก์';
+function formatSyncTimestamp(isoString: string | null, locale: 'th' | 'en'): string {
+  if (!isoString) return locale === 'en' ? 'Never synced' : 'ยังไม่เคยซิงก์';
   try {
     const date = new Date(isoString);
-    return date.toLocaleString('th-TH', {
+    return date.toLocaleString(locale === 'en' ? 'en-US' : 'th-TH', {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -41,6 +42,7 @@ export const CloudSyncCard: React.FC = () => {
     uploadLocalToCloud,
     lockApp,
   } = useFinance();
+  const { bi, locale } = useTranslation();
 
   const [isManualSyncing, setIsManualSyncing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -52,7 +54,7 @@ export const CloudSyncCard: React.FC = () => {
   const statusMeta = (() => {
     if (!isCloudMode || syncStatus === 'local') {
       return {
-        label: 'โหมดในเครื่อง (Offline)',
+        label: bi('โหมดในเครื่อง (Offline)', 'Local Mode (Offline)'),
         color: 'var(--text-secondary)',
         bg: 'var(--bg-surface-2)',
         icon: <HardDrive size={15} aria-hidden="true" />,
@@ -60,7 +62,7 @@ export const CloudSyncCard: React.FC = () => {
     }
     if (syncStatus === 'syncing') {
       return {
-        label: 'กำลังซิงก์ข้อมูล...',
+        label: bi('กำลังซิงก์ข้อมูล...', 'Syncing...'),
         color: 'var(--color-primary)',
         bg: 'var(--color-primary-bg)',
         icon: <RefreshCw size={15} className="animate-spin" aria-hidden="true" />,
@@ -68,14 +70,14 @@ export const CloudSyncCard: React.FC = () => {
     }
     if (syncStatus === 'error') {
       return {
-        label: 'ซิงก์ผิดพลาด',
+        label: bi('ซิงก์ผิดพลาด', 'Sync Error'),
         color: 'var(--color-expense)',
         bg: 'var(--color-expense-bg)',
         icon: <CloudOff size={15} aria-hidden="true" />,
       };
     }
     return {
-      label: 'ซิงก์กับ Cloud ล่าสุดแล้ว',
+      label: bi('ซิงก์กับ Cloud ล่าสุดแล้ว', 'Synced with Cloud'),
       color: 'var(--color-income)',
       bg: 'var(--color-income-bg)',
       icon: <CheckCircle2 size={15} aria-hidden="true" />,
@@ -143,12 +145,18 @@ export const CloudSyncCard: React.FC = () => {
           </div>
           <div>
             <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>
-              การซิงก์ Cloud &amp; ความปลอดภัย
+              {bi('การซิงก์ Cloud & ความปลอดภัย', 'Cloud Sync & Security')}
             </h3>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
               {isCloudMode
-                ? 'เชื่อมต่อ Cloud Postgres (Neon/Supabase) เพื่อซิงก์ข้อมูลข้ามอุปกรณ์อัตโนมัติ'
-                : 'จัดเก็บข้อมูลในเบราว์เซอร์เครื่องนี้แบบส่วนตัว 100%'}
+                ? bi(
+                    'เชื่อมต่อ Cloud Postgres (Neon/Supabase) เพื่อซิงก์ข้อมูลข้ามอุปกรณ์อัตโนมัติ',
+                    'Connected to Cloud Postgres (Neon/Supabase) for automatic cross-device sync'
+                  )
+                : bi(
+                    'จัดเก็บข้อมูลในเบราว์เซอร์เครื่องนี้แบบส่วนตัว 100%',
+                    'Stored 100% privately in this browser on your device'
+                  )}
             </p>
           </div>
         </div>
@@ -185,21 +193,31 @@ export const CloudSyncCard: React.FC = () => {
         }}
       >
         <div>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>โหมดจัดเก็บข้อมูล</span>
+          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+            {bi('โหมดจัดเก็บข้อมูล', 'Storage Mode')}
+          </span>
           <div style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
-            {isCloudMode ? 'Cloud Postgres (Neon/Supabase)' : 'โหมดในเครื่อง (Offline)'}
+            {isCloudMode
+              ? 'Cloud Postgres (Neon/Supabase)'
+              : bi('โหมดในเครื่อง (Offline)', 'Local Mode (Offline)')}
           </div>
         </div>
 
         <div>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>ซิงก์ล่าสุดเมื่อ</span>
+          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+            {bi('ซิงก์ล่าสุดเมื่อ', 'Last Synced')}
+          </span>
           <div className="stat-number" style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
-            {isCloudMode ? formatThaiTimestamp(lastSyncedAt) : 'บันทึกทันทีในเครื่อง'}
+            {isCloudMode
+              ? formatSyncTimestamp(lastSyncedAt, locale)
+              : bi('บันทึกทันทีในเครื่อง', 'Saved locally instantly')}
           </div>
         </div>
 
         <div>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>สถานะล็อกรหัสผ่าน</span>
+          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+            {bi('สถานะล็อกรหัสผ่าน', 'Passcode Lock')}
+          </span>
           <div
             style={{
               display: 'inline-flex',
@@ -212,7 +230,11 @@ export const CloudSyncCard: React.FC = () => {
             }}
           >
             <ShieldCheck size={15} aria-hidden="true" />
-            <span>{isPasscodeEnabled ? 'เปิดใช้งาน Passcode Lock' : 'ไม่ได้เปิดล็อกรหัสผ่าน'}</span>
+            <span>
+              {isPasscodeEnabled
+                ? bi('เปิดใช้งาน Passcode Lock', 'Passcode Lock Enabled')
+                : bi('ไม่ได้เปิดล็อกรหัสผ่าน', 'Passcode Not Enabled')}
+            </span>
           </div>
         </div>
       </div>
@@ -227,7 +249,7 @@ export const CloudSyncCard: React.FC = () => {
             onClick={handleSyncNow}
             icon={<RefreshCw size={15} aria-hidden="true" />}
           >
-            ซิงก์เดี๋ยวนี้
+            {bi('ซิงก์เดี๋ยวนี้', 'Sync Now')}
           </Button>
 
           <Button
@@ -237,7 +259,7 @@ export const CloudSyncCard: React.FC = () => {
             onClick={handleUploadLocal}
             icon={<CloudUpload size={15} aria-hidden="true" />}
           >
-            อัปโหลดข้อมูลเครื่องขึ้น Cloud
+            {bi('อัปโหลดข้อมูลเครื่องขึ้น Cloud', 'Upload Local Data to Cloud')}
           </Button>
 
           {isPasscodeEnabled && authStatus.authenticated && (
@@ -248,7 +270,7 @@ export const CloudSyncCard: React.FC = () => {
               onClick={handleLock}
               icon={<Lock size={15} aria-hidden="true" />}
             >
-              ล็อกหน้าจอ
+              {bi('ล็อกหน้าจอ', 'Lock Screen')}
             </Button>
           )}
         </div>
@@ -275,16 +297,30 @@ export const CloudSyncCard: React.FC = () => {
             }}
           >
             <BookOpen size={15} color="var(--color-primary)" aria-hidden="true" />
-            <span>ต้องการเปิดใช้งานซิงก์ข้ามอุปกรณ์ + ล็อกรหัสผ่านฟรี?</span>
+            <span>
+              {bi(
+                'ต้องการเปิดใช้งานซิงก์ข้ามอุปกรณ์ + ล็อกรหัสผ่านฟรี?',
+                'Want free cross-device sync & passcode lock?'
+              )}
+            </span>
           </div>
           <ol style={{ paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-            <li>สร้างฐานข้อมูล PostgreSQL ฟรีบน Neon หรือ Supabase แล้วคัดลอก <code>DATABASE_URL</code></li>
             <li>
-              ตั้งค่าตัวแปรสภาพแวดล้อม <code>DATABASE_URL</code>, <code>APP_PASSCODE</code> และ{' '}
-              <code>AUTH_SECRET</code> ในหน้าโปรเจกต์ Vercel
+              {bi(
+                'สร้างฐานข้อมูล PostgreSQL ฟรีบน Neon หรือ Supabase แล้วคัดลอก ',
+                'Create a free PostgreSQL database on Neon or Supabase and copy '
+              )}
+              <code>DATABASE_URL</code>
             </li>
             <li>
-              Redeploy แอปตามขั้นตอนละเอียดในคู่มือ{' '}
+              {bi('ตั้งค่าตัวแปรสภาพแวดล้อม ', 'Set environment variables ')}
+              <code>DATABASE_URL</code>, <code>APP_PASSCODE</code>
+              {bi(' และ ', ' and ')}
+              <code>AUTH_SECRET</code>
+              {bi(' ในหน้าโปรเจกต์ Vercel', ' in your Vercel project settings')}
+            </li>
+            <li>
+              {bi('Redeploy แอปตามขั้นตอนละเอียดในคู่มือ ', 'Redeploy the app following the steps in ')}
               <strong style={{ color: 'var(--text-primary)' }}>DEPLOYMENT_GUIDE_BEGINNER.md</strong>
             </li>
           </ol>

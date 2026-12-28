@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { TransactionTable } from './TransactionTable';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+import { useTranslation } from '../../i18n/useTranslation';
 
 function renderBookPillIcon(book: AccountBook, size = 14) {
   if (book.icon === 'BookOpen') {
@@ -26,9 +27,11 @@ export const TransactionsView: React.FC = () => {
     activeBookId,
     setActiveBookId,
   } = useFinance();
+  const { bi, tBook, locale } = useTranslation();
 
   const activeRecurringCount = recurringTransactions.filter((r) => r.isActive).length;
   const activeBook = books.find((b) => b.id === activeBookId);
+  const countStr = bookScopedTransactions.length.toLocaleString(locale === 'en' ? 'en-US' : 'th-TH');
 
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
@@ -70,13 +73,13 @@ export const TransactionsView: React.FC = () => {
             </div>
             <div>
               <h2 style={{ fontSize: '1.08rem', fontWeight: 700, margin: 0 }}>
-                ประวัติรายการธุรกรรม
+                {bi('ประวัติรายการธุรกรรม', 'Transaction History')}
               </h2>
               <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
                 {activeBookId === 'all'
-                  ? `รวมทุกสมุด ${bookScopedTransactions.length.toLocaleString('th-TH')} รายการ`
-                  : `${activeBook?.name ?? 'สมุดหลัก'} ${bookScopedTransactions.length.toLocaleString('th-TH')} รายการ`}
-                {' • กดปุ่ม N เพื่อบันทึกด่วนได้ทุกหน้า'}
+                  ? bi(`รวมทุกสมุด ${countStr} รายการ`, `All Books · ${countStr} items`)
+                  : bi(`${tBook(activeBook)} ${countStr} รายการ`, `${tBook(activeBook)} · ${countStr} items`)}
+                {bi(' • กดปุ่ม N เพื่อบันทึกด่วนได้ทุกหน้า', ' • Press N for quick add anywhere')}
               </p>
             </div>
           </div>
@@ -91,7 +94,8 @@ export const TransactionsView: React.FC = () => {
                 setActiveTab('advisor');
               }}
             >
-              จัดการรายการประจำ{activeRecurringCount > 0 ? ` (${activeRecurringCount})` : ''}
+              {bi('จัดการรายการประจำ', 'Recurring')}
+              {activeRecurringCount > 0 ? ` (${activeRecurringCount})` : ''}
             </Button>
             <Button
               variant="primary"
@@ -103,7 +107,7 @@ export const TransactionsView: React.FC = () => {
               }}
               data-testid="transactions-quick-add-btn"
             >
-              บันทึกรายการด่วน
+              {bi('บันทึกรายการด่วน', 'Quick Add')}
             </Button>
           </div>
         </div>
@@ -111,7 +115,7 @@ export const TransactionsView: React.FC = () => {
         {/* Account Book Switcher Strip */}
         <div
           role="group"
-          aria-label="สลับสมุดบัญชี"
+          aria-label={bi('สลับสมุดบัญชี', 'Switch account book')}
           data-testid="transactions-book-switcher"
           style={{
             display: 'flex',
@@ -151,7 +155,7 @@ export const TransactionsView: React.FC = () => {
             }}
           >
             <Layers size={14} aria-hidden="true" />
-            <span>รวมทุกสมุด</span>
+            <span>{bi('รวมทุกสมุด', 'All Books')}</span>
           </button>
 
           {books.map((book) => {
@@ -186,7 +190,7 @@ export const TransactionsView: React.FC = () => {
                 }}
               >
                 {renderBookPillIcon(book, 14)}
-                <span>{book.name}</span>
+                <span>{tBook(book)}</span>
               </button>
             );
           })}

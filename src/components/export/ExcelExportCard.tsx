@@ -8,17 +8,9 @@ import { ExcelExportService } from '../../services/excel/ExcelExportService';
 import { TransactionFilter } from '../../types/analytics';
 import { Button } from '../ui/Button';
 import { TimeFilterBar } from '../dashboard/TimeFilterBar';
-import { formatThaiDateAD, getTodayDateString } from '../../utils/dateUtils';
+import { getTodayDateString } from '../../utils/dateUtils';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
-
-const PERIOD_LABEL_MAP: Record<TransactionFilter['period'], string> = {
-  all: 'ทั้งหมด',
-  today: 'วันนี้',
-  this_week: 'สัปดาห์นี้',
-  this_month: 'เดือนนี้',
-  this_year: 'ปีนี้',
-  custom: 'กำหนดเอง',
-};
+import { useTranslation } from '../../i18n/useTranslation';
 
 function formatThb(val: number): string {
   return new Intl.NumberFormat('th-TH', {
@@ -39,6 +31,7 @@ export const ExcelExportCard: React.FC = () => {
     plannerTasks,
     addToast,
   } = useFinance();
+  const { bi, formatDate, locale } = useTranslation();
 
   // Independent local filter so Excel export NEVER mutates Dashboard's global filter
   const [localFilter, setLocalFilter] = useState<TransactionFilter>({
@@ -70,18 +63,27 @@ export const ExcelExportCard: React.FC = () => {
         localFilter.startDate,
         localFilter.endDate
       );
+      const periodLabels: Record<TransactionFilter['period'], string> = {
+        all: bi('ทั้งหมด', 'All Time'),
+        today: bi('วันนี้', 'Today'),
+        this_week: bi('สัปดาห์นี้', 'This Week'),
+        this_month: bi('เดือนนี้', 'This Month'),
+        this_year: bi('ปีนี้', 'This Year'),
+        custom: bi('กำหนดเอง', 'Custom'),
+      };
+
       const dateRangeLabel =
         start && end
-          ? `${formatThaiDateAD(start)} ถึง ${formatThaiDateAD(end)}`
-          : 'ข้อมูลทั้งหมด';
+          ? `${formatDate(start)} ${bi('ถึง', 'to')} ${formatDate(end)}`
+          : bi('ข้อมูลทั้งหมด', 'All Data');
 
       const blob = await ExcelExportService.exportToExcel(
         localTransactions,
         categories,
         {
-          periodLabel: PERIOD_LABEL_MAP[localFilter.period] || localFilter.period,
+          periodLabel: periodLabels[localFilter.period] || localFilter.period,
           dateRangeLabel,
-          generatedAt: new Date().toLocaleString('th-TH'),
+          generatedAt: new Date().toLocaleString(locale === 'en' ? 'en-US' : 'th-TH'),
         },
         {
           budgets,
@@ -92,11 +94,11 @@ export const ExcelExportCard: React.FC = () => {
       );
 
       const dateStr = getTodayDateString();
-      ExcelExportService.downloadExcelBlob(blob, `CPK_Finance_Report_${dateStr}.xlsx`);
-      addToast('ส่งออกรายงาน Excel ครบชุดเรียบร้อยแล้ว', 'success');
+      ExcelExportService.downloadExcelBlob(blob, `TT_Finance_Report_${dateStr}.xlsx`);
+      addToast(bi('ส่งออกรายงาน Excel ครบชุดเรียบร้อยแล้ว', 'Excel report exported successfully'), 'success');
     } catch (error) {
       console.error('[ExcelExportCard] Export failed:', error);
-      addToast('เกิดข้อผิดพลาดในการสร้างไฟล์ Excel', 'error');
+      addToast(bi('เกิดข้อผิดพลาดในการสร้างไฟล์ Excel', 'Failed to generate Excel file'), 'error');
     } finally {
       setIsExportingLocal(false);
     }
@@ -105,33 +107,51 @@ export const ExcelExportCard: React.FC = () => {
   const sheetItems = [
     {
       num: 1,
-      name: 'สรุปภาพรวม',
-      desc: 'KPI รายรับ-รายจ่าย สุทธิ อัตราออม และตารางสัดส่วนรายหมวดหมู่',
+      name: bi('สรุปภาพรวม', 'Overview Summary'),
+      desc: bi(
+        'KPI รายรับ-รายจ่าย สุทธิ อัตราออม และตารางสัดส่วนรายหมวดหมู่',
+        'Income, expense, net balance, savings rate KPIs & category breakdown'
+      ),
     },
     {
       num: 2,
-      name: 'รายการธุรกรรม',
-      desc: `รายการทั้งหมดในช่วงที่เลือก (${localTransactions.length} รายการ) พร้อมแถวสรุปยอด`,
+      name: bi('รายการธุรกรรม', 'Transactions'),
+      desc: bi(
+        `รายการทั้งหมดในช่วงที่เลือก (${localTransactions.length} รายการ) พร้อมแถวสรุปยอด`,
+        `All items in the selected period (${localTransactions.length} items) with totals`
+      ),
     },
     {
       num: 3,
-      name: 'งบประมาณ',
-      desc: `แผนงบประมาณรายเดือนและวงเงินรายหมวด (${budgets.length} เดือน)`,
+      name: bi('งบประมาณ', 'Budgets'),
+      desc: bi(
+        `แผนงบประมาณรายเดือนและวงเงินรายหมวด (${budgets.length} เดือน)`,
+        `Monthly budgets & category limits (${budgets.length} months)`
+      ),
     },
     {
       num: 4,
-      name: 'เป้าหมายออม',
-      desc: `ความคืบหน้าและยอดคงเหลือของเป้าหมายการออม (${savingsGoals.length} เป้าหมาย)`,
+      name: bi('เป้าหมายออม', 'Savings Goals'),
+      desc: bi(
+        `ความคืบหน้าและยอดคงเหลือของเป้าหมายการออม (${savingsGoals.length} เป้าหมาย)`,
+        `Progress and remaining targets for your savings goals (${savingsGoals.length} goals)`
+      ),
     },
     {
       num: 5,
-      name: 'หนี้สิน/ผ่อนชำระ',
-      desc: `ยอดคงเหลือ อัตราดอกเบี้ย และวันครบกำหนดผ่อนชำระ (${debts.length} รายการ)`,
+      name: bi('หนี้สิน/ผ่อนชำระ', 'Debts & Installments'),
+      desc: bi(
+        `ยอดคงเหลือ อัตราดอกเบี้ย และวันครบกำหนดผ่อนชำระ (${debts.length} รายการ)`,
+        `Remaining balances, APR rates, and monthly due dates (${debts.length} debts)`
+      ),
     },
     {
       num: 6,
-      name: 'แผนชีวิตประจำวัน',
-      desc: `กิจกรรม วันที่ เวลา ความสำคัญ และงบประมาณการ (${plannerTasks.length} กิจกรรม)`,
+      name: bi('แผนชีวิตประจำวัน', 'Daily Planner'),
+      desc: bi(
+        `กิจกรรม วันที่ เวลา ความสำคัญ และงบประมาณการ (${plannerTasks.length} กิจกรรม)`,
+        `Tasks, dates, times, priorities, and estimated costs (${plannerTasks.length} tasks)`
+      ),
     },
   ];
 
@@ -169,10 +189,13 @@ export const ExcelExportCard: React.FC = () => {
         </div>
         <div>
           <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>
-            ส่งออกรายงาน Excel (.xlsx) สูงสุด 6 แผ่นงาน
+            {bi('ส่งออกรายงาน Excel (.xlsx) สูงสุด 6 แผ่นงาน', 'Export Excel Report (.xlsx) — Up to 6 Sheets')}
           </h3>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-            เลือกช่วงเวลาของรายการธุรกรรมได้อิสระโดยไม่กระทบตัวกรองบนหน้าภาพรวม
+            {bi(
+              'เลือกช่วงเวลาของรายการธุรกรรมได้อิสระโดยไม่กระทบตัวกรองบนหน้าภาพรวม',
+              'Choose an independent date range without affecting your dashboard filters'
+            )}
           </p>
         </div>
       </div>
@@ -199,7 +222,9 @@ export const ExcelExportCard: React.FC = () => {
         }}
       >
         <div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>รายรับในช่วงที่เลือก</div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+            {bi('รายรับในช่วงที่เลือก', 'Selected Period Income')}
+          </div>
           <div
             className="stat-number"
             style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--color-income)', marginTop: '0.15rem' }}
@@ -207,12 +232,14 @@ export const ExcelExportCard: React.FC = () => {
             {formatThb(localSummary.totalIncome)}
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-            {localSummary.incomeCount} รายการ
+            {localSummary.incomeCount} {bi('รายการ', 'items')}
           </div>
         </div>
 
         <div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>รายจ่ายในช่วงที่เลือก</div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+            {bi('รายจ่ายในช่วงที่เลือก', 'Selected Period Expense')}
+          </div>
           <div
             className="stat-number"
             style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--color-expense)', marginTop: '0.15rem' }}
@@ -220,12 +247,14 @@ export const ExcelExportCard: React.FC = () => {
             {formatThb(localSummary.totalExpense)}
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-            {localSummary.expenseCount} รายการ
+            {localSummary.expenseCount} {bi('รายการ', 'items')}
           </div>
         </div>
 
         <div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>ยอดเงินคงเหลือสุทธิ</div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+            {bi('ยอดเงินคงเหลือสุทธิ', 'Net Balance')}
+          </div>
           <div
             className="stat-number"
             style={{
@@ -238,7 +267,7 @@ export const ExcelExportCard: React.FC = () => {
             {formatThb(localSummary.netBalance)}
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-            รวม {localSummary.transactionCount} รายการ
+            {bi(`รวม ${localSummary.transactionCount} รายการ`, `Total ${localSummary.transactionCount} items`)}
           </div>
         </div>
       </div>
@@ -269,7 +298,7 @@ export const ExcelExportCard: React.FC = () => {
             <Layers size={14} color="var(--color-primary)" style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
             <div>
               <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                ชีท {sheet.num}: {sheet.name}
+                {bi(`ชีท ${sheet.num}:`, `Sheet ${sheet.num}:`)} {sheet.name}
               </div>
               <div style={{ color: 'var(--text-muted)', marginTop: '0.1rem', lineHeight: 1.35 }}>
                 {sheet.desc}
@@ -303,7 +332,10 @@ export const ExcelExportCard: React.FC = () => {
         >
           <ShieldCheck size={16} color="var(--color-income)" style={{ flexShrink: 0 }} aria-hidden="true" />
           <span>
-            ป้องกัน Formula Injection อัตโนมัติสำหรับอักขระสูตร (=, +, -, @) ในทุกเซลล์ข้อความ
+            {bi(
+              'ป้องกัน Formula Injection อัตโนมัติสำหรับอักขระสูตร (=, +, -, @) ในทุกเซลล์ข้อความ',
+              'Automatic formula-injection protection for (=, +, -, @) prefixes in all text cells'
+            )}
           </span>
         </div>
 
@@ -316,8 +348,11 @@ export const ExcelExportCard: React.FC = () => {
           icon={<Download size={17} aria-hidden="true" />}
         >
           {canExport
-            ? `ดาวน์โหลดไฟล์ Excel (${localTransactions.length} รายการ)`
-            : 'ยังไม่มีข้อมูลสำหรับส่งออก'}
+            ? bi(
+                `ดาวน์โหลดไฟล์ Excel (${localTransactions.length} รายการ)`,
+                `Download Excel (${localTransactions.length} items)`
+              )
+            : bi('ยังไม่มีข้อมูลสำหรับส่งออก', 'No data available to export')}
         </Button>
       </div>
     </div>

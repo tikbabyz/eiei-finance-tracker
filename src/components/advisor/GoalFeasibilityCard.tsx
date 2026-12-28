@@ -13,54 +13,55 @@ import {
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { GoalFeasibilityReport, GoalFeasibilityStatus } from '../../types/advisor';
-import { formatThaiDateAD, formatThaiMonthAD, round2 } from '../../utils/dateUtils';
+import { round2 } from '../../utils/dateUtils';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export interface GoalFeasibilityCardProps {
   report: GoalFeasibilityReport;
   capacityBasisLabel?: string;
 }
 
-function getGoalStatusMeta(status: GoalFeasibilityStatus) {
+function getGoalStatusMeta(status: GoalFeasibilityStatus, isEn: boolean) {
   switch (status) {
     case 'completed':
       return {
-        label: 'บรรลุแล้ว',
+        label: isEn ? 'Completed' : 'บรรลุแล้ว',
         color: 'var(--color-income)',
         bg: 'var(--color-income-bg)',
         icon: <Sparkles size={12} />,
       };
     case 'on_track':
       return {
-        label: 'ตามแผน',
+        label: isEn ? 'On Track' : 'ตามแผน',
         color: 'var(--color-income)',
         bg: 'var(--color-income-bg)',
         icon: <CheckCircle2 size={12} />,
       };
     case 'stretch':
       return {
-        label: 'ตึงตัว',
+        label: isEn ? 'Tight' : 'ตึงตัว',
         color: 'var(--color-warning)',
         bg: 'var(--color-warning-bg)',
         icon: <AlertTriangle size={12} />,
       };
     case 'at_risk':
       return {
-        label: 'เสี่ยงไม่ทัน',
+        label: isEn ? 'At Risk' : 'เสี่ยงไม่ทัน',
         color: 'var(--color-expense)',
         bg: 'var(--color-expense-bg)',
         icon: <AlertOctagon size={12} />,
       };
     case 'overdue':
       return {
-        label: 'เลยกำหนด',
+        label: isEn ? 'Overdue' : 'เลยกำหนด',
         color: 'var(--color-expense)',
         bg: 'var(--color-expense-bg)',
         icon: <AlertOctagon size={12} />,
       };
     default:
       return {
-        label: 'ไม่มีกำหนดวัน',
+        label: isEn ? 'No Deadline' : 'ไม่มีกำหนดวัน',
         color: 'var(--text-muted)',
         bg: 'var(--bg-card)',
         icon: <Clock size={12} />,
@@ -73,6 +74,8 @@ export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
   capacityBasisLabel,
 }) => {
   const { setActiveTab } = useFinance();
+  const { bi, formatDate, formatMonth, isEn, locale } = useTranslation();
+  const numLocale = locale === 'en' ? 'en-US' : 'th-TH';
 
   const capacityUsagePct =
     report.availableMonthlySavingsBudget > 0
@@ -121,10 +124,13 @@ export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
           </div>
           <div>
             <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-              วิเคราะห์ความเป็นไปได้ของเป้าหมายการออม
+              {bi('วิเคราะห์ความเป็นไปได้ของเป้าหมายการออม', 'Savings Goal Feasibility Analysis')}
             </h2>
             <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-              เทียบยอดออมที่ต้องใช้ทุกเป้าหมายรวมกันกับกำลังการออมต่อเดือนของคุณ
+              {bi(
+                'เทียบยอดออมที่ต้องใช้ทุกเป้าหมายรวมกันกับกำลังการออมต่อเดือนของคุณ',
+                'Compare total monthly savings needed across all goals against your monthly capacity'
+              )}
             </p>
           </div>
         </div>
@@ -135,7 +141,7 @@ export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
           icon={<ArrowRight size={14} />}
           onClick={() => setActiveTab('planner')}
         >
-          จัดการเป้าหมายออม
+          {bi('จัดการเป้าหมายออม', 'Manage Goals')}
         </Button>
       </div>
 
@@ -159,7 +165,7 @@ export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
         >
           <div>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              ยอดออมที่ต้องใช้รวมต่อเดือน
+              {bi('ยอดออมที่ต้องใช้รวมต่อเดือน', 'Total Monthly Savings Needed')}
             </span>
             <div
               className="stat-number"
@@ -169,25 +175,28 @@ export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
                 color: isShortfall ? 'var(--color-expense)' : 'var(--text-primary)',
               }}
             >
-              ฿{report.totalRequiredMonthlySaving.toLocaleString('th-TH')}/เดือน
+              ฿{report.totalRequiredMonthlySaving.toLocaleString(numLocale)}{bi('/เดือน', '/mo')}
             </div>
           </div>
 
           <div>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              กำลังออมต่อเดือนปัจจุบัน{capacityBasisLabel ? ` (${capacityBasisLabel})` : ''}
+              {bi('กำลังออมต่อเดือนปัจจุบัน', 'Current Monthly Capacity')}
+              {capacityBasisLabel ? ` (${capacityBasisLabel})` : ''}
             </span>
             <div
               className="stat-number"
               style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--color-income)' }}
             >
-              ฿{report.availableMonthlySavingsBudget.toLocaleString('th-TH')}/เดือน
+              ฿{report.availableMonthlySavingsBudget.toLocaleString(numLocale)}{bi('/เดือน', '/mo')}
             </div>
           </div>
 
           <div>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              {isShortfall ? 'ยังขาดกำลังออมต่อเดือน' : 'กำลังออมเหลือเผื่อต่อเดือน'}
+              {isShortfall
+                ? bi('ยังขาดกำลังออมต่อเดือน', 'Monthly Shortfall')
+                : bi('กำลังออมเหลือเผื่อต่อเดือน', 'Monthly Buffer')}
             </span>
             <div
               className="stat-number"
@@ -198,7 +207,7 @@ export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
               }}
             >
               {isShortfall ? '-' : '+'}฿
-              {Math.abs(report.monthlySurplusOrGap).toLocaleString('th-TH')}/เดือน
+              {Math.abs(report.monthlySurplusOrGap).toLocaleString(numLocale)}{bi('/เดือน', '/mo')}
             </div>
           </div>
         </div>
@@ -250,10 +259,13 @@ export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
           }}
         >
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', margin: 0 }}>
-            ยังไม่มีเป้าหมายการออมในระบบ ตั้งเป้าหมายแรกเพื่อให้ระบบคำนวณแผนออมรายเดือนและรายวัน
+            {bi(
+              'ยังไม่มีเป้าหมายการออมในระบบ ตั้งเป้าหมายแรกเพื่อให้ระบบคำนวณแผนออมรายเดือนและรายวัน',
+              'No savings goals yet. Set your first goal to calculate monthly and daily savings plans.'
+            )}
           </p>
           <Button variant="success" size="sm" onClick={() => setActiveTab('planner')}>
-            ตั้งเป้าหมายการออมในหน้าวางแผน
+            {bi('ตั้งเป้าหมายการออมในหน้าวางแผน', 'Set Savings Goal in Planner')}
           </Button>
         </div>
       ) : (
@@ -265,7 +277,7 @@ export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
           }}
         >
           {report.goals.map((item) => {
-            const meta = getGoalStatusMeta(item.status);
+            const meta = getGoalStatusMeta(item.status, isEn);
             const dailySaving = round2(item.requiredMonthlySaving / 30);
 
             return (
@@ -337,9 +349,9 @@ export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
                     }}
                   >
                     <span>
-                      ขาดอีก{' '}
+                      {bi('ขาดอีก', 'Remaining')}{' '}
                       <strong style={{ color: 'var(--text-primary)' }}>
-                        ฿{item.remainingAmount.toLocaleString('th-TH')}
+                        ฿{item.remainingAmount.toLocaleString(numLocale)}
                       </strong>
                     </span>
                     <span style={{ fontWeight: 700 }}>{item.progressPct}%</span>
@@ -383,21 +395,21 @@ export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
                       }}
                     >
                       <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                        ต้องออมต่อเดือน / วัน
+                        {bi('ต้องออมต่อเดือน / วัน', 'Required / mo & day')}
                       </div>
                       <div
                         className="stat-number"
                         style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}
                       >
                         {item.requiredMonthlySaving > 0
-                          ? `฿${item.requiredMonthlySaving.toLocaleString('th-TH')}/ด.`
+                          ? `฿${item.requiredMonthlySaving.toLocaleString(numLocale)}${bi('/ด.', '/mo')}`
                           : item.status === 'completed'
-                            ? 'ครบแล้ว'
-                            : 'ยืดหยุ่น'}
+                            ? bi('ครบแล้ว', 'Done')
+                            : bi('ยืดหยุ่น', 'Flexible')}
                       </div>
                       {item.requiredMonthlySaving > 0 && (
                         <div className="stat-number" style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                          ≈ ฿{dailySaving.toLocaleString('th-TH')}/วัน
+                          ≈ ฿{dailySaving.toLocaleString(numLocale)}{bi('/วัน', '/day')}
                         </div>
                       )}
                     </div>
@@ -411,7 +423,7 @@ export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
                       }}
                     >
                       <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                        คาดว่าจะสำเร็จ
+                        {bi('คาดว่าจะสำเร็จ', 'Est. Completion')}
                       </div>
                       <div
                         style={{
@@ -421,12 +433,12 @@ export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
                         }}
                       >
                         {item.projectedCompletionMonth
-                          ? formatThaiMonthAD(item.projectedCompletionMonth)
-                          : 'รอเพิ่มกำลังออม'}
+                          ? formatMonth(item.projectedCompletionMonth)
+                          : bi('รอเพิ่มกำลังออม', 'Needs more savings')}
                       </div>
                       {item.deadline && (
                         <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                          เป้า: {formatThaiDateAD(item.deadline)}
+                          {bi('เป้า:', 'Target:')} {formatDate(item.deadline)}
                         </div>
                       )}
                     </div>

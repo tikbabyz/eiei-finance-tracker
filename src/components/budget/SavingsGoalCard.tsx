@@ -8,11 +8,11 @@ import { PlusCircle, MinusCircle, Edit2, Trash2, Calendar, Sparkles } from 'luci
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { TiltCard } from '../ui/TiltCard';
 import {
-  formatThaiDateAD,
   getTodayDateString,
   isValidCalendarDate,
   parseLocalDate,
 } from '../../utils/dateUtils';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export interface SavingsGoalCardProps {
   goal: SavingsGoal;
@@ -31,6 +31,9 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
   onEdit,
   onDelete,
 }) => {
+  const { bi, formatDate, locale } = useTranslation();
+  const numLocale = locale === 'en' ? 'en-US' : 'th-TH';
+
   const percentage =
     goal.targetAmount > 0
       ? Math.min(100, Math.round((goal.currentAmount / goal.targetAmount) * 100))
@@ -48,15 +51,15 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
     const diffDays = Math.round((deadlineDate.getTime() - todayDate.getTime()) / MS_PER_DAY);
 
     if (isCompleted) {
-      deadlineText = 'บรรลุเป้าหมายแล้ว';
+      deadlineText = bi('บรรลุเป้าหมายแล้ว', 'Goal Reached');
       isOverdue = false;
     } else if (diffDays < 0) {
-      deadlineText = `เลยกำหนด ${Math.abs(diffDays)} วัน`;
+      deadlineText = bi(`เลยกำหนด ${Math.abs(diffDays)} วัน`, `${Math.abs(diffDays)}d overdue`);
       isOverdue = true;
     } else if (diffDays === 0) {
-      deadlineText = 'ครบกำหนดวันนี้';
+      deadlineText = bi('ครบกำหนดวันนี้', 'Due today');
     } else {
-      deadlineText = `เหลืออีก ${diffDays} วัน`;
+      deadlineText = bi(`เหลืออีก ${diffDays} วัน`, `${diffDays}d left`);
     }
   }
 
@@ -144,7 +147,7 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
                         fontWeight: 700,
                       }}
                     >
-                      <Sparkles size={11} /> สำเร็จแล้ว
+                      <Sparkles size={11} /> {bi('สำเร็จแล้ว', 'Completed')}
                     </span>
                   )}
                 </div>
@@ -163,7 +166,7 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
                   >
                     <Calendar size={12} />
                     <span>
-                      {formatThaiDateAD(goal.deadline)}
+                      {formatDate(goal.deadline)}
                       {deadlineText ? ` (${deadlineText})` : ''}
                     </span>
                   </div>
@@ -176,8 +179,8 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
               <button
                 type="button"
                 onClick={() => onEdit(goal)}
-                aria-label={`แก้ไขเป้าหมาย ${goal.name}`}
-                title="แก้ไขเป้าหมาย"
+                aria-label={bi(`แก้ไขเป้าหมาย ${goal.name}`, `Edit goal ${goal.name}`)}
+                title={bi('แก้ไขเป้าหมาย', 'Edit goal')}
                 className="icon-btn-ghost"
               >
                 <Edit2 size={15} />
@@ -185,8 +188,8 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
               <button
                 type="button"
                 onClick={() => onDelete(goal)}
-                aria-label={`ลบเป้าหมาย ${goal.name}`}
-                title="ลบเป้าหมาย"
+                aria-label={bi(`ลบเป้าหมาย ${goal.name}`, `Delete goal ${goal.name}`)}
+                title={bi('ลบเป้าหมาย', 'Delete goal')}
                 className="icon-btn-ghost"
                 style={{ color: 'var(--color-expense)' }}
               >
@@ -211,14 +214,14 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
                   className="stat-number"
                   style={{ fontSize: '1.25rem', fontWeight: 700, color: goalColor }}
                 >
-                  ฿{goal.currentAmount.toLocaleString('th-TH')}
+                  ฿{goal.currentAmount.toLocaleString(numLocale)}
                 </span>
                 <span
                   className="stat-number"
                   style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}
                 >
                   {' '}
-                  / ฿{goal.targetAmount.toLocaleString('th-TH')}
+                  / ฿{goal.targetAmount.toLocaleString(numLocale)}
                 </span>
               </div>
               <span
@@ -263,9 +266,13 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
             >
               <span>
                 {isCompleted ? (
-                  <strong style={{ color: 'var(--color-income)' }}>บรรลุเป้าหมายครบถ้วน</strong>
+                  <strong style={{ color: 'var(--color-income)' }}>
+                    {bi('บรรลุเป้าหมายครบถ้วน', 'Target Achieved!')}
+                  </strong>
                 ) : (
-                  <span className="stat-number">ขาดอีก ฿{remainingAmount.toLocaleString('th-TH')}</span>
+                  <span className="stat-number">
+                    {bi('ขาดอีก', 'Remaining')} ฿{remainingAmount.toLocaleString(numLocale)}
+                  </span>
                 )}
               </span>
               {goal.notes && (
@@ -303,7 +310,7 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
             onClick={() => onWithdraw(goal)}
             disabled={goal.currentAmount <= 0}
           >
-            ถอนเงิน
+            {bi('ถอนเงิน', 'Withdraw')}
           </Button>
 
           <Button
@@ -313,7 +320,7 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
             onClick={() => onDeposit(goal)}
             style={{ backgroundColor: goalColor }}
           >
-            ฝากเงินออม
+            {bi('ฝากเงินออม', 'Deposit')}
           </Button>
         </div>
       </Card>

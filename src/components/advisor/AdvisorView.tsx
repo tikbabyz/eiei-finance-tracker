@@ -24,11 +24,11 @@ import { GoalFeasibilityCard } from './GoalFeasibilityCard';
 import { maskCurrency } from '../../utils/calculatorUtils';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import {
-  formatThaiMonthAD,
   getCurrentMonthString,
   getTodayDateString,
   round2,
 } from '../../utils/dateUtils';
+import { useTranslation } from '../../i18n/useTranslation';
 
 type AdvisorSubTab = 'debts' | 'budget' | 'health';
 
@@ -43,6 +43,7 @@ export function AdvisorView() {
     salaryPlan,
     isPrivacyMode,
   } = useFinance();
+  const { bi, formatMonth, locale } = useTranslation();
 
   const [activeSubTab, setActiveSubTab] = useState<AdvisorSubTab>('debts');
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -100,7 +101,7 @@ export function AdvisorView() {
     if (healthReport.monthlyIncome > 0 && healthReport.monthlyNet > 0) {
       return {
         monthlySavingsCapacity: healthReport.monthlyNet,
-        capacityBasisLabel: 'จากเงินเหลือเก็บเดือนนี้',
+        capacityBasisLabel: bi('จากเงินเหลือเก็บเดือนนี้', 'from this month net savings'),
       };
     }
     if (effectiveMonthlyIncome > 0 && salaryPlan.savingsPercentage > 0) {
@@ -108,18 +109,22 @@ export function AdvisorView() {
         monthlySavingsCapacity: round2(
           (effectiveMonthlyIncome * salaryPlan.savingsPercentage) / 100
         ),
-        capacityBasisLabel: `จากแผนออม ${salaryPlan.savingsPercentage}%`,
+        capacityBasisLabel: bi(
+          `จากแผนออม ${salaryPlan.savingsPercentage}%`,
+          `from ${salaryPlan.savingsPercentage}% savings plan`
+        ),
       };
     }
     return {
       monthlySavingsCapacity: 0,
-      capacityBasisLabel: 'ยังไม่มีเงินเหลือเก็บ',
+      capacityBasisLabel: bi('ยังไม่มีเงินเหลือเก็บ', 'no net savings yet'),
     };
   }, [
     healthReport.monthlyIncome,
     healthReport.monthlyNet,
     effectiveMonthlyIncome,
     salaryPlan.savingsPercentage,
+    bi,
   ]);
 
   const goalFeasibilityReport = useMemo(() => {
@@ -143,18 +148,18 @@ export function AdvisorView() {
   }> = [
     {
       key: 'debts',
-      label: 'หนี้สิน & ดอกเบี้ย',
+      label: bi('หนี้สิน & ดอกเบี้ย', 'Debts & Interest'),
       icon: <CreditCard size={15} aria-hidden="true" />,
       badge: activeDebtsCount > 0 ? activeDebtsCount : undefined,
     },
     {
       key: 'budget',
-      label: 'งบ & เงินเดือน',
+      label: bi('งบ & เงินเดือน', 'Budget & Salary'),
       icon: <Wallet size={15} aria-hidden="true" />,
     },
     {
       key: 'health',
-      label: 'เป้าออม & สุขภาพ',
+      label: bi('เป้าออม & สุขภาพ', 'Goals & Health'),
       icon: <HeartPulse size={15} aria-hidden="true" />,
       badge: `${healthReport.overallScore}`,
     },
@@ -208,11 +213,14 @@ export function AdvisorView() {
                 margin: 0,
               }}
             >
-              หนี้ &amp; ที่ปรึกษา
+              {bi('หนี้ & ที่ปรึกษา', 'Debts & Money Plan')}
             </h1>
           </div>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.18rem' }}>
-            ศูนย์รวมจัดการหนี้สิน ดอกเบี้ย งบประมาณ เงินเดือน เป้าออม และสุขภาพการเงิน ({formatThaiMonthAD(currentMonth)})
+            {bi(
+              `ศูนย์รวมจัดการหนี้สิน ดอกเบี้ย งบประมาณ เงินเดือน เป้าออม และสุขภาพการเงิน (${formatMonth(currentMonth)})`,
+              `Unified hub for debts, interest burn, budgets, salary planning, savings goals & health (${formatMonth(currentMonth)})`
+            )}
           </p>
         </div>
 
@@ -234,7 +242,7 @@ export function AdvisorView() {
             }}
           >
             <Activity size={13} color="var(--color-primary)" aria-hidden="true" />
-            สุขภาพ: {healthReport.overallScore}/100
+            {bi('สุขภาพ:', 'Health:')} {healthReport.overallScore}/100
           </span>
 
           <span
@@ -258,7 +266,7 @@ export function AdvisorView() {
             }}
           >
             <CreditCard size={13} aria-hidden="true" />
-            DSR {healthReport.debtServiceRatioPct.toFixed(1)}% ({activeDebtsCount} หนี้)
+            DSR {healthReport.debtServiceRatioPct.toFixed(1)}% ({activeDebtsCount} {bi('หนี้', 'debts')})
           </span>
 
           <span
@@ -277,7 +285,12 @@ export function AdvisorView() {
             }}
           >
             <PiggyBank size={13} aria-hidden="true" />
-            กำลังออม {maskCurrency(`฿${monthlySavingsCapacity.toLocaleString('th-TH')}`, isPrivacyMode)}/ด.
+            {bi('กำลังออม', 'Savings')}{' '}
+            {maskCurrency(
+              `฿${monthlySavingsCapacity.toLocaleString(locale === 'en' ? 'en-US' : 'th-TH')}`,
+              isPrivacyMode
+            )}
+            {bi('/ด.', '/mo')}
           </span>
         </div>
       </div>
@@ -287,7 +300,7 @@ export function AdvisorView() {
         <div
           className="cpk-advisor-subtabs no-scrollbar"
           role="tablist"
-          aria-label="หมวดหมู่เครื่องมือหนี้และที่ปรึกษาการเงิน"
+          aria-label={bi('หมวดหมู่เครื่องมือหนี้และที่ปรึกษาการเงิน', 'Debt and financial advisor sections')}
         >
           {subTabs.map((tab, idx) => {
             const isActive = activeSubTab === tab.key;
