@@ -16,6 +16,7 @@ import { MonthlyBudget } from '../../types/budget';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+import { useTranslation } from '../../i18n/useTranslation';
 import {
   addDays,
   clampDayOfMonth,
@@ -48,6 +49,7 @@ export const StorageStatusCard: React.FC = () => {
     importBackupJson,
     resetToDefaults,
   } = useFinance();
+  const { bi, locale } = useTranslation();
 
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isSeeding, setIsSeeding] = useState(false);
@@ -494,7 +496,10 @@ export const StorageStatusCard: React.FC = () => {
       if (ok) {
         SoundSynthesizer.playCelebrationSound();
         setSeedSummaryMessage(
-          `เพิ่มข้อมูลตัวอย่างสำเร็จ: ธุรกรรม ${demoTransactions.length} รายการ (4 เดือน), หนี้สิน ${demoDebts.length} รายการ (รวมผ่อน 0%), แผนวันนี้ ${demoTasks.length} กิจกรรม, เป้าหมายออม ${demoGoals.length} รายการ และบิลประจำ ${demoRecurring.length} รายการ`
+          bi(
+            `เพิ่มข้อมูลตัวอย่างสำเร็จ: ธุรกรรม ${demoTransactions.length} รายการ (4 เดือน), หนี้สิน ${demoDebts.length} รายการ (รวมผ่อน 0%), แผนวันนี้ ${demoTasks.length} กิจกรรม, เป้าหมายออม ${demoGoals.length} รายการ และบิลประจำ ${demoRecurring.length} รายการ`,
+            `Demo data loaded: ${demoTransactions.length} transactions (4 months), ${demoDebts.length} debts (incl. 0% installment), ${demoTasks.length} today's tasks, ${demoGoals.length} savings goal, and ${demoRecurring.length} recurring bills`
+          )
         );
       }
     } finally {
@@ -537,10 +542,13 @@ export const StorageStatusCard: React.FC = () => {
         </div>
         <div>
           <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>
-            สถานะพื้นที่จัดเก็บ &amp; ข้อมูลระบบ
+            {bi('สถานะพื้นที่จัดเก็บ & ข้อมูลระบบ', 'Storage Status & System Data')}
           </h3>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-            ตรวจสอบขนาดข้อมูลจริงในทุกคีย์ของ LocalStorage และจัดการข้อมูลตัวอย่าง
+            {bi(
+              'ตรวจสอบขนาดข้อมูลจริงในทุกคีย์ของ LocalStorage และจัดการข้อมูลตัวอย่าง',
+              'Inspect real LocalStorage usage across all keys and manage sample data'
+            )}
           </p>
         </div>
       </div>
@@ -559,32 +567,41 @@ export const StorageStatusCard: React.FC = () => {
         }}
       >
         <div>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>ขนาดข้อมูลทั้งหมด</span>
+          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+            {bi('ขนาดข้อมูลทั้งหมด', 'Total Data Size')}
+          </span>
           <div className="stat-number" style={{ fontSize: '1.2rem', fontWeight: 700, marginTop: '0.15rem' }}>
             {usageReport.totalKilobytes.toFixed(2)} KB
           </div>
           <span className="stat-number" style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-            {usageReport.usagePercent.toFixed(2)}% ของ ~5 MB
+            {usageReport.usagePercent.toFixed(2)}% {bi('ของ ~5 MB', 'of ~5 MB')}
           </span>
         </div>
 
         <div>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>รายการธุรกรรม</span>
+          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+            {bi('รายการธุรกรรม', 'Transactions')}
+          </span>
           <div className="stat-number" style={{ fontSize: '1.2rem', fontWeight: 700, marginTop: '0.15rem' }}>
-            {transactions.length.toLocaleString('th-TH')}
+            {transactions.length.toLocaleString(locale === 'en' ? 'en-US' : 'th-TH')}
           </div>
           <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-            {categories.length} หมวดหมู่
+            {categories.length} {bi('หมวดหมู่', 'categories')}
           </span>
         </div>
 
         <div>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>แผน &amp; หนี้สิน</span>
+          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+            {bi('แผน & หนี้สิน', 'Plans & Debts')}
+          </span>
           <div className="stat-number" style={{ fontSize: '1.2rem', fontWeight: 700, marginTop: '0.15rem' }}>
-            {(debts.length + plannerTasks.length + savingsGoals.length).toLocaleString('th-TH')}
+            {(debts.length + plannerTasks.length + savingsGoals.length).toLocaleString(locale === 'en' ? 'en-US' : 'th-TH')}
           </div>
           <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-            {debts.length} หนี้ • {plannerTasks.length} แผน • {savingsGoals.length} เป้า
+            {bi(
+              `${debts.length} หนี้ • ${plannerTasks.length} แผน • ${savingsGoals.length} เป้า`,
+              `${debts.length} debts • ${plannerTasks.length} tasks • ${savingsGoals.length} goals`
+            )}
           </span>
         </div>
 
@@ -598,7 +615,7 @@ export const StorageStatusCard: React.FC = () => {
             v{APP_METADATA.SCHEMA_VERSION}
           </div>
           <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-            {APP_METADATA.APP_NAME}
+            TT Finance
           </span>
         </div>
       </div>
@@ -639,7 +656,11 @@ export const StorageStatusCard: React.FC = () => {
           }}
         >
           {showBreakdown ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
-          <span>{showBreakdown ? 'ซ่อนรายละเอียดแต่ละคีย์' : 'ดูรายละเอียดการใช้งานแยกตามประเภทข้อมูล'}</span>
+          <span>
+            {showBreakdown
+              ? bi('ซ่อนรายละเอียดแต่ละคีย์', 'Hide storage breakdown')
+              : bi('ดูรายละเอียดการใช้งานแยกตามประเภทข้อมูล', 'View breakdown by data type')}
+          </span>
         </button>
 
         {showBreakdown && (
@@ -708,7 +729,7 @@ export const StorageStatusCard: React.FC = () => {
           icon={<Sparkles size={15} color="var(--color-primary)" aria-hidden="true" />}
           data-testid="seed-demo-data-btn"
         >
-          เพิ่มข้อมูลตัวอย่าง (Demo Data)
+          {bi('เพิ่มข้อมูลตัวอย่าง (Demo Data)', 'Load Demo Data')}
         </Button>
 
         <Button
@@ -720,7 +741,7 @@ export const StorageStatusCard: React.FC = () => {
           }}
           icon={<RotateCcw size={15} aria-hidden="true" />}
         >
-          ล้างและรีเซ็ตระบบเป็นค่าเริ่มต้น
+          {bi('ล้างและรีเซ็ตระบบเป็นค่าเริ่มต้น', 'Reset All Data to Defaults')}
         </Button>
       </div>
 
@@ -731,13 +752,13 @@ export const StorageStatusCard: React.FC = () => {
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-expense)' }}>
             <AlertTriangle size={20} aria-hidden="true" />
-            <span>ยืนยันการรีเซ็ตข้อมูลทั้งหมด</span>
+            <span>{bi('ยืนยันการรีเซ็ตข้อมูลทั้งหมด', 'Confirm Reset All Data')}</span>
           </div>
         }
         footer={
           <>
             <Button variant="secondary" onClick={() => setIsResetModalOpen(false)}>
-              ยกเลิก
+              {bi('ยกเลิก', 'Cancel')}
             </Button>
             <Button
               variant="danger"
@@ -748,13 +769,16 @@ export const StorageStatusCard: React.FC = () => {
               }}
               icon={<Check size={16} aria-hidden="true" />}
             >
-              ยืนยันการรีเซ็ต
+              {bi('ยืนยันการรีเซ็ต', 'Confirm Reset')}
             </Button>
           </>
         }
       >
         <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-          การดำเนินการนี้จะลบรายการธุรกรรม งบประมาณ เป้าหมายการออม หนี้สิน แผนชีวิต รายการประจำ และรีเซ็ตหมวดหมู่กลับสู่ค่าเริ่มต้นมาตรฐาน ({DEFAULT_CATEGORIES.length} หมวดหมู่) ข้อมูลที่ไม่ได้สำรองไว้จะไม่สามารถกู้คืนได้
+          {bi(
+            `การดำเนินการนี้จะลบรายการธุรกรรม งบประมาณ เป้าหมายการออม หนี้สิน แผนชีวิต รายการประจำ และรีเซ็ตหมวดหมู่กลับสู่ค่าเริ่มต้นมาตรฐาน (${DEFAULT_CATEGORIES.length} หมวดหมู่) ข้อมูลที่ไม่ได้สำรองไว้จะไม่สามารถกู้คืนได้`,
+            `This will clear all transactions, budgets, savings goals, debts, planner tasks, and recurring items, and restore default categories (${DEFAULT_CATEGORIES.length} categories). Unbacked-up data cannot be recovered.`
+          )}
         </p>
       </Modal>
     </div>

@@ -23,33 +23,24 @@ import { CategoryIcon, getCategoryEmoji } from '../ui/CategoryIcon';
 import { Button } from '../ui/Button';
 import { DateInput } from '../ui/DateInput';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
-import {
-  formatRelativeThaiDate,
-  formatThaiDateAD,
-  getTodayDateString,
-  round2,
-} from '../../utils/dateUtils';
+import { getTodayDateString, round2 } from '../../utils/dateUtils';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+import { useTranslation } from '../../i18n/useTranslation';
 
 type SortMode = 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
 
 const PAGE_SIZE = 30;
 
-const PERIOD_OPTIONS: Array<{ id: TimeFilterPeriod; label: string }> = [
-  { id: 'this_month', label: 'เดือนนี้' },
-  { id: 'this_week', label: 'สัปดาห์นี้' },
-  { id: 'today', label: 'วันนี้' },
-  { id: 'this_year', label: 'ปีนี้' },
-  { id: 'all', label: 'ทั้งหมด' },
-  { id: 'custom', label: 'กำหนดเอง' },
+const PERIOD_IDS: TimeFilterPeriod[] = [
+  'this_month',
+  'this_week',
+  'today',
+  'this_year',
+  'all',
+  'custom',
 ];
 
-const SORT_OPTIONS: Array<{ id: SortMode; label: string }> = [
-  { id: 'date_desc', label: 'วันที่: ล่าสุดก่อน' },
-  { id: 'date_asc', label: 'วันที่: เก่าสุดก่อน' },
-  { id: 'amount_desc', label: 'ยอดเงิน: มาก → น้อย' },
-  { id: 'amount_asc', label: 'ยอดเงิน: น้อย → มาก' },
-];
+const SORT_IDS: SortMode[] = ['date_desc', 'date_asc', 'amount_desc', 'amount_asc'];
 
 function formatThb(val: number): string {
   return new Intl.NumberFormat('th-TH', {
@@ -80,6 +71,29 @@ export const TransactionTable: React.FC = () => {
     deleteTransaction,
     openQuickAdd,
   } = useFinance();
+  const { bi, tCat, tBook, formatDate, formatRelativeDate, locale } = useTranslation();
+
+  const periodOptions = useMemo<Array<{ id: TimeFilterPeriod; label: string }>>(
+    () => [
+      { id: 'this_month', label: bi('เดือนนี้', 'This Month') },
+      { id: 'this_week', label: bi('สัปดาห์นี้', 'This Week') },
+      { id: 'today', label: bi('วันนี้', 'Today') },
+      { id: 'this_year', label: bi('ปีนี้', 'This Year') },
+      { id: 'all', label: bi('ทั้งหมด', 'All Time') },
+      { id: 'custom', label: bi('กำหนดเอง', 'Custom') },
+    ],
+    [bi]
+  );
+
+  const sortOptions = useMemo<Array<{ id: SortMode; label: string }>>(
+    () => [
+      { id: 'date_desc', label: bi('วันที่: ล่าสุดก่อน', 'Date: Newest') },
+      { id: 'date_asc', label: bi('วันที่: เก่าสุดก่อน', 'Date: Oldest') },
+      { id: 'amount_desc', label: bi('ยอดเงิน: มาก → น้อย', 'Amount: High → Low') },
+      { id: 'amount_asc', label: bi('ยอดเงิน: น้อย → มาก', 'Amount: Low → High') },
+    ],
+    [bi]
+  );
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
@@ -194,8 +208,8 @@ export const TransactionTable: React.FC = () => {
 
     const groups: DateGroup[] = [];
     groupMap.forEach((items, date) => {
-      const relativeLabel = formatRelativeThaiDate(date, todayStr);
-      const fullLabel = formatThaiDateAD(date);
+      const relativeLabel = formatRelativeDate(date, todayStr);
+      const fullLabel = formatDate(date);
       const dailyNet = round2(
         items.reduce((sum, tx) => sum + (tx.type === 'income' ? tx.amount : -tx.amount), 0)
       );
@@ -209,7 +223,7 @@ export const TransactionTable: React.FC = () => {
     });
 
     return groups;
-  }, [isDateGrouped, visibleTransactions, todayStr]);
+  }, [isDateGrouped, visibleTransactions, todayStr, formatRelativeDate, formatDate]);
 
   const hasActiveFilters =
     searchTerm.trim().length > 0 ||
@@ -227,9 +241,9 @@ export const TransactionTable: React.FC = () => {
 
   const handleCycleSort = () => {
     SoundSynthesizer.playClickSound();
-    const idx = SORT_OPTIONS.findIndex((opt) => opt.id === sortMode);
-    const next = SORT_OPTIONS[(idx + 1) % SORT_OPTIONS.length];
-    setSortMode(next.id);
+    const idx = SORT_IDS.indexOf(sortMode);
+    const next = SORT_IDS[(idx + 1) % SORT_IDS.length];
+    setSortMode(next);
   };
 
   const handleDeleteConfirm = async () => {
@@ -244,13 +258,14 @@ export const TransactionTable: React.FC = () => {
   };
 
   const currentSortLabel =
-    SORT_OPTIONS.find((opt) => opt.id === sortMode)?.label ?? 'วันที่: ล่าสุดก่อน';
+    sortOptions.find((opt) => opt.id === sortMode)?.label ?? bi('วันที่: ล่าสุดก่อน', 'Date: Newest');
 
   const renderTransactionRow = (tx: Transaction, showInlineDate: boolean) => {
     const cat = categoryMap.get(tx.categoryId);
     const isIncome = tx.type === 'income';
     const catColor = cat?.color || 'var(--text-muted)';
-    const displayTitle = tx.description.trim() || cat?.name || 'ไม่ระบุหมวดหมู่';
+    const catName = tCat(cat);
+    const displayTitle = tx.description.trim() || catName;
     const book = showBookBadge ? bookMap.get(tx.bookId ?? DEFAULT_BOOK_ID) : undefined;
     const formattedAmount = maskCurrency(
       `${isIncome ? '+' : '-'}${formatThb(tx.amount)}`,
@@ -326,7 +341,7 @@ export const TransactionTable: React.FC = () => {
                   fontWeight: 500,
                 }}
               >
-                {cat?.name || 'ไม่ระบุหมวดหมู่'}
+                {catName}
               </span>
               {book && (
                 <span
@@ -349,13 +364,13 @@ export const TransactionTable: React.FC = () => {
                   ) : (
                     <CategoryIcon icon={book.icon} size={10} color={book.color} />
                   )}
-                  <span>{book.name}</span>
+                  <span>{tBook(book)}</span>
                 </span>
               )}
               {showInlineDate && (
                 <>
                   <span>•</span>
-                  <span>{formatRelativeThaiDate(tx.date, todayStr)}</span>
+                  <span>{formatRelativeDate(tx.date, todayStr)}</span>
                 </>
               )}
             </div>
@@ -384,8 +399,8 @@ export const TransactionTable: React.FC = () => {
                 SoundSynthesizer.playClickSound();
                 openQuickAdd({ editTransaction: tx });
               }}
-              aria-label={`แก้ไขรายการ ${displayTitle}`}
-              title="แก้ไขรายการ"
+              aria-label={bi(`แก้ไขรายการ ${displayTitle}`, `Edit ${displayTitle}`)}
+              title={bi('แก้ไขรายการ', 'Edit transaction')}
               style={{
                 width: '40px',
                 height: '40px',
@@ -407,8 +422,8 @@ export const TransactionTable: React.FC = () => {
                 SoundSynthesizer.playClickSound();
                 setDeletingTx(tx);
               }}
-              aria-label={`ลบรายการ ${displayTitle}`}
-              title="ลบรายการ"
+              aria-label={bi(`ลบรายการ ${displayTitle}`, `Delete ${displayTitle}`)}
+              title={bi('ลบรายการ', 'Delete transaction')}
               style={{
                 width: '40px',
                 height: '40px',
@@ -457,8 +472,8 @@ export const TransactionTable: React.FC = () => {
           />
           <input
             type="text"
-            aria-label="ค้นหารายการ หมวดหมู่ หรือจำนวนเงิน"
-            placeholder="ค้นหารายการ, หมวดหมู่, ยอดเงิน..."
+            aria-label={bi('ค้นหารายการ หมวดหมู่ หรือจำนวนเงิน', 'Search transactions, categories, or amounts')}
+            placeholder={bi('ค้นหารายการ, หมวดหมู่, ยอดเงิน...', 'Search notes, categories, amounts...')}
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value);
@@ -476,7 +491,7 @@ export const TransactionTable: React.FC = () => {
 
         {/* Period Dropdown */}
         <select
-          aria-label="เลือกช่วงเวลา"
+          aria-label={bi('เลือกช่วงเวลา', 'Select time period')}
           value={filter.period}
           onChange={(e) => {
             SoundSynthesizer.playClickSound();
@@ -489,25 +504,28 @@ export const TransactionTable: React.FC = () => {
           className="form-select"
           style={{ width: 'auto', fontSize: '0.83rem', padding: '0.5rem 0.75rem' }}
         >
-          {PERIOD_OPTIONS.map((p) => (
-            <option key={p.id} value={p.id}>
-              ช่วงเวลา: {p.label}
-            </option>
-          ))}
+          {PERIOD_IDS.map((pid) => {
+            const p = periodOptions.find((item) => item.id === pid);
+            return (
+              <option key={pid} value={pid}>
+                {bi('ช่วงเวลา:', 'Period:')} {p?.label ?? pid}
+              </option>
+            );
+          })}
         </select>
 
         {/* Type Pills */}
         <div
           role="group"
-          aria-label="กรองตามประเภท"
+          aria-label={bi('กรองตามประเภท', 'Filter by type')}
           className="sub-tabs"
           style={{ padding: '0.2rem' }}
         >
           {(
             [
-              { id: 'all', label: 'ทั้งหมด' },
-              { id: 'income', label: 'รายรับ' },
-              { id: 'expense', label: 'รายจ่าย' },
+              { id: 'all', label: bi('ทั้งหมด', 'All') },
+              { id: 'income', label: bi('รายรับ', 'Income') },
+              { id: 'expense', label: bi('รายจ่าย', 'Expense') },
             ] as const
           ).map((t) => {
             const isActive = activeType === t.id;
@@ -541,7 +559,7 @@ export const TransactionTable: React.FC = () => {
 
         {/* Category Dropdown (filtered by active type) */}
         <select
-          aria-label="กรองตามหมวดหมู่"
+          aria-label={bi('กรองตามหมวดหมู่', 'Filter by category')}
           value={effectiveCategoryId}
           onChange={(e) => {
             SoundSynthesizer.playClickSound();
@@ -558,14 +576,14 @@ export const TransactionTable: React.FC = () => {
         >
           <option value="all">
             {activeType === 'income'
-              ? 'หมวดรายรับทั้งหมด'
+              ? bi('หมวดรายรับทั้งหมด', 'All Income Categories')
               : activeType === 'expense'
-                ? 'หมวดรายจ่ายทั้งหมด'
-                : 'หมวดหมู่ทั้งหมด'}
+                ? bi('หมวดรายจ่ายทั้งหมด', 'All Expense Categories')
+                : bi('หมวดหมู่ทั้งหมด', 'All Categories')}
           </option>
           {availableCategories.map((c) => (
             <option key={c.id} value={c.id}>
-              {getCategoryEmoji(c.icon)} {c.name}
+              {getCategoryEmoji(c.icon)} {tCat(c)}
             </option>
           ))}
         </select>
@@ -574,7 +592,7 @@ export const TransactionTable: React.FC = () => {
         <button
           type="button"
           onClick={handleCycleSort}
-          aria-label={`เปลี่ยนการเรียงลำดับ ปัจจุบัน: ${currentSortLabel}`}
+          aria-label={bi(`เปลี่ยนการเรียงลำดับ ปัจจุบัน: ${currentSortLabel}`, `Change sort order, current: ${currentSortLabel}`)}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -618,9 +636,9 @@ export const TransactionTable: React.FC = () => {
               color: 'var(--text-secondary)',
             }}
           >
-            <span>ตั้งแต่</span>
+            <span>{bi('ตั้งแต่', 'From')}</span>
             <DateInput
-              ariaLabel="วันที่เริ่มต้น"
+              ariaLabel={bi('วันที่เริ่มต้น', 'Start date')}
               value={filter.startDate || ''}
               onChange={(iso) =>
                 setFilter((prev) => ({ ...prev, startDate: iso || undefined }))
@@ -638,9 +656,9 @@ export const TransactionTable: React.FC = () => {
               color: 'var(--text-secondary)',
             }}
           >
-            <span>ถึง</span>
+            <span>{bi('ถึง', 'To')}</span>
             <DateInput
-              ariaLabel="วันที่สิ้นสุด"
+              ariaLabel={bi('วันที่สิ้นสุด', 'End date')}
               value={filter.endDate || ''}
               onChange={(iso) =>
                 setFilter((prev) => ({ ...prev, endDate: iso || undefined }))
@@ -670,27 +688,28 @@ export const TransactionTable: React.FC = () => {
         }}
       >
         <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
-          ผลลัพธ์ที่กรอง:{' '}
+          {bi('ผลลัพธ์ที่กรอง:', 'Filtered:')}{' '}
           <strong className="stat-number" style={{ color: 'var(--text-primary)' }}>
-            {filteredSummary.transactionCount.toLocaleString('th-TH')} รายการ
+            {filteredSummary.transactionCount.toLocaleString(locale === 'en' ? 'en-US' : 'th-TH')}{' '}
+            {bi('รายการ', 'items')}
           </strong>
         </span>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
           <span>
-            <span style={{ color: 'var(--text-muted)' }}>รายรับ: </span>
+            <span style={{ color: 'var(--text-muted)' }}>{bi('รายรับ: ', 'Income: ')}</span>
             <strong className="stat-number" style={{ color: 'var(--color-income)' }}>
               {maskCurrency(`+${formatThb(filteredSummary.totalIncome)}`, isPrivacyMode)}
             </strong>
           </span>
           <span>
-            <span style={{ color: 'var(--text-muted)' }}>รายจ่าย: </span>
+            <span style={{ color: 'var(--text-muted)' }}>{bi('รายจ่าย: ', 'Expense: ')}</span>
             <strong className="stat-number" style={{ color: 'var(--color-expense)' }}>
               {maskCurrency(`-${formatThb(filteredSummary.totalExpense)}`, isPrivacyMode)}
             </strong>
           </span>
           <span>
-            <span style={{ color: 'var(--text-muted)' }}>สุทธิ: </span>
+            <span style={{ color: 'var(--text-muted)' }}>{bi('สุทธิ: ', 'Net: ')}</span>
             <strong
               className="stat-number"
               style={{
@@ -726,9 +745,9 @@ export const TransactionTable: React.FC = () => {
           <p style={{ fontSize: '0.925rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
             {bookScopedTransactions.length === 0
               ? activeBookId === 'all'
-                ? 'ยังไม่มีรายการรายรับ-รายจ่ายในระบบ'
-                : 'ยังไม่มีรายการในสมุดบัญชีนี้'
-              : 'ไม่พบรายการที่ตรงกับตัวกรองที่เลือก'}
+                ? bi('ยังไม่มีรายการรายรับ-รายจ่ายในระบบ', 'No transactions recorded yet')
+                : bi('ยังไม่มีรายการในสมุดบัญชีนี้', 'No transactions in this account book yet')
+              : bi('ไม่พบรายการที่ตรงกับตัวกรองที่เลือก', 'No transactions match your current filters')}
           </p>
           <div
             style={{
@@ -746,7 +765,7 @@ export const TransactionTable: React.FC = () => {
                 icon={<RotateCcw size={14} aria-hidden="true" />}
                 onClick={handleResetFilters}
               >
-                ล้างตัวกรอง
+                {bi('ล้างตัวกรอง', 'Clear Filters')}
               </Button>
             )}
             <Button
@@ -755,14 +774,14 @@ export const TransactionTable: React.FC = () => {
               icon={<PlusCircle size={15} aria-hidden="true" />}
               onClick={() => openQuickAdd()}
             >
-              บันทึกรายการ
+              {bi('บันทึกรายการ', 'Add Transaction')}
             </Button>
           </div>
         </div>
       ) : isDateGrouped ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
           {dateGroups.map((group) => (
-            <section key={group.date} aria-label={`รายการวันที่ ${group.label}`}>
+            <section key={group.date} aria-label={bi(`รายการวันที่ ${group.label}`, `Transactions on ${group.label}`)}>
               {/* Date Group Header */}
               <div
                 style={{
@@ -795,7 +814,7 @@ export const TransactionTable: React.FC = () => {
                     color: group.dailyNet >= 0 ? 'var(--color-income)' : 'var(--color-expense)',
                   }}
                 >
-                  สุทธิวัน{' '}
+                  {bi('สุทธิวัน', 'Daily net')}{' '}
                   {maskCurrency(
                     `${group.dailyNet >= 0 ? '+' : ''}${formatThb(group.dailyNet)}`,
                     isPrivacyMode
@@ -831,8 +850,10 @@ export const TransactionTable: React.FC = () => {
           }}
         >
           <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            แสดง {visibleTransactions.length.toLocaleString('th-TH')} จาก{' '}
-            {displayedTransactions.length.toLocaleString('th-TH')} รายการ
+            {bi(
+              `แสดง ${visibleTransactions.length.toLocaleString('th-TH')} จาก ${displayedTransactions.length.toLocaleString('th-TH')} รายการ`,
+              `Showing ${visibleTransactions.length.toLocaleString('en-US')} of ${displayedTransactions.length.toLocaleString('en-US')} items`
+            )}
           </span>
 
           {hasMore && (
@@ -845,7 +866,10 @@ export const TransactionTable: React.FC = () => {
                 setVisibleLimit((prev) => prev + PAGE_SIZE);
               }}
             >
-              โหลดเพิ่มอีก {Math.min(PAGE_SIZE, remainingCount)} รายการ
+              {bi(
+                `โหลดเพิ่มอีก ${Math.min(PAGE_SIZE, remainingCount)} รายการ`,
+                `Load ${Math.min(PAGE_SIZE, remainingCount)} more`
+              )}
             </Button>
           )}
         </div>

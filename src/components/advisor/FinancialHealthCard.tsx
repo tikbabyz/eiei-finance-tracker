@@ -19,13 +19,16 @@ import {
   HealthPillar,
   HealthPillarKey,
 } from '../../types/advisor';
-import { formatThaiMonthAD } from '../../utils/dateUtils';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export interface FinancialHealthCardProps {
   report: FinancialHealthReport;
 }
 
-function getGradeMeta(grade: HealthGrade): {
+function getGradeMeta(
+  grade: HealthGrade,
+  isEn: boolean
+): {
   label: string;
   color: string;
   bg: string;
@@ -34,32 +37,48 @@ function getGradeMeta(grade: HealthGrade): {
   switch (grade) {
     case 'excellent':
       return {
-        label: 'ดีเยี่ยม',
+        label: isEn ? 'Excellent' : 'ดีเยี่ยม',
         color: 'var(--color-income)',
         bg: 'var(--color-income-bg)',
         border: 'var(--color-income-border)',
       };
     case 'good':
       return {
-        label: 'ดี',
+        label: isEn ? 'Good' : 'ดี',
         color: 'var(--color-info)',
         bg: 'var(--color-info-bg)',
         border: 'var(--color-info-border)',
       };
     case 'fair':
       return {
-        label: 'ปานกลาง',
+        label: isEn ? 'Fair' : 'ปานกลาง',
         color: 'var(--color-warning)',
         bg: 'var(--color-warning-bg)',
         border: 'var(--color-warning-border)',
       };
     default:
       return {
-        label: 'ควรปรับปรุง',
+        label: isEn ? 'Needs Attention' : 'ควรปรับปรุง',
         color: 'var(--color-expense)',
         bg: 'var(--color-expense-bg)',
         border: 'var(--color-expense-border)',
       };
+  }
+}
+
+function getPillarLabel(pillar: HealthPillar, isEn: boolean): string {
+  if (!isEn) return pillar.label;
+  switch (pillar.key) {
+    case 'savings_rate':
+      return 'Savings Rate';
+    case 'emergency_fund':
+      return 'Emergency Fund';
+    case 'debt_service_ratio':
+      return 'Debt Service Ratio (DSR)';
+    case 'recurring_burden':
+      return 'Recurring Burden';
+    case 'budget_discipline':
+      return 'Budget Discipline';
   }
 }
 
@@ -78,15 +97,17 @@ function getPillarIcon(key: HealthPillarKey) {
   }
 }
 
-function getPillarBenchmark(pillar: HealthPillar): string {
+function getPillarBenchmark(pillar: HealthPillar, isEn: boolean): string {
   if (pillar.key === 'debt_service_ratio') {
-    return 'เกณฑ์ ธปท. ≤ 30% (เตือน > 40%)';
+    return isEn ? 'BoT target ≤ 30% (warn > 40%)' : 'เกณฑ์ ธปท. ≤ 30% (เตือน > 40%)';
   }
   return pillar.benchmarkDisplay;
 }
 
 export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report }) => {
-  const gradeMeta = getGradeMeta(report.grade);
+  const { bi, formatMonth, isEn, locale } = useTranslation();
+  const gradeMeta = getGradeMeta(report.grade, isEn);
+  const numLocale = locale === 'en' ? 'en-US' : 'th-TH';
 
   // SVG Circular Progress Gauge geometry
   const size = 136;
@@ -131,10 +152,13 @@ export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report
           </div>
           <div>
             <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-              คะแนนสุขภาพทางการเงิน (Financial Health Score)
+              {bi('คะแนนสุขภาพทางการเงิน (Financial Health Score)', 'Financial Health Score')}
             </h2>
             <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-              ประเมินรอบเดือน {formatThaiMonthAD(report.month)} จาก 5 เสาหลักการเงินส่วนบุคคล
+              {bi(
+                `ประเมินรอบเดือน ${formatMonth(report.month)} จาก 5 เสาหลักการเงินส่วนบุคคล`,
+                `Assessment for ${formatMonth(report.month)} across 5 personal finance pillars`
+              )}
             </p>
           </div>
         </div>
@@ -158,7 +182,7 @@ export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report
           ) : (
             <AlertTriangle size={14} />
           )}
-          ระดับ: {gradeMeta.label}
+          {bi('ระดับ:', 'Grade:')} {gradeMeta.label}
         </span>
       </div>
 
@@ -191,7 +215,10 @@ export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report
             height={size}
             viewBox={`0 0 ${size} ${size}`}
             role="img"
-            aria-label={`คะแนนสุขภาพการเงิน ${clampedScore} จาก 100 คะแนน ระดับ ${gradeMeta.label}`}
+            aria-label={bi(
+              `คะแนนสุขภาพการเงิน ${clampedScore} จาก 100 คะแนน ระดับ ${gradeMeta.label}`,
+              `Financial health score ${clampedScore} out of 100, grade ${gradeMeta.label}`
+            )}
           >
             <circle
               cx={size / 2}
@@ -237,7 +264,7 @@ export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report
               {clampedScore}
             </span>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.18rem' }}>
-              / 100 คะแนน
+              {bi('/ 100 คะแนน', '/ 100 pts')}
             </span>
           </div>
         </div>
@@ -271,12 +298,14 @@ export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report
                 border: '1px solid var(--border-subtle)',
               }}
             >
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>รายรับเดือนนี้</div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                {bi('รายรับเดือนนี้', 'Monthly Income')}
+              </div>
               <div
                 className="stat-number"
                 style={{ fontSize: '0.975rem', fontWeight: 700, color: 'var(--color-income)' }}
               >
-                ฿{report.monthlyIncome.toLocaleString('th-TH')}
+                ฿{report.monthlyIncome.toLocaleString(numLocale)}
               </div>
             </div>
 
@@ -288,12 +317,14 @@ export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report
                 border: '1px solid var(--border-subtle)',
               }}
             >
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>รายจ่ายเดือนนี้</div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                {bi('รายจ่ายเดือนนี้', 'Monthly Expense')}
+              </div>
               <div
                 className="stat-number"
                 style={{ fontSize: '0.975rem', fontWeight: 700, color: 'var(--color-expense)' }}
               >
-                ฿{report.monthlyExpense.toLocaleString('th-TH')}
+                ฿{report.monthlyExpense.toLocaleString(numLocale)}
               </div>
             </div>
 
@@ -306,7 +337,9 @@ export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report
               }}
             >
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                {hasMonthlyDeficit ? 'ขาดดุลรายเดือน (ติดลบ)' : 'เงินคงเหลือสุทธิ'}
+                {hasMonthlyDeficit
+                  ? bi('ขาดดุลรายเดือน (ติดลบ)', 'Monthly Deficit')
+                  : bi('เงินคงเหลือสุทธิ', 'Net Surplus')}
               </div>
               <div
                 className="stat-number"
@@ -317,7 +350,7 @@ export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report
                 }}
               >
                 {report.monthlyNet < 0 ? '-' : '+'}฿
-                {Math.abs(report.monthlyNet).toLocaleString('th-TH')}
+                {Math.abs(report.monthlyNet).toLocaleString(numLocale)}
               </div>
             </div>
           </div>
@@ -333,7 +366,7 @@ export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report
         }}
       >
         {report.pillars.map((pillar) => {
-          const pMeta = getGradeMeta(pillar.status);
+          const pMeta = getGradeMeta(pillar.status, isEn);
           const isNegativeSavings =
             pillar.key === 'savings_rate' && (pillar.metricValue < 0 || hasMonthlyDeficit);
           const metricColor = isNegativeSavings ? 'var(--color-expense)' : pMeta.color;
@@ -379,7 +412,7 @@ export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report
                         color: 'var(--text-primary)',
                       }}
                     >
-                      {pillar.label}
+                      {getPillarLabel(pillar, isEn)}
                     </span>
                   </div>
                   <span
@@ -420,7 +453,7 @@ export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report
                     {pillar.metricDisplay}
                   </span>
                   <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                    {getPillarBenchmark(pillar)}
+                    {getPillarBenchmark(pillar, isEn)}
                   </span>
                 </div>
 
@@ -438,7 +471,10 @@ export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report
                       marginBottom: '0.45rem',
                     }}
                   >
-                    ขาดดุล -฿{Math.abs(report.monthlyNet).toLocaleString('th-TH')} ในเดือนนี้
+                    {bi(
+                      `ขาดดุล -฿${Math.abs(report.monthlyNet).toLocaleString(numLocale)} ในเดือนนี้`,
+                      `Deficit -฿${Math.abs(report.monthlyNet).toLocaleString(numLocale)} this month`
+                    )}
                   </div>
                 )}
 
@@ -496,7 +532,10 @@ export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report
               marginBottom: '0.6rem',
             }}
           >
-            คำแนะนำเร่งด่วนที่ควรทำต่อไป ({Math.min(3, report.actions.length)})
+            {bi(
+              `คำแนะนำเร่งด่วนที่ควรทำต่อไป (${Math.min(3, report.actions.length)})`,
+              `Priority Next Actions (${Math.min(3, report.actions.length)})`
+            )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             {report.actions.slice(0, 3).map((action) => {

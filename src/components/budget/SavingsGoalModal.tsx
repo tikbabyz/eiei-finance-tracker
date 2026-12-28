@@ -8,6 +8,7 @@ import { DateInput } from '../ui/DateInput';
 import { SavingsGoal } from '../../types/savingsGoal';
 import { useFinance } from '../../context/FinanceContext';
 import { CategoryIcon } from '../ui/CategoryIcon';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export interface SavingsGoalModalProps {
   isOpen: boolean;
@@ -62,6 +63,7 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
   onCreate,
   onUpdate,
 }) => {
+  const { bi } = useTranslation();
   const isEditing = Boolean(goal);
 
   const [name, setName] = useState(goal?.name ?? '');
@@ -82,19 +84,19 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
 
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setErrorMsg('กรุณาระบุชื่อเป้าหมายการออม');
+      setErrorMsg(bi('กรุณาระบุชื่อเป้าหมายการออม', 'Please enter a savings goal name'));
       return;
     }
 
     const parsedTarget = Number.parseFloat(targetAmount);
     if (!Number.isFinite(parsedTarget) || parsedTarget <= 0) {
-      setErrorMsg('กรุณาระบุยอดเป้าหมายที่มากกว่า 0');
+      setErrorMsg(bi('กรุณาระบุยอดเป้าหมายที่มากกว่า 0', 'Target amount must be greater than 0'));
       return;
     }
 
     const parsedCurrent = currentAmount.trim() === '' ? 0 : Number.parseFloat(currentAmount);
     if (!Number.isFinite(parsedCurrent) || parsedCurrent < 0) {
-      setErrorMsg('จำนวนเงินสะสมเริ่มต้นต้องไม่ติดลบ');
+      setErrorMsg(bi('จำนวนเงินสะสมเริ่มต้นต้องไม่ติดลบ', 'Current savings must not be negative'));
       return;
     }
 
@@ -156,12 +158,15 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
           className="form-label"
           style={{ display: 'block', marginBottom: '0.375rem' }}
         >
-          ชื่อเป้าหมาย <span style={{ color: 'var(--color-expense)' }}>*</span>
+          {bi('ชื่อเป้าหมาย', 'Goal Name')} <span style={{ color: 'var(--color-expense)' }}>*</span>
         </label>
         <input
           id="goal-name"
           type="text"
-          placeholder="เช่น กองทุนสำรองฉุกเฉิน 6 เดือน, เงินดาวน์บ้าน, ทริปญี่ปุ่น"
+          placeholder={bi(
+            'เช่น กองทุนสำรองฉุกเฉิน 6 เดือน, เงินดาวน์บ้าน, ทริปญี่ปุ่น',
+            'e.g., 6-Month Emergency Fund, Japan Trip, Home Down Payment'
+          )}
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
@@ -178,7 +183,8 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
             className="form-label"
             style={{ display: 'block', marginBottom: '0.375rem' }}
           >
-            ยอดเป้าหมาย (บาท) <span style={{ color: 'var(--color-expense)' }}>*</span>
+            {bi('ยอดเป้าหมาย (บาท)', 'Target Amount (THB)')}{' '}
+            <span style={{ color: 'var(--color-expense)' }}>*</span>
           </label>
           <input
             id="goal-target"
@@ -200,7 +206,7 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
             className="form-label"
             style={{ display: 'block', marginBottom: '0.375rem' }}
           >
-            เงินสะสมปัจจุบัน (บาท)
+            {bi('เงินสะสมปัจจุบัน (บาท)', 'Current Saved (THB)')}
           </label>
           <input
             id="goal-current"
@@ -222,13 +228,13 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
           className="form-label"
           style={{ display: 'block', marginBottom: '0.375rem' }}
         >
-          วันครบกำหนดเป้าหมาย (ไม่บังคับ)
+          {bi('วันครบกำหนดเป้าหมาย (ไม่บังคับ)', 'Target Deadline (Optional)')}
         </label>
         <DateInput
           id="goal-deadline"
           value={deadline}
           onChange={setDeadline}
-          ariaLabel="วันครบกำหนดเป้าหมาย"
+          ariaLabel={bi('วันครบกำหนดเป้าหมาย', 'Target deadline')}
           clearable
         />
       </div>
@@ -236,7 +242,7 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
       {/* Icon Picker */}
       <div>
         <span className="form-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
-          เลือกไอคอนเป้าหมาย
+          {bi('เลือกไอคอนเป้าหมาย', 'Goal Icon')}
         </span>
         <div
           style={{
@@ -252,7 +258,7 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
                 key={ic}
                 type="button"
                 onClick={() => setIcon(ic)}
-                aria-label={`เลือกไอคอน ${ic}`}
+                aria-label={bi(`เลือกไอคอน ${ic}`, `Select icon ${ic}`)}
                 style={{
                   height: '38px',
                   borderRadius: 'var(--radius-sm)',
@@ -282,7 +288,7 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
       {/* Color Palette Picker */}
       <div>
         <span className="form-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
-          เลือกโทนสี
+          {bi('เลือกโทนสี', 'Accent Color')}
         </span>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           {COLOR_PALETTE.map((c) => {
@@ -292,7 +298,7 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
                 key={c}
                 type="button"
                 onClick={() => setColor(c)}
-                aria-label={`เลือกสี ${c}`}
+                aria-label={bi(`เลือกสี ${c}`, `Select color ${c}`)}
                 style={{
                   width: '30px',
                   height: '30px',
@@ -321,12 +327,15 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
           className="form-label"
           style={{ display: 'block', marginBottom: '0.375rem' }}
         >
-          บันทึกเพิ่มเติม (ไม่บังคับ)
+          {bi('บันทึกเพิ่มเติม (ไม่บังคับ)', 'Notes (Optional)')}
         </label>
         <input
           id="goal-notes"
           type="text"
-          placeholder="เช่น โอนเข้าบัญชีออมทรัพย์พิเศษทุกวันที่ 25"
+          placeholder={bi(
+            'เช่น โอนเข้าบัญชีออมทรัพย์พิเศษทุกวันที่ 25',
+            'e.g., Auto-transfer on the 25th of every month'
+          )}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           maxLength={255}
@@ -346,7 +355,7 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
         }}
       >
         <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
-          ยกเลิก
+          {bi('ยกเลิก', 'Cancel')}
         </Button>
         <Button
           type="submit"
@@ -354,7 +363,7 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
           icon={<Save size={16} />}
           isLoading={isSubmitting}
         >
-          {isEditing ? 'บันทึกการแก้ไข' : 'สร้างเป้าหมาย'}
+          {isEditing ? bi('บันทึกการแก้ไข', 'Save Changes') : bi('สร้างเป้าหมาย', 'Create Goal')}
         </Button>
       </div>
     </form>
@@ -367,6 +376,7 @@ export const SavingsGoalModal: React.FC<SavingsGoalModalProps> = ({
   goal,
 }) => {
   const { addSavingsGoal, updateSavingsGoal } = useFinance();
+  const { bi } = useTranslation();
   const isEditing = Boolean(goal);
 
   return (
@@ -390,7 +400,11 @@ export const SavingsGoalModal: React.FC<SavingsGoalModalProps> = ({
           >
             <Target size={18} />
           </div>
-          <span>{isEditing ? 'แก้ไขเป้าหมายการออม' : 'สร้างเป้าหมายการออมใหม่'}</span>
+          <span>
+            {isEditing
+              ? bi('แก้ไขเป้าหมายการออม', 'Edit Savings Goal')
+              : bi('สร้างเป้าหมายการออมใหม่', 'New Savings Goal')}
+          </span>
         </div>
       }
     >

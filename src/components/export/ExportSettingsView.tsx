@@ -9,17 +9,19 @@ import { SensorySettingsCard } from './SensorySettingsCard';
 import { StorageStatusCard } from './StorageStatusCard';
 import { CategoriesView } from '../categories/CategoriesView';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
+import { useTranslation } from '../../i18n/useTranslation';
 
 type SettingsSubTab = 'data' | 'categories' | 'system';
 
-const SUB_TABS: Array<{ id: SettingsSubTab; label: string; icon: React.ReactNode }> = [
-  { id: 'data', label: 'ข้อมูล & ส่งออก', icon: <Database size={15} aria-hidden="true" /> },
-  { id: 'categories', label: 'หมวดหมู่', icon: <Tag size={15} aria-hidden="true" /> },
-  { id: 'system', label: 'การแสดงผล & ระบบ', icon: <Sliders size={15} aria-hidden="true" /> },
-];
-
 export const ExportSettingsView: React.FC = () => {
+  const { bi } = useTranslation();
   const [subTab, setSubTab] = useState<SettingsSubTab>('data');
+
+  const subTabs: Array<{ id: SettingsSubTab; label: string; icon: React.ReactNode }> = [
+    { id: 'data', label: bi('ข้อมูล & ส่งออก', 'Data & Export'), icon: <Database size={15} aria-hidden="true" /> },
+    { id: 'categories', label: bi('หมวดหมู่', 'Categories'), icon: <Tag size={15} aria-hidden="true" /> },
+    { id: 'system', label: bi('การแสดงผล & ระบบ', 'Appearance & System'), icon: <Sliders size={15} aria-hidden="true" /> },
+  ];
 
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
@@ -54,16 +56,19 @@ export const ExportSettingsView: React.FC = () => {
           </div>
           <div>
             <h2 style={{ fontSize: '1.08rem', fontWeight: 700, margin: 0 }}>
-              ตั้งค่า &amp; จัดการข้อมูล
+              {bi('ตั้งค่า & จัดการข้อมูล', 'Settings & Data Management')}
             </h2>
             <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-              ซิงก์ Cloud ส่งออก Excel สำรองข้อมูล จัดการหมวดหมู่ และปรับแต่งแอป CPK Finance
+              {bi(
+                'ซิงก์ Cloud ส่งออก Excel สำรองข้อมูล จัดการหมวดหมู่ และปรับแต่งแอป TT Finance',
+                'Cloud sync, Excel reports, backups, categories, and TT Finance preferences'
+              )}
             </p>
           </div>
         </div>
 
-        <div className="sub-tabs" role="tablist" aria-label="หมวดการตั้งค่า">
-          {SUB_TABS.map((tab) => {
+        <div className="sub-tabs" role="tablist" aria-label={bi('หมวดการตั้งค่า', 'Settings sections')}>
+          {subTabs.map((tab) => {
             const isActive = subTab === tab.id;
             return (
               <button

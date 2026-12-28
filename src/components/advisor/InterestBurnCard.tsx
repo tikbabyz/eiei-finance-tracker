@@ -13,6 +13,7 @@ import { Button } from '../ui/Button';
 import { DebtItem } from '../../types/debt';
 import { DebtInterestEngine } from '../../services/analytics/DebtInterestEngine';
 import { useFinance } from '../../context/FinanceContext';
+import { useTranslation } from '../../i18n/useTranslation';
 
 export interface InterestBurnCardProps {
   debts: DebtItem[];
@@ -31,6 +32,7 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
   currentMonth,
 }) => {
   const { setActiveTab } = useFinance();
+  const { bi, locale } = useTranslation();
 
   const summary = useMemo(
     () => DebtInterestEngine.calculatePortfolioInterestSummary(debts, currentMonth),
@@ -88,10 +90,13 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
                 margin: 0,
               }}
             >
-              เรดาร์ดอกเบี้ยวิ่งรายวัน &amp; ลำดับหนี้ควรรีบโปะ
+              {bi('เรดาร์ดอกเบี้ยวิ่งรายวัน & ลำดับหนี้ควรรีบโปะ', 'Daily Interest Radar & Payoff Priority')}
             </h2>
             <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-              คำนวณแบบลดต้นลดดอกรายวันตามเกณฑ์ ธปท. เพื่อเห็นต้นทุนดอกเบี้ยจริงของทุกบัตรและสินเชื่อ
+              {bi(
+                'คำนวณแบบลดต้นลดดอกรายวันตามเกณฑ์ ธปท. เพื่อเห็นต้นทุนดอกเบี้ยจริงของทุกบัตรและสินเชื่อ',
+                'Daily reducing-balance calculation (BoT standard) revealing true interest cost across cards and loans'
+              )}
             </p>
           </div>
         </div>
@@ -102,7 +107,7 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
           icon={<ArrowRight size={14} />}
           onClick={() => setActiveTab('planner')}
         >
-          ไปจัดการหนี้สิน →
+          {bi('ไปจัดการหนี้สิน →', 'Manage Debts →')}
         </Button>
       </div>
 
@@ -128,7 +133,7 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
           }}
         >
           <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-            ดอกเบี้ยวิ่งต่อวัน
+            {bi('ดอกเบี้ยวิ่งต่อวัน', 'Daily Interest Burn')}
           </div>
           <div
             className="stat-number"
@@ -140,12 +145,15 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
             }}
           >
             ฿{formatMoney2(summary.totalDailyInterest)}
-            <span style={{ fontSize: '0.78rem', fontWeight: 600 }}>/วัน</span>
+            <span style={{ fontSize: '0.78rem', fontWeight: 600 }}>{bi('/วัน', '/day')}</span>
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.12rem' }}>
             {hasInterestBearingDebt
-              ? `จากหนี้คิดดอกเบี้ย ${interestBearingRanked.length} รายการ`
-              : 'ไม่มีดอกเบี้ยเดินรายวัน'}
+              ? bi(
+                  `จากหนี้คิดดอกเบี้ย ${interestBearingRanked.length} รายการ`,
+                  `Across ${interestBearingRanked.length} interest-bearing debts`
+                )
+              : bi('ไม่มีดอกเบี้ยเดินรายวัน', 'No daily interest accruing')}
           </div>
         </div>
 
@@ -158,7 +166,7 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
           }}
         >
           <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-            ประมาณการต่อเดือน (~30 วัน)
+            {bi('ประมาณการต่อเดือน (~30 วัน)', 'Estimated Monthly (~30d)')}
           </div>
           <div
             className="stat-number"
@@ -173,7 +181,7 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
             ~฿{formatMoney2(summary.totalMonthlyInterest)}
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.12rem' }}>
-            ดอกเบี้ยสะสมเฉลี่ยรอบบิล 30 วัน
+            {bi('ดอกเบี้ยสะสมเฉลี่ยรอบบิล 30 วัน', 'Avg accrued interest per 30-day cycle')}
           </div>
         </div>
 
@@ -186,7 +194,7 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
           }}
         >
           <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-            ประมาณการต่อปี
+            {bi('ประมาณการต่อปี', 'Estimated Yearly')}
           </div>
           <div
             className="stat-number"
@@ -201,7 +209,7 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
             ~฿{formatMoney2(summary.totalYearlyInterest)}
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.12rem' }}>
-            หากยอดเงินต้นคงที่ตลอด 365 วัน
+            {bi('หากยอดเงินต้นคงที่ตลอด 365 วัน', 'If principal stays unchanged for 365 days')}
           </div>
         </div>
 
@@ -214,7 +222,7 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
           }}
         >
           <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-            ดอกเบี้ยที่จ่ายจริงไปแล้ว
+            {bi('ดอกเบี้ยที่จ่ายจริงไปแล้ว', 'Actual Interest Paid')}
           </div>
           <div
             className="stat-number"
@@ -226,10 +234,10 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
             }}
           >
             ฿{formatMoney2(summary.interestPaidThisMonth)}
-            <span style={{ fontSize: '0.76rem', fontWeight: 600 }}> เดือนนี้</span>
+            <span style={{ fontSize: '0.76rem', fontWeight: 600 }}>{bi(' เดือนนี้', ' this mo')}</span>
           </div>
           <div className="stat-number" style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.12rem' }}>
-            สะสมทั้งหมด ฿{formatMoney2(summary.interestPaidAllTime)}
+            {bi('สะสมทั้งหมด', 'All-time total')} ฿{formatMoney2(summary.interestPaidAllTime)}
           </div>
         </div>
       </div>
@@ -274,12 +282,18 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
                   margin: '0 0 0.15rem 0',
                 }}
               >
-                ยอดเยี่ยม! คุณไม่มีภาระหนี้ที่คิดดอกเบี้ยอยู่ในขณะนี้
+                {bi('ยอดเยี่ยม! คุณไม่มีภาระหนี้ที่คิดดอกเบี้ยอยู่ในขณะนี้', 'Great! You currently have zero interest-bearing debt')}
               </h3>
               <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0 }}>
                 {summary.rankedByApr.length > 0
-                  ? `รายการผ่อนที่เหลืออยู่ ${summary.rankedByApr.length} รายการเป็นดอกเบี้ย 0% ทั้งหมด — ผ่อนตามกำหนดให้ตรงวันเพื่อรักษาประวัติเครดิต`
-                  : 'เงินสดของคุณไม่ถูกกัดกินด้วยดอกเบี้ยรายวัน สามารถนำไปออมและลงทุนต่อยอดได้เต็มที่'}
+                  ? bi(
+                      `รายการผ่อนที่เหลืออยู่ ${summary.rankedByApr.length} รายการเป็นดอกเบี้ย 0% ทั้งหมด — ผ่อนตามกำหนดให้ตรงวันเพื่อรักษาประวัติเครดิต`,
+                      `All ${summary.rankedByApr.length} remaining installment(s) are 0% APR — pay on time to maintain great credit.`
+                    )
+                  : bi(
+                      'เงินสดของคุณไม่ถูกกัดกินด้วยดอกเบี้ยรายวัน สามารถนำไปออมและลงทุนต่อยอดได้เต็มที่',
+                      'Your cashflow is free from daily interest drain — redirect surplus toward savings and investments.'
+                    )}
               </p>
             </div>
           </div>
@@ -289,7 +303,7 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
             size="sm"
             onClick={() => setActiveTab('planner')}
           >
-            ไปจัดการหนี้สิน →
+            {bi('ไปจัดการหนี้สิน →', 'Manage Debts →')}
           </Button>
         </div>
       ) : (
@@ -313,7 +327,7 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
                   margin: 0,
                 }}
               >
-                ลำดับหนี้ที่ควรรีบโปะก่อน (เรียงตาม APR สูงสุด)
+                {bi('ลำดับหนี้ที่ควรรีบโปะก่อน (เรียงตาม APR สูงสุด)', 'Payoff Priority Ranking (Highest APR First)')}
               </h3>
             </div>
 
@@ -333,7 +347,10 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
                 }}
               >
                 <AlertTriangle size={12} />
-                พบกับดักจ่ายขั้นต่ำ {summary.minimumTrapCount} รายการ
+                {bi(
+                  `พบกับดักจ่ายขั้นต่ำ ${summary.minimumTrapCount} รายการ`,
+                  `${summary.minimumTrapCount} minimum-payment trap(s)`
+                )}
               </span>
             )}
           </div>
@@ -411,7 +428,7 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
                           color: 'var(--color-expense)',
                         }}
                       >
-                        {item.apr}%/ปี
+                        {item.apr}{bi('%/ปี', '% APR')}
                       </span>
                       {item.isMinimumTrap && (
                         <span
@@ -429,7 +446,7 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
                           }}
                         >
                           <AlertTriangle size={11} />
-                          กับดักจ่ายขั้นต่ำ
+                          {bi('กับดักจ่ายขั้นต่ำ', 'Minimum Trap')}
                         </span>
                       )}
                     </div>
@@ -442,7 +459,8 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
                         marginTop: '0.2rem',
                       }}
                     >
-                      ยอดคงเหลือ ฿{item.remainingBalance.toLocaleString('th-TH')} ·{' '}
+                      {bi('ยอดคงเหลือ', 'Balance')} ฿
+                      {item.remainingBalance.toLocaleString(locale === 'en' ? 'en-US' : 'th-TH')} ·{' '}
                       <span style={{ color: 'var(--text-muted)' }}>{item.recommendedAction}</span>
                     </div>
                   </div>
@@ -450,10 +468,10 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
 
                 <div className="stat-number" style={{ textAlign: 'right', flexShrink: 0 }}>
                   <div style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--color-expense)' }}>
-                    ดอกเบี้ยวิ่งวันละ ฿{formatMoney2(item.dailyInterest)}
+                    {bi('ดอกเบี้ยวิ่งวันละ', 'Daily burn')} ฿{formatMoney2(item.dailyInterest)}
                   </div>
                   <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-                    ~฿{formatMoney2(item.monthlyInterest)}/เดือน
+                    ~฿{formatMoney2(item.monthlyInterest)}{bi('/เดือน', '/mo')}
                   </div>
                 </div>
               </li>

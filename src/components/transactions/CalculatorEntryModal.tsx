@@ -35,34 +35,13 @@ import { Modal } from '../ui/Modal';
 import { DateInput } from '../ui/DateInput';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
-import { getTodayDateString, isValidMonthString, round2 } from '../../utils/dateUtils';
+import { getTodayDateString, round2 } from '../../utils/dateUtils';
+import { useTranslation } from '../../i18n/useTranslation';
 
 type EntryMode = 'expense' | 'income' | 'debt';
 
 const MAX_EXPRESSION_LENGTH = 40;
 const LONG_PRESS_CLEAR_MS = 450;
-
-const THAI_MONTHS_SHORT = [
-  'ม.ค.',
-  'ก.พ.',
-  'มี.ค.',
-  'เม.ย.',
-  'พ.ค.',
-  'มิ.ย.',
-  'ก.ค.',
-  'ส.ค.',
-  'ก.ย.',
-  'ต.ค.',
-  'พ.ย.',
-  'ธ.ค.',
-] as const;
-
-function formatShortThaiMonth(monthStr: string): string {
-  if (!isValidMonthString(monthStr)) return monthStr;
-  const [year, monthPart] = monthStr.split('-');
-  const idx = Number.parseInt(monthPart, 10) - 1;
-  return `${THAI_MONTHS_SHORT[idx] ?? monthPart} ${year}`;
-}
 
 function formatNumberTh(value: number): string {
   return new Intl.NumberFormat('th-TH', {
@@ -102,6 +81,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
     updatePlannerTask,
     setActiveTab,
   } = useFinance();
+  const { bi, tCat, tBook, formatShortMonth } = useTranslation();
 
   const noteInputId = useId();
   const customInterestInputId = useId();
@@ -402,17 +382,17 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
         !Number.isFinite(currentEval.value) ||
         currentEval.value <= 0
       ) {
-        setErrorMsg('กรุณาระบุจำนวนเงินที่มากกว่า 0 บาท');
+        setErrorMsg(bi('กรุณาระบุจำนวนเงินที่มากกว่า 0 บาท', 'Please enter an amount greater than 0'));
         return false;
       }
 
       if (currentEval.value > 999999999.99) {
-        setErrorMsg('จำนวนเงินต้องไม่เกิน 999,999,999.99 บาท');
+        setErrorMsg(bi('จำนวนเงินต้องไม่เกิน 999,999,999.99 บาท', 'Amount must not exceed 999,999,999.99'));
         return false;
       }
 
       if (!date) {
-        setErrorMsg('กรุณาระบุวันที่');
+        setErrorMsg(bi('กรุณาระบุวันที่', 'Please select a date'));
         return false;
       }
 
@@ -424,7 +404,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
 
         if (isEditMode && editTx) {
           if (!effectiveCategoryId) {
-            setErrorMsg('กรุณาเลือกหมวดหมู่');
+            setErrorMsg(bi('กรุณาเลือกหมวดหมู่', 'Please select a category'));
             return false;
           }
           ok = await updateTransaction(editTx.id, {
@@ -444,7 +424,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
 
         if (mode === 'debt') {
           if (!effectiveDebt) {
-            setErrorMsg('กรุณาเลือกรายการหนี้สินหรือบัตรที่ต้องการชำระ');
+            setErrorMsg(bi('กรุณาเลือกรายการหนี้สินหรือบัตรที่ต้องการชำระ', 'Please select a debt or card to pay'));
             return false;
           }
           ok = await recordDebtPayment(effectiveDebt.id, finalAmount, true, {
@@ -471,7 +451,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
 
         // Expense or Income Add Mode
         if (!effectiveCategoryId) {
-          setErrorMsg('กรุณาเลือกหมวดหมู่');
+          setErrorMsg(bi('กรุณาเลือกหมวดหมู่', 'Please select a category'));
           return false;
         }
 
@@ -543,6 +523,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
       logPlannerTaskExpense,
       addTransaction,
       updatePlannerTask,
+      bi,
     ]
   );
 
@@ -666,28 +647,33 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
     }>
   > = [
     [
-      { label: '×', kind: 'op', ariaLabel: 'คูณ', onPress: () => appendOperator('×') },
+      { label: '×', kind: 'op', ariaLabel: bi('คูณ', 'Multiply'), onPress: () => appendOperator('×') },
       { label: '7', kind: 'num', ariaLabel: '7', onPress: () => appendDigit('7') },
       { label: '8', kind: 'num', ariaLabel: '8', onPress: () => appendDigit('8') },
       { label: '9', kind: 'num', ariaLabel: '9', onPress: () => appendDigit('9') },
     ],
     [
-      { label: '÷', kind: 'op', ariaLabel: 'หาร', onPress: () => appendOperator('÷') },
+      { label: '÷', kind: 'op', ariaLabel: bi('หาร', 'Divide'), onPress: () => appendOperator('÷') },
       { label: '4', kind: 'num', ariaLabel: '4', onPress: () => appendDigit('4') },
       { label: '5', kind: 'num', ariaLabel: '5', onPress: () => appendDigit('5') },
       { label: '6', kind: 'num', ariaLabel: '6', onPress: () => appendDigit('6') },
     ],
     [
-      { label: '-', kind: 'op', ariaLabel: 'ลบ', onPress: () => appendOperator('-') },
+      { label: '-', kind: 'op', ariaLabel: bi('ลบ', 'Subtract'), onPress: () => appendOperator('-') },
       { label: '1', kind: 'num', ariaLabel: '1', onPress: () => appendDigit('1') },
       { label: '2', kind: 'num', ariaLabel: '2', onPress: () => appendDigit('2') },
       { label: '3', kind: 'num', ariaLabel: '3', onPress: () => appendDigit('3') },
     ],
     [
-      { label: '+', kind: 'op', ariaLabel: 'บวก', onPress: () => appendOperator('+') },
-      { label: '.', kind: 'num', ariaLabel: 'จุดทศนิยม', onPress: appendDecimal },
+      { label: '+', kind: 'op', ariaLabel: bi('บวก', 'Add'), onPress: () => appendOperator('+') },
+      { label: '.', kind: 'num', ariaLabel: bi('จุดทศนิยม', 'Decimal point'), onPress: appendDecimal },
       { label: '0', kind: 'num', ariaLabel: '0', onPress: () => appendDigit('0') },
-      { label: '⌫', kind: 'backspace', ariaLabel: 'ลบตัวอักษรล่าสุด (กดค้างเพื่อล้าง)', onPress: handleBackspace },
+      {
+        label: '⌫',
+        kind: 'backspace',
+        ariaLabel: bi('ลบตัวอักษรล่าสุด (กดค้างเพื่อล้าง)', 'Backspace (hold to clear)'),
+        onPress: handleBackspace,
+      },
     ],
   ];
 
@@ -715,7 +701,8 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
             aria-hidden="true"
           />
           <span>
-            เชื่อมโยงกับแผนงาน: <strong>{linkedTask.title}</strong> (จะทำเครื่องหมายเสร็จสิ้นอัตโนมัติ)
+            {bi('เชื่อมโยงกับแผนงาน:', 'Linked task:')} <strong>{linkedTask.title}</strong>{' '}
+            {bi('(จะทำเครื่องหมายเสร็จสิ้นอัตโนมัติ)', '(will be marked completed automatically)')}
           </span>
         </div>
       )}
@@ -723,7 +710,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
       {/* Top Bar: 3-Mode Segmented Pill */}
       <div
         role="group"
-        aria-label="เลือกโหมดบันทึกรายการ"
+        aria-label={bi('เลือกโหมดบันทึกรายการ', 'Select entry mode')}
         style={{
           display: 'grid',
           gridTemplateColumns: isEditMode ? 'repeat(2, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))',
@@ -755,7 +742,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
           }}
         >
           <ArrowDownCircle size={15} aria-hidden="true" />
-          <span>รายจ่าย</span>
+          <span>{bi('รายจ่าย', 'Expense')}</span>
         </button>
 
         <button
@@ -779,7 +766,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
           }}
         >
           <ArrowUpCircle size={15} aria-hidden="true" />
-          <span>รายรับ</span>
+          <span>{bi('รายรับ', 'Income')}</span>
         </button>
 
         {!isEditMode && (
@@ -804,7 +791,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
             }}
           >
             <CreditCard size={15} aria-hidden="true" />
-            <span>จ่ายหนี้/บัตร</span>
+            <span>{bi('จ่ายหนี้/บัตร', 'Debt Pay')}</span>
           </button>
         )}
       </div>
@@ -813,7 +800,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
       {mode !== 'debt' && books.length > 1 && (
         <div
           role="group"
-          aria-label="เลือกสมุดบัญชี"
+          aria-label={bi('เลือกสมุดบัญชี', 'Select account book')}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -831,7 +818,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
               flexShrink: 0,
             }}
           >
-            สมุด:
+            {bi('สมุด:', 'Book:')}
           </span>
           {books.map((book) => {
             const isSelected = effectiveBookId === book.id;
@@ -865,7 +852,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                 }}
               >
                 {renderBookIcon(book, 13)}
-                <span>{book.name}</span>
+                <span>{tBook(book)}</span>
               </button>
             );
           })}
@@ -889,11 +876,11 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                 }}
               >
                 <Sparkles size={13} color="var(--accent-primary)" aria-hidden="true" />
-                <span>หมวดหมู่ที่ใช้บ่อย</span>
+                <span>{bi('หมวดหมู่ที่ใช้บ่อย', 'Frequent Categories')}</span>
               </div>
               <div
                 role="group"
-                aria-label="หมวดหมู่ที่ใช้บ่อย"
+                aria-label={bi('หมวดหมู่ที่ใช้บ่อย', 'Frequent Categories')}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -935,7 +922,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                       }}
                     >
                       <CategoryIcon icon={cat.icon} size={13} color={cat.color} />
-                      <span>{cat.name}</span>
+                      <span>{tCat(cat)}</span>
                     </button>
                   );
                 })}
@@ -946,7 +933,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
           {/* 4-Column Visual Category Icon Grid */}
           <div
             role="group"
-            aria-label="เลือกหมวดหมู่"
+            aria-label={bi('เลือกหมวดหมู่', 'Select category')}
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
@@ -958,6 +945,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
           >
             {matchingCategories.map((cat) => {
               const isSelected = effectiveCategoryId === cat.id;
+              const catLabel = tCat(cat);
               return (
                 <button
                   key={cat.id}
@@ -1014,9 +1002,9 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                       whiteSpace: 'nowrap',
                       textAlign: 'center',
                     }}
-                    title={cat.name}
+                    title={catLabel}
                   >
-                    {cat.name}
+                    {catLabel}
                   </span>
                 </button>
               );
@@ -1055,7 +1043,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                 <CreditCard size={20} aria-hidden="true" />
               </div>
               <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', margin: 0 }}>
-                ยังไม่มีรายการหนี้สินหรือบัตรเครดิตที่มียอดค้างชำระ
+                {bi('ยังไม่มีรายการหนี้สินหรือบัตรเครดิตที่มียอดค้างชำระ', 'No active debts or credit cards with remaining balances')}
               </p>
               <button
                 type="button"
@@ -1074,7 +1062,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                   boxShadow: 'var(--shadow-xs)',
                 }}
               >
-                ไปเพิ่มหนี้สิน →
+                {bi('ไปเพิ่มหนี้สิน →', 'Add Debt →')}
               </button>
             </div>
           ) : (
@@ -1082,7 +1070,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
               {/* Selectable Debt Cards */}
               <div
                 role="group"
-                aria-label="เลือกรายการหนี้สินหรือบัตรที่ต้องการจ่าย"
+                aria-label={bi('เลือกรายการหนี้สินหรือบัตรที่ต้องการจ่าย', 'Select debt or card to pay')}
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
@@ -1099,7 +1087,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                   const aprLabel =
                     debt.isZeroPercent || debt.interestRateAPR === 0
                       ? '0%'
-                      : `${debt.interestRateAPR}%/ปี`;
+                      : `${debt.interestRateAPR}${bi('%/ปี', '% APR')}`;
 
                   return (
                     <button
@@ -1183,7 +1171,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                           {debt.provider && nextUnpaid && <span>•</span>}
                           {nextUnpaid && (
                             <span style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>
-                              งวดถัดไป {formatShortThaiMonth(nextUnpaid.month)} (฿
+                              {bi('งวดถัดไป', 'Next due')} {formatShortMonth(nextUnpaid.month)} (฿
                               {formatNumberTh(nextUnpaid.amount)})
                             </span>
                           )}
@@ -1191,7 +1179,9 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                       </div>
 
                       <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>คงเหลือ</div>
+                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                          {bi('คงเหลือ', 'Remaining')}
+                        </div>
                         <div
                           className="stat-number"
                           style={{
@@ -1212,7 +1202,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
               {effectiveDebt?.paymentMode === 'variable' && unpaidScheduleItems.length > 0 && (
                 <div
                   role="group"
-                  aria-label="เลือกเดือนที่ต้องการชำระ"
+                  aria-label={bi('เลือกเดือนที่ต้องการชำระ', 'Select month to pay')}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -1230,7 +1220,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                       flexShrink: 0,
                     }}
                   >
-                    งวดชำระ:
+                    {bi('งวดชำระ:', 'Installment:')}
                   </span>
                   {unpaidScheduleItems.map((item) => {
                     const isPicked = effectiveTargetMonth === item.month;
@@ -1262,7 +1252,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                             : '1px solid var(--border-color)',
                         }}
                       >
-                        {formatShortThaiMonth(item.month)} · ฿{formatNumberTh(item.amount)}
+                        {formatShortMonth(item.month)} · ฿{formatNumberTh(item.amount)}
                       </button>
                     );
                   })}
@@ -1300,15 +1290,17 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                     }}
                   >
                     <div className="stat-number" style={{ color: 'var(--text-primary)', fontWeight: 500 }}>
-                      ดอกเบี้ย ~
+                      {bi('ดอกเบี้ย ~', 'Interest ~')}
                       <strong style={{ color: 'var(--color-warning)' }}>
                         ฿{formatNumberTh(debtSplitPreview.split.accruedInterest)}
                       </strong>
-                      {' · '}ตัดต้นจริง{' '}
+                      {' · '}
+                      {bi('ตัดต้นจริง', 'Principal')}{' '}
                       <strong style={{ color: 'var(--color-income)' }}>
                         ฿{formatNumberTh(debtSplitPreview.split.principalPaid)}
                       </strong>
-                      {' · '}เหลือ{' '}
+                      {' · '}
+                      {bi('เหลือ', 'Left')}{' '}
                       <strong style={{ color: 'var(--text-primary)' }}>
                         ฿{formatNumberTh(debtSplitPreview.split.newBalance)}
                       </strong>
@@ -1338,7 +1330,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {isEditingInterest ? 'ซ่อน' : 'แก้ดอกเบี้ย'}
+                        {isEditingInterest ? bi('ซ่อน', 'Hide') : bi('แก้ดอกเบี้ย', 'Edit interest')}
                       </button>
                     )}
                   </div>
@@ -1356,7 +1348,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                         htmlFor={customInterestInputId}
                         style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}
                       >
-                        ดอกเบี้ยตามบิลจริง (฿):
+                        {bi('ดอกเบี้ยตามบิลจริง (฿):', 'Actual billed interest (฿):')}
                       </label>
                       <input
                         id={customInterestInputId}
@@ -1390,7 +1382,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                           }}
                         >
                           <RotateCcw size={11} aria-hidden="true" />
-                          ค่าอัตโนมัติ ({debtSplitPreview.days} วัน)
+                          {bi(`ค่าอัตโนมัติ (${debtSplitPreview.days} วัน)`, `Auto (${debtSplitPreview.days} days)`)}
                         </button>
                       )}
                     </div>
@@ -1410,8 +1402,10 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                     >
                       <AlertTriangle size={13} style={{ flexShrink: 0 }} aria-hidden="true" />
                       <span>
-                        ยอดจ่ายไม่ครอบคลุมดอกเบี้ยคงค้าง (฿
-                        {formatNumberTh(debtSplitPreview.split.accruedInterest)}) เงินต้นจะไม่ลดลง
+                        {bi(
+                          `ยอดจ่ายไม่ครอบคลุมดอกเบี้ยคงค้าง (฿${formatNumberTh(debtSplitPreview.split.accruedInterest)}) เงินต้นจะไม่ลดลง`,
+                          `Payment does not cover accrued interest (฿${formatNumberTh(debtSplitPreview.split.accruedInterest)}); principal will not decrease`
+                        )}
                       </span>
                     </div>
                   )}
@@ -1422,7 +1416,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
         </div>
       )}
 
-      {/* TACTILE PINK PASTEL CALCULATOR KEYPAD SECTION */}
+      {/* TACTILE PASTEL CALCULATOR KEYPAD SECTION */}
       <div
         style={{
           display: 'flex',
@@ -1457,11 +1451,11 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
             <input
               id={noteInputId}
               type="text"
-              aria-label="บันทึกช่วยจำ"
+              aria-label={bi('บันทึกช่วยจำ', 'Note')}
               placeholder={
                 mode === 'debt'
-                  ? 'หมายเหตุการชำระ (ไม่บังคับ)...'
-                  : 'บันทึกช่วยจำ... (เช่น กาแฟ, ค่ารถไฟฟ้า)'
+                  ? bi('หมายเหตุการชำระ (ไม่บังคับ)...', 'Payment note (optional)...')
+                  : bi('บันทึกช่วยจำ... (เช่น กาแฟ, ค่ารถไฟฟ้า)', 'Add a note... (e.g., Coffee, Transit)')
               }
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -1480,8 +1474,8 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
               <button
                 type="button"
                 onClick={handleClearExpression}
-                aria-label="ล้างตัวเลขทั้งหมด"
-                title="ล้างทั้งหมด (C)"
+                aria-label={bi('ล้างตัวเลขทั้งหมด', 'Clear all digits')}
+                title={bi('ล้างทั้งหมด (C)', 'Clear all (C)')}
                 style={{
                   padding: '0.16rem 0.48rem',
                   borderRadius: 'var(--radius-pill)',
@@ -1523,7 +1517,11 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
               }}
               title={formattedExpression}
             >
-              {evalResult.isExpression ? formattedExpression : rapidSavedCount > 0 ? `บันทึกแล้ว ${rapidSavedCount} รายการ` : ''}
+              {evalResult.isExpression
+                ? formattedExpression
+                : rapidSavedCount > 0
+                  ? bi(`บันทึกแล้ว ${rapidSavedCount} รายการ`, `Saved ${rapidSavedCount} items`)
+                  : ''}
             </span>
 
             <div
@@ -1559,7 +1557,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
           <DateInput
             value={date}
             onChange={setDate}
-            ariaLabel="วันที่ทำรายการ"
+            ariaLabel={bi('วันที่ทำรายการ', 'Transaction date')}
             compact
             required
             style={{ width: '142px', flexShrink: 0 }}
@@ -1600,7 +1598,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                 }}
               >
                 <Plus size={14} aria-hidden="true" />
-                <span>เพิ่มต่อ</span>
+                <span>{bi('เพิ่มต่อ', 'Add Another')}</span>
               </button>
             )}
 
@@ -1608,7 +1606,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
               <button
                 type="button"
                 onClick={handleEvaluate}
-                aria-label="คำนวณผลลัพธ์"
+                aria-label={bi('คำนวณผลลัพธ์', 'Evaluate expression')}
                 data-testid="calculator-equals-btn"
                 style={{
                   minHeight: '38px',
@@ -1661,7 +1659,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
                 }}
               >
                 <Check size={16} aria-hidden="true" />
-                <span>{isEditMode ? 'บันทึกแก้ไข' : 'บันทึก'}</span>
+                <span>{isEditMode ? bi('บันทึกแก้ไข', 'Update') : bi('บันทึก', 'Save')}</span>
               </button>
             )}
           </div>
@@ -1677,7 +1675,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
         {/* 4×4 Tactile Keypad Grid */}
         <div
           role="group"
-          aria-label="แป้นเครื่องคิดเลข"
+          aria-label={bi('แป้นเครื่องคิดเลข', 'Calculator keypad')}
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
@@ -1745,6 +1743,7 @@ const CalculatorEntryBody: React.FC<CalculatorEntryBodyProps> = ({ preset, onClo
 
 export const CalculatorEntryModal: React.FC = () => {
   const { isQuickAddOpen, quickAddPreset, closeQuickAdd } = useFinance();
+  const { bi } = useTranslation();
 
   const isEditMode = Boolean(quickAddPreset?.editTransaction);
 
@@ -1774,7 +1773,7 @@ export const CalculatorEntryModal: React.FC = () => {
           ) : (
             <Calculator size={18} color="var(--accent-primary)" aria-hidden="true" />
           )}
-          <span>{isEditMode ? 'แก้ไขรายการ' : 'บันทึกรายการ'}</span>
+          <span>{isEditMode ? bi('แก้ไขรายการ', 'Edit Transaction') : bi('บันทึกรายการ', 'New Transaction')}</span>
         </div>
       }
     >
