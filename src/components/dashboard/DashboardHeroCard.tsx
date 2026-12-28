@@ -551,19 +551,30 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
             gap: '0.68rem',
           }}
         >
-          {/* Compact Book Switcher Pills */}
+          {/* Compact Book Switcher Row + Pinned Always-Visible Add Button */}
           <div
-            className="no-scrollbar"
-            role="tablist"
-            aria-label={t('header.selectBook')}
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '0.32rem',
-              overflowX: 'auto',
-              paddingBottom: '0.1rem',
+              gap: '0.4rem',
+              width: '100%',
+              minWidth: 0,
             }}
           >
+            <div
+              className="no-scrollbar"
+              role="tablist"
+              aria-label={t('header.selectBook')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.32rem',
+                overflowX: 'auto',
+                flex: '1 1 auto',
+                minWidth: 0,
+                paddingBottom: '0.1rem',
+              }}
+            >
             <button
               type="button"
               role="tab"
@@ -632,22 +643,25 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
                 </button>
               );
             })}
+            </div>
 
             <button
               type="button"
               data-testid="add-book-btn"
               onClick={handleOpenAddBook}
+              aria-label={bi('เพิ่มสมุดบัญชีใหม่', 'Add new account book')}
+              title={bi('เพิ่มสมุดบัญชีใหม่', 'Add new account book')}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.2rem',
-                padding: '0.24rem 0.56rem',
+                padding: '0.26rem 0.62rem',
                 borderRadius: 'var(--radius-pill)',
                 fontSize: '0.72rem',
                 fontWeight: 700,
                 backgroundColor: 'var(--accent-primary-soft)',
                 color: 'var(--accent-primary)',
-                border: '1px dashed var(--accent-primary-border)',
+                border: '1.5px solid var(--accent-primary-border)',
                 whiteSpace: 'nowrap',
                 flexShrink: 0,
               }}

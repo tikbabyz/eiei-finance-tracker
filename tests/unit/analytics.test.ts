@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { AnalyticsEngine } from '../../src/services/analytics/AnalyticsEngine';
+import { buildCombinedFlowBreakdown } from '../../src/components/dashboard/UnifiedChartsCard';
 import { Transaction } from '../../src/types/transaction';
 import { DEFAULT_CATEGORIES } from '../../src/constants/defaultCategories';
 
@@ -300,5 +301,48 @@ describe('AnalyticsEngine', () => {
   it('formatCurrency should format numbers with commas and 2 decimals', () => {
     expect(AnalyticsEngine.formatCurrency(1234567.89)).toBe('1,234,567.89');
     expect(AnalyticsEngine.formatCurrency(100)).toBe('100.00');
+  });
+
+  it('buildCombinedFlowBreakdown should compute combined income/expense ring ratios summing to 100%', () => {
+    const inc = [
+      {
+        categoryId: 'cat-inc-salary',
+        categoryName: 'เงินเดือน',
+        categoryType: 'income' as const,
+        color: '#10B981',
+        icon: 'Wallet',
+        totalAmount: 2100,
+        percentage: 100,
+        transactionCount: 2,
+      },
+    ];
+    const exp = [
+      {
+        categoryId: 'cat-exp-food',
+        categoryName: 'อาหารและเครื่องดื่ม',
+        categoryType: 'expense' as const,
+        color: '#EF4444',
+        icon: 'Utensils',
+        totalAmount: 100,
+        percentage: 100,
+        transactionCount: 1,
+      },
+    ];
+
+    const combined = buildCombinedFlowBreakdown(inc, exp);
+    expect(combined.totalIncome).toBe(2100);
+    expect(combined.totalExpense).toBe(100);
+    expect(combined.totalFlow).toBe(2200);
+    expect(combined.netBalance).toBe(2000);
+    expect(combined.incomeSharePct + combined.expenseSharePct).toBeCloseTo(100, 1);
+    expect(combined.items).toHaveLength(2);
+    expect(combined.items[0].flowType).toBe('income');
+    expect(combined.items[1].flowType).toBe('expense');
+    const sumItemPct = combined.items.reduce((s, it) => s + it.percentage, 0);
+    expect(sumItemPct).toBeCloseTo(100, 1);
+
+    const empty = buildCombinedFlowBreakdown([], []);
+    expect(empty.totalFlow).toBe(0);
+    expect(empty.items).toHaveLength(0);
   });
 });

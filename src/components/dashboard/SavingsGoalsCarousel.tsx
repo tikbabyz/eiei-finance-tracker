@@ -92,22 +92,48 @@ export const SavingsGoalsCarousel: React.FC<SavingsGoalsCarouselProps> = ({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={handleGoToGoals}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.2rem',
-            fontSize: '0.74rem',
-            fontWeight: 600,
-            color: 'var(--accent-primary)',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <span>{bi('ทั้งหมด', 'All')}</span>
-          <ArrowRight size={12} aria-hidden="true" />
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
+          <button
+            type="button"
+            data-testid="add-goal-header-btn"
+            onClick={handleOpenCreateGoal}
+            aria-label={bi('เพิ่มเป้าหมายการออมใหม่', 'Add new savings goal')}
+            title={bi('เพิ่มเป้าหมายการออมใหม่', 'Add new savings goal')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.2rem',
+              padding: '0.24rem 0.58rem',
+              borderRadius: 'var(--radius-pill)',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              backgroundColor: 'var(--accent-primary-soft)',
+              color: 'var(--accent-primary)',
+              border: '1.5px solid var(--accent-primary-border)',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <Plus size={12} strokeWidth={2.5} aria-hidden="true" />
+            <span>{bi('เพิ่ม', 'Add')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleGoToGoals}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.2rem',
+              fontSize: '0.74rem',
+              fontWeight: 600,
+              color: 'var(--accent-primary)',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>{bi('ทั้งหมด', 'All')}</span>
+            <ArrowRight size={12} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       {/* Horizontal Pebble Saving Goals Row */}
@@ -194,41 +220,37 @@ export const SavingsGoalsCarousel: React.FC<SavingsGoalsCarouselProps> = ({
           );
         })}
 
-        {/* Pebble + New Goal Card */}
-        <button
-          type="button"
-          className="tt-goal-pebble-add"
-          data-testid="add-goal-carousel-btn"
-          onClick={handleOpenCreateGoal}
-          style={
-            savingsGoals.length === 0
-              ? { width: '100%', minHeight: '142px', flex: '1 1 auto' }
-              : undefined
-          }
-        >
-          <span
-            style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '50%',
-              backgroundColor: 'var(--bg-card)',
-              border: '1.5px solid var(--accent-primary-border)',
-              color: 'var(--accent-primary)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: 'var(--shadow-xs)',
-            }}
+        {/* Show inviting Pebble + New Goal Card when no goals exist yet */}
+        {savingsGoals.length === 0 && (
+          <button
+            type="button"
+            className="tt-goal-pebble-add"
+            data-testid="add-goal-carousel-btn"
+            onClick={handleOpenCreateGoal}
+            style={{ width: '100%', minHeight: '142px', flex: '1 1 auto' }}
           >
-            <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
-          </span>
-          <span>{bi('เป้าหมายใหม่', 'New Goal')}</span>
-          {savingsGoals.length === 0 && (
+            <span
+              style={{
+                width: '38px',
+                height: '38px',
+                borderRadius: '50%',
+                backgroundColor: 'var(--bg-card)',
+                border: '1.5px solid var(--accent-primary-border)',
+                color: 'var(--accent-primary)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: 'var(--shadow-xs)',
+              }}
+            >
+              <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
+            </span>
+            <span>{bi('เป้าหมายใหม่', 'New Goal')}</span>
             <span style={{ fontSize: '0.7rem', fontWeight: 400, color: 'var(--text-muted)' }}>
               {bi('แตะเพื่อเริ่มตั้งเป้าออม', 'Tap to start a savings goal')}
             </span>
-          )}
-        </button>
+          </button>
+        )}
       </div>
 
       {/* Subtle footer hint */}
