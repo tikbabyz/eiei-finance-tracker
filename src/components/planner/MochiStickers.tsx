@@ -3,46 +3,26 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Eraser, X } from 'lucide-react';
 import { useTranslation } from '../../i18n/useTranslation';
+import { MOCHI_STICKER_IDS } from '../../types/planner';
+import {
+  EXTRA_STICKER_KEY_SET,
+  ExtraStickerKey,
+  renderExtraStickerArtwork,
+} from './ExtraStickerArtwork';
 
-export const MOCHI_STICKER_LIST = [
-  'mochi_bear',
-  'mochi_happy',
-  'mochi_sleepy',
-  'mochi_coffee',
-  'mochi_tea',
-  'pink_heart',
-  'gingham_heart',
-  'sparkle',
-  'ribbon_bow',
-  'cherry',
-  'cake',
-  'tree',
-  'flower',
-  'sweater',
-  'headphones',
-  'tote_bag',
-  'piggy_bank',
-  'coin_star',
-  'book',
-  'dumbbell',
-  'cloud',
-  'moon',
-  'gift',
-  'paw',
-  'xmas_tree',
-  'xmas_santa',
-  'xmas_snowman',
-  'xmas_reindeer',
-  'xmas_stocking',
-  'xmas_gingerbread',
-  'xmas_wreath',
-  'xmas_snowflake',
-  'xmas_candy_cane',
-  'xmas_ornament',
-] as const;
+export const MOCHI_STICKER_LIST = MOCHI_STICKER_IDS;
 
 export type MochiStickerKey = (typeof MOCHI_STICKER_LIST)[number];
-export type MochiStickerGroup = 'mochi' | 'christmas' | 'deco' | 'life';
+export type MochiStickerGroup =
+  | 'animals'
+  | 'cafe'
+  | 'money'
+  | 'mood'
+  | 'festival'
+  | 'christmas'
+  | 'mochi'
+  | 'deco'
+  | 'life';
 
 export interface MochiStickerMeta {
   id: MochiStickerKey;
@@ -86,6 +66,41 @@ export const MOCHI_STICKER_META: Record<MochiStickerKey, MochiStickerMeta> = {
   book: { id: 'book', label: 'สมุดอ่านหนังสือ', labelEn: 'Notebook', group: 'life' },
   dumbbell: { id: 'dumbbell', label: 'ดัมเบล', labelEn: 'Dumbbell', group: 'life' },
   gift: { id: 'gift', label: 'กล่องของขวัญ', labelEn: 'Gift Box', group: 'life' },
+  // Cute Pets Pack
+  pet_cat: { id: 'pet_cat', label: 'แมวสามสี', labelEn: 'Calico Cat', group: 'animals' },
+  pet_bunny: { id: 'pet_bunny', label: 'กระต่ายหูยาว', labelEn: 'Pastel Bunny', group: 'animals' },
+  pet_shiba: { id: 'pet_shiba', label: 'น้องหมาชิบะ', labelEn: 'Shiba Inu', group: 'animals' },
+  pet_duck: { id: 'pet_duck', label: 'เป็ดน้อย', labelEn: 'Little Duck', group: 'animals' },
+  pet_panda: { id: 'pet_panda', label: 'น้องแพนด้า', labelEn: 'Baby Panda', group: 'animals' },
+  pet_frog: { id: 'pet_frog', label: 'น้องกบเขียว', labelEn: 'Happy Frog', group: 'animals' },
+  // Cafe & Sweets Pack
+  cafe_matcha: { id: 'cafe_matcha', label: 'มัทฉะเย็น', labelEn: 'Iced Matcha', group: 'cafe' },
+  cafe_croissant: { id: 'cafe_croissant', label: 'ครัวซองต์', labelEn: 'Croissant', group: 'cafe' },
+  cafe_donut: { id: 'cafe_donut', label: 'โดนัทชมพู', labelEn: 'Pink Donut', group: 'cafe' },
+  cafe_pudding: { id: 'cafe_pudding', label: 'พุดดิ้งคัสตาร์ด', labelEn: 'Custard Pudding', group: 'cafe' },
+  cafe_icecream: { id: 'cafe_icecream', label: 'ไอศกรีมโคน', labelEn: 'Ice Cream Cone', group: 'cafe' },
+  cafe_strawberry: { id: 'cafe_strawberry', label: 'สตรอว์เบอร์รี', labelEn: 'Strawberry', group: 'cafe' },
+  cafe_ramen: { id: 'cafe_ramen', label: 'ราเมงร้อนๆ', labelEn: 'Warm Ramen', group: 'cafe' },
+  // Money & Shopping Pack
+  fin_payday: { id: 'fin_payday', label: 'วันเงินเดือนออก', labelEn: 'Payday Badge', group: 'money' },
+  fin_shopping_bag: { id: 'fin_shopping_bag', label: 'ถุงช้อปปิ้ง', labelEn: 'Shopping Bag', group: 'money' },
+  fin_parcel: { id: 'fin_parcel', label: 'กล่องพัสดุ', labelEn: 'Delivery Parcel', group: 'money' },
+  fin_card: { id: 'fin_card', label: 'บัตรเครดิต', labelEn: 'Credit Card', group: 'money' },
+  fin_paid_stamp: { id: 'fin_paid_stamp', label: 'ประทับตราจ่ายแล้ว', labelEn: 'Paid Stamp', group: 'money' },
+  fin_money_bag: { id: 'fin_money_bag', label: 'ถุงเงินโบนัส', labelEn: 'Bonus Bag', group: 'money' },
+  // Planner & Mood Pack
+  plan_washi_pink: { id: 'plan_washi_pink', label: 'วาชิเทปชมพู', labelEn: 'Pink Washi', group: 'mood' },
+  plan_washi_mint: { id: 'plan_washi_mint', label: 'วาชิเทปมิ้นต์', labelEn: 'Mint Washi', group: 'mood' },
+  plan_important: { id: 'plan_important', label: 'ป้ายสำคัญ', labelEn: 'Important Tag', group: 'mood' },
+  plan_good_day: { id: 'plan_good_day', label: 'ป้าย Good Day', labelEn: 'Good Day Tag', group: 'mood' },
+  plan_rainbow: { id: 'plan_rainbow', label: 'สายรุ้งพาสเทล', labelEn: 'Pastel Rainbow', group: 'mood' },
+  plan_sun: { id: 'plan_sun', label: 'พระอาทิตย์ยิ้ม', labelEn: 'Happy Sun', group: 'mood' },
+  // Festivals Pack
+  fest_cake_bday: { id: 'fest_cake_bday', label: 'เค้กวันเกิด', labelEn: 'Birthday Cake', group: 'festival' },
+  fest_firework: { id: 'fest_firework', label: 'พลุปีใหม่', labelEn: 'New Year Firework', group: 'festival' },
+  fest_valentine: { id: 'fest_valentine', label: 'จดหมายรัก', labelEn: 'Love Letter', group: 'festival' },
+  fest_sakura: { id: 'fest_sakura', label: 'ดอกซากุระ', labelEn: 'Sakura Blossom', group: 'festival' },
+  fest_pumpkin: { id: 'fest_pumpkin', label: 'ฟักทองฮาโลวีน', labelEn: 'Cute Pumpkin', group: 'festival' },
 };
 
 const INK = '#6b4f4b';
@@ -101,6 +116,10 @@ export interface MochiStickerProps {
 }
 
 function renderStickerArtwork(id: MochiStickerKey, uid: string): React.ReactNode {
+  if (EXTRA_STICKER_KEY_SET.has(id)) {
+    return renderExtraStickerArtwork(id as ExtraStickerKey, uid);
+  }
+
   switch (id) {
     case 'mochi_bear':
       return (
@@ -1355,6 +1374,11 @@ const STICKER_FILTER_TABS: ReadonlyArray<{
   labelEn: string;
 }> = [
   { key: 'all', labelTh: 'ทั้งหมด', labelEn: 'All' },
+  { key: 'animals', labelTh: 'น้องสัตว์', labelEn: 'Cute Pets' },
+  { key: 'cafe', labelTh: 'คาเฟ่ & ขนม', labelEn: 'Cafe' },
+  { key: 'money', labelTh: 'การเงิน', labelEn: 'Money' },
+  { key: 'mood', labelTh: 'ตกแต่ง & อารมณ์', labelEn: 'Planner' },
+  { key: 'festival', labelTh: 'เทศกาล', labelEn: 'Festivals' },
   { key: 'christmas', labelTh: 'คริสต์มาส', labelEn: 'Holiday' },
   { key: 'mochi', labelTh: 'มาสคอต', labelEn: 'Mascots' },
   { key: 'deco', labelTh: 'ของน่ารัก', labelEn: 'Cute Deco' },

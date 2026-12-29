@@ -6,7 +6,12 @@ import { StorageService } from '../../src/services/storage/StorageService';
 import { Transaction } from '../../src/types/transaction';
 import { Category } from '../../src/types/category';
 import { calculateGoalPercent } from '../../src/components/budget/GoalPercentPillBar';
-import { GOAL_ILLUSTRATION_KEYS, hasGoalIllustration } from '../../src/components/budget/GoalIllustration';
+import {
+  GOAL_ILLUSTRATION_GROUP_TABS,
+  GOAL_ILLUSTRATION_KEYS,
+  GOAL_ILLUSTRATION_META,
+  hasGoalIllustration,
+} from '../../src/components/budget/GoalIllustration';
 
 describe('Budget & Financial Goals (US-15, US-16, US-17, US-18)', () => {
   beforeEach(() => {
@@ -299,15 +304,32 @@ describe('Budget & Financial Goals (US-15, US-16, US-17, US-18)', () => {
       expect(calculateGoalPercent(5000, 0)).toBe(0);
     });
 
-    it('should provide custom pastel SVG illustrations for core goal icon presets', () => {
+    it('should provide custom pastel SVG illustrations for all 36 goal icon presets with bilingual metadata', () => {
+      expect(GOAL_ILLUSTRATION_KEYS).toHaveLength(36);
       expect(GOAL_ILLUSTRATION_KEYS).toContain('Car');
       expect(GOAL_ILLUSTRATION_KEYS).toContain('Laptop');
       expect(GOAL_ILLUSTRATION_KEYS).toContain('GraduationCap');
       expect(GOAL_ILLUSTRATION_KEYS).toContain('PiggyBank');
+      // New icon packs
+      expect(GOAL_ILLUSTRATION_KEYS).toContain('Handbag');
+      expect(GOAL_ILLUSTRATION_KEYS).toContain('GoldBar');
+      expect(GOAL_ILLUSTRATION_KEYS).toContain('Beach');
+      expect(GOAL_ILLUSTRATION_KEYS).toContain('Pet');
+      expect(GOAL_ILLUSTRATION_KEYS).toContain('Gamepad');
+      expect(GOAL_ILLUSTRATION_KEYS).toContain('Ticket');
       expect(hasGoalIllustration('Car')).toBe(true);
-      expect(hasGoalIllustration('Laptop')).toBe(true);
-      expect(hasGoalIllustration('GraduationCap')).toBe(true);
+      expect(hasGoalIllustration('Handbag')).toBe(true);
+      expect(hasGoalIllustration('GoldBar')).toBe(true);
+      expect(hasGoalIllustration('Beach')).toBe(true);
       expect(hasGoalIllustration('UnknownIcon')).toBe(false);
+
+      expect(GOAL_ILLUSTRATION_GROUP_TABS.length).toBeGreaterThanOrEqual(4);
+      for (const key of GOAL_ILLUSTRATION_KEYS) {
+        const meta = GOAL_ILLUSTRATION_META[key];
+        expect(meta).toBeDefined();
+        expect(meta.labelTh.trim().length).toBeGreaterThan(0);
+        expect(meta.labelEn.trim().length).toBeGreaterThan(0);
+      }
     });
   });
 });

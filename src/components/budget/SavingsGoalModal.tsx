@@ -7,7 +7,13 @@ import { Button } from '../ui/Button';
 import { DateInput } from '../ui/DateInput';
 import { SavingsGoal } from '../../types/savingsGoal';
 import { useFinance } from '../../context/FinanceContext';
-import { GoalIllustration } from './GoalIllustration';
+import {
+  GOAL_ILLUSTRATION_GROUP_TABS,
+  GOAL_ILLUSTRATION_KEYS,
+  GOAL_ILLUSTRATION_META,
+  GoalIllustration,
+  GoalIllustrationGroup,
+} from './GoalIllustration';
 import { calculateGoalPercent, GoalPercentPillBar } from './GoalPercentPillBar';
 import { useTranslation } from '../../i18n/useTranslation';
 
@@ -30,26 +36,7 @@ const COLOR_PALETTE = [
   '#7ba65a',
 ] as const;
 
-const ICON_PRESETS = [
-  'PiggyBank',
-  'Shield',
-  'Home',
-  'Car',
-  'Plane',
-  'GraduationCap',
-  'Laptop',
-  'Smartphone',
-  'Heart',
-  'Gift',
-  'Sparkles',
-  'Wallet',
-  'Landmark',
-  'Briefcase',
-  'TrendingUp',
-  'Baby',
-  'HeartPulse',
-  'Calendar',
-] as const;
+type IconFilterGroup = 'all' | GoalIllustrationGroup;
 
 interface SavingsGoalFormBodyProps {
   goal?: SavingsGoal | null;
@@ -64,7 +51,7 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
   onCreate,
   onUpdate,
 }) => {
-  const { bi } = useTranslation();
+  const { bi, isEn } = useTranslation();
   const isEditing = Boolean(goal);
 
   const [name, setName] = useState(goal?.name ?? '');
@@ -74,10 +61,16 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
   );
   const [deadline, setDeadline] = useState(goal?.deadline ?? '');
   const [color, setColor] = useState(goal?.color || COLOR_PALETTE[0]);
-  const [icon, setIcon] = useState(goal?.icon || ICON_PRESETS[0]);
+  const [icon, setIcon] = useState(goal?.icon || GOAL_ILLUSTRATION_KEYS[0]);
+  const [iconGroup, setIconGroup] = useState<IconFilterGroup>('all');
   const [notes, setNotes] = useState(goal?.notes ?? '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const visibleIcons =
+    iconGroup === 'all'
+      ? GOAL_ILLUSTRATION_KEYS
+      : GOAL_ILLUSTRATION_KEYS.filter((k) => GOAL_ILLUSTRATION_META[k].group === iconGroup);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -280,26 +273,85 @@ const SavingsGoalFormBody: React.FC<SavingsGoalFormBodyProps> = ({
         />
       </div>
 
-      {/* Icon Picker */}
+      {/* Icon Picker with Category Tabs & Compact Scroll Grid */}
       <div>
-        <span className="form-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
-          {bi('เลือกไอคอนเป้าหมาย', 'Goal Icon')}
-        </span>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.5rem',
+            marginBottom: '0.45rem',
+            flexWrap: 'wrap',
+          }}
+        >
+          <span className="form-label" style={{ margin: 0 }}>
+            {bi('เลือกไอคอนเป้าหมาย', 'Goal Icon')} ({visibleIcons.length})
+          </span>
+          <div
+            role="tablist"
+            aria-label={bi('หมวดหมู่ไอคอนเป้าหมาย', 'Goal icon categories')}
+            style={{
+              display: 'flex',
+              gap: '0.3rem',
+              overflowX: 'auto',
+              scrollbarWidth: 'none',
+            }}
+          >
+            {GOAL_ILLUSTRATION_GROUP_TABS.map((tab) => {
+              const isActive = iconGroup === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setIconGroup(tab.key)}
+                  style={{
+                    flexShrink: 0,
+                    padding: '0.2rem 0.58rem',
+                    borderRadius: '999px',
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    border: isActive
+                      ? `1.5px solid ${color}`
+                      : '1px solid var(--border-color)',
+                    backgroundColor: isActive
+                      ? `color-mix(in srgb, ${color} 15%, transparent)`
+                      : 'var(--bg-surface-2)',
+                    color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  {isEn ? tab.labelEn : tab.labelTh}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
             gap: '0.4rem',
+            maxHeight: '196px',
+            overflowY: 'auto',
+            paddingRight: '0.2rem',
           }}
         >
-          {ICON_PRESETS.map((ic) => {
+          {visibleIcons.map((ic) => {
             const isSelected = icon === ic;
+            const meta = GOAL_ILLUSTRATION_META[ic];
+            const label = isEn ? meta.labelEn : meta.labelTh;
             return (
               <button
                 key={ic}
                 type="button"
                 onClick={() => setIcon(ic)}
-                aria-label={bi(`เลือกไอคอน ${ic}`, `Select icon ${ic}`)}
+                title={label}
+                aria-label={bi(`เลือกไอคอน ${label}`, `Select icon ${label}`)}
+                aria-pressed={isSelected}
                 style={{
                   height: '46px',
                   borderRadius: 'var(--radius-md)',

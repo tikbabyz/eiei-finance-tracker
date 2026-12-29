@@ -18,6 +18,7 @@ import { CategoryRepository } from '../../src/services/storage/CategoryRepositor
 import { TransactionRepository } from '../../src/services/storage/TransactionRepository';
 import { WorkspaceSnapshotSchema } from '../../src/lib/db/syncSchema';
 import { STORAGE_KEYS } from '../../src/constants/storageKeys';
+import { MOCHI_STICKER_LIST, MOCHI_STICKER_META } from '../../src/components/planner/MochiStickers';
 
 describe('Mochi Planner Data Layer — PlannerJournalRepository', () => {
   beforeEach(() => {
@@ -26,7 +27,8 @@ describe('Mochi Planner Data Layer — PlannerJournalRepository', () => {
 
   it('should return default state when empty or corrupted in localStorage', () => {
     expect(PlannerJournalRepository.getState()).toEqual(DEFAULT_PLANNER_JOURNAL_STATE);
-    expect(MOCHI_STICKER_IDS).toHaveLength(34);
+    expect(MOCHI_STICKER_IDS).toHaveLength(64);
+    expect(MOCHI_STICKER_LIST).toHaveLength(64);
 
     // Corrupted JSON
     StorageService.setRawItem(STORAGE_KEYS.PLANNER_JOURNAL, '{not-valid-json');
@@ -1019,5 +1021,36 @@ describe('Mochi Planner — Backup v2 Round-Trip, Rollback & Cloud Sync Schema',
       },
     });
     expect(withInvalidPlaced.success).toBe(false);
+  });
+
+  it('should validate metadata and support placing stickers from all 5 new themed packs', () => {
+    for (const id of MOCHI_STICKER_IDS) {
+      expect(MochiStickerIdSchema.safeParse(id).success).toBe(true);
+      const meta = MOCHI_STICKER_META[id];
+      expect(meta).toBeDefined();
+      expect(meta.label.trim().length).toBeGreaterThan(0);
+      expect(meta.labelEn.trim().length).toBeGreaterThan(0);
+    }
+
+    const newPackSamples = [
+      'pet_cat',
+      'cafe_matcha',
+      'fin_payday',
+      'plan_washi_pink',
+      'fest_sakura',
+    ] as const;
+
+    for (const stickerId of newPackSamples) {
+      const res = PlannerJournalRepository.addPlacedSticker('2026-12-29', stickerId, {
+        x: 50,
+        y: 50,
+        scale: 1,
+        rotation: 0,
+      });
+      expect(res.success).toBe(true);
+    }
+
+    const placed = PlannerJournalRepository.getState().placedStickers['2026-12-29'] ?? [];
+    expect(placed.map((s) => s.stickerId)).toEqual([...newPackSamples]);
   });
 });

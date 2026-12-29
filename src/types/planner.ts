@@ -209,6 +209,41 @@ export const MOCHI_STICKER_IDS = [
   'xmas_snowflake',
   'xmas_candy_cane',
   'xmas_ornament',
+  // Cute Pets Pack (6)
+  'pet_cat',
+  'pet_bunny',
+  'pet_shiba',
+  'pet_duck',
+  'pet_panda',
+  'pet_frog',
+  // Cafe & Sweets Pack (7)
+  'cafe_matcha',
+  'cafe_croissant',
+  'cafe_donut',
+  'cafe_pudding',
+  'cafe_icecream',
+  'cafe_strawberry',
+  'cafe_ramen',
+  // Money & Shopping Pack (6)
+  'fin_payday',
+  'fin_shopping_bag',
+  'fin_parcel',
+  'fin_card',
+  'fin_paid_stamp',
+  'fin_money_bag',
+  // Planner & Mood Pack (6)
+  'plan_washi_pink',
+  'plan_washi_mint',
+  'plan_important',
+  'plan_good_day',
+  'plan_rainbow',
+  'plan_sun',
+  // Festivals Pack (5)
+  'fest_cake_bday',
+  'fest_firework',
+  'fest_valentine',
+  'fest_sakura',
+  'fest_pumpkin',
 ] as const;
 
 export const MochiStickerIdSchema = z.enum(MOCHI_STICKER_IDS);

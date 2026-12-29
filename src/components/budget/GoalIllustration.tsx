@@ -2,18 +2,23 @@
 
 import React from 'react';
 import { CategoryIcon } from '../ui/CategoryIcon';
+import {
+  EXTRA_GOAL_ILLUSTRATION_KEYS,
+  ExtraGoalIllustrationKey,
+  renderExtraGoalIllustrationSvg,
+} from './GoalIllustrationExtra';
 
-export const GOAL_ILLUSTRATION_KEYS = [
-  'Car',
-  'Laptop',
-  'GraduationCap',
-  'Home',
-  'Plane',
+const CORE_GOAL_ILLUSTRATION_KEYS = [
   'PiggyBank',
   'Shield',
+  'Home',
+  'Car',
+  'Plane',
+  'GraduationCap',
+  'Laptop',
   'Smartphone',
-  'Gift',
   'Heart',
+  'Gift',
   'Sparkles',
   'Wallet',
   'Landmark',
@@ -24,7 +29,72 @@ export const GOAL_ILLUSTRATION_KEYS = [
   'Calendar',
 ] as const;
 
+export const GOAL_ILLUSTRATION_KEYS = [
+  ...CORE_GOAL_ILLUSTRATION_KEYS,
+  ...EXTRA_GOAL_ILLUSTRATION_KEYS,
+] as const;
+
 export type GoalIllustrationKey = (typeof GOAL_ILLUSTRATION_KEYS)[number];
+export type GoalIllustrationGroup = 'finance' | 'travel' | 'fashion';
+
+export interface GoalIllustrationMeta {
+  key: GoalIllustrationKey;
+  labelTh: string;
+  labelEn: string;
+  group: GoalIllustrationGroup;
+}
+
+export const GOAL_ILLUSTRATION_GROUP_TABS: ReadonlyArray<{
+  key: 'all' | GoalIllustrationGroup;
+  labelTh: string;
+  labelEn: string;
+}> = [
+  { key: 'all', labelTh: 'ทั้งหมด', labelEn: 'All' },
+  { key: 'finance', labelTh: 'การเงิน & บ้าน', labelEn: 'Finance & Home' },
+  { key: 'travel', labelTh: 'เที่ยว & ชีวิต', labelEn: 'Travel & Life' },
+  { key: 'fashion', labelTh: 'แฟชั่น & ไอที', labelEn: 'Fashion & Tech' },
+];
+
+export const GOAL_ILLUSTRATION_META: Record<GoalIllustrationKey, GoalIllustrationMeta> = {
+  PiggyBank: { key: 'PiggyBank', labelTh: 'กระปุกออมสิน', labelEn: 'Piggy Bank', group: 'finance' },
+  Shield: { key: 'Shield', labelTh: 'กองทุนฉุกเฉิน', labelEn: 'Emergency Fund', group: 'finance' },
+  Home: { key: 'Home', labelTh: 'บ้าน / ที่อยู่อาศัย', labelEn: 'Home', group: 'finance' },
+  Sofa: { key: 'Sofa', labelTh: 'แต่งห้อง / เฟอร์นิเจอร์', labelEn: 'Home Decor', group: 'finance' },
+  GoldBar: { key: 'GoldBar', labelTh: 'ทองคำแท่ง', labelEn: 'Gold Bar', group: 'finance' },
+  CoinJar: { key: 'CoinJar', labelTh: 'กองทุน / เงินปันผล', labelEn: 'Investment Jar', group: 'finance' },
+  Wallet: { key: 'Wallet', labelTh: 'เงินสดสำรอง', labelEn: 'Cash Reserve', group: 'finance' },
+  Landmark: { key: 'Landmark', labelTh: 'เงินฝากธนาคาร', labelEn: 'Bank Savings', group: 'finance' },
+  TrendingUp: { key: 'TrendingUp', labelTh: 'พอร์ตลงทุน', labelEn: 'Portfolio', group: 'finance' },
+  Briefcase: { key: 'Briefcase', labelTh: 'ทุนธุรกิจ', labelEn: 'Business', group: 'finance' },
+  Car: { key: 'Car', labelTh: 'รถยนต์', labelEn: 'Car', group: 'travel' },
+  Motorcycle: { key: 'Motorcycle', labelTh: 'มอเตอร์ไซค์', labelEn: 'Scooter', group: 'travel' },
+  Plane: { key: 'Plane', labelTh: 'ตั๋วเครื่องบิน', labelEn: 'Flight', group: 'travel' },
+  Suitcase: { key: 'Suitcase', labelTh: 'กระเป๋าเดินทาง', labelEn: 'Suitcase', group: 'travel' },
+  Beach: { key: 'Beach', labelTh: 'ทริปทะเล', labelEn: 'Beach Trip', group: 'travel' },
+  Ticket: { key: 'Ticket', labelTh: 'คอนเสิร์ต / อีเวนต์', labelEn: 'Concert Ticket', group: 'travel' },
+  GraduationCap: { key: 'GraduationCap', labelTh: 'การศึกษา', labelEn: 'Education', group: 'travel' },
+  Pet: { key: 'Pet', labelTh: 'สัตว์เลี้ยง', labelEn: 'Pet Care', group: 'travel' },
+  Bike: { key: 'Bike', labelTh: 'จักรยาน / ฟิตเนส', labelEn: 'Fitness & Bike', group: 'travel' },
+  Coffee: { key: 'Coffee', labelTh: 'คาเฟ่ / ของอร่อย', labelEn: 'Cafe & Dining', group: 'travel' },
+  Baby: { key: 'Baby', labelTh: 'เพื่อลูกน้อย', labelEn: 'Baby & Family', group: 'travel' },
+  HeartPulse: { key: 'HeartPulse', labelTh: 'สุขภาพ / ประกัน', labelEn: 'Health', group: 'travel' },
+  Calendar: { key: 'Calendar', labelTh: 'เป้าหมายรายปี', labelEn: 'Annual Plan', group: 'travel' },
+  Heart: { key: 'Heart', labelTh: 'ความรัก / ครอบครัว', labelEn: 'Love & Family', group: 'travel' },
+  Handbag: { key: 'Handbag', labelTh: 'กระเป๋าแบรนด์เนม', labelEn: 'Designer Bag', group: 'fashion' },
+  Camera: { key: 'Camera', labelTh: 'กล้องถ่ายรูป', labelEn: 'Camera', group: 'fashion' },
+  Watch: { key: 'Watch', labelTh: 'นาฬิกา', labelEn: 'Watch', group: 'fashion' },
+  Gamepad: { key: 'Gamepad', labelTh: 'เกมคอนโซล', labelEn: 'Gaming', group: 'fashion' },
+  Beauty: { key: 'Beauty', labelTh: 'เครื่องสำอาง / สกินแคร์', labelEn: 'Beauty & Skincare', group: 'fashion' },
+  Ring: { key: 'Ring', labelTh: 'แหวน / งานแต่ง', labelEn: 'Wedding Ring', group: 'fashion' },
+  Diamond: { key: 'Diamond', labelTh: 'เพชร / ของสะสม', labelEn: 'Jewelry', group: 'fashion' },
+  Laptop: { key: 'Laptop', labelTh: 'คอมพิวเตอร์ / โน้ตบุ๊ก', labelEn: 'Laptop', group: 'fashion' },
+  Smartphone: { key: 'Smartphone', labelTh: 'สมาร์ทโฟน / แท็บเล็ต', labelEn: 'Smartphone', group: 'fashion' },
+  Headphones: { key: 'Headphones', labelTh: 'หูฟัง / เครื่องเสียง', labelEn: 'Headphones', group: 'fashion' },
+  Gift: { key: 'Gift', labelTh: 'ของขวัญ', labelEn: 'Gift', group: 'fashion' },
+  Sparkles: { key: 'Sparkles', labelTh: 'ความฝันพิเศษ', labelEn: 'Dream Wish', group: 'fashion' },
+};
+
+const EXTRA_KEY_SET: ReadonlySet<string> = new Set<string>(EXTRA_GOAL_ILLUSTRATION_KEYS);
 
 export function hasGoalIllustration(icon?: string): icon is GoalIllustrationKey {
   if (!icon) return false;
@@ -42,6 +112,10 @@ export interface GoalIllustrationProps {
 const STROKE = '#6e5868';
 
 function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React.ReactNode {
+  if (EXTRA_KEY_SET.has(icon)) {
+    return renderExtraGoalIllustrationSvg(icon as ExtraGoalIllustrationKey, accent);
+  }
+
   switch (icon) {
     case 'Car':
       return (
@@ -347,6 +421,9 @@ function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React
           <circle cx="32" cy="43" r="2.2" fill="#fde68a" />
         </svg>
       );
+
+    default:
+      return null;
   }
 }
 
