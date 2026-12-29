@@ -119,7 +119,7 @@ function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React
   switch (icon) {
     case 'Car':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           {/* Side mirrors */}
           <rect x="8" y="25" width="7" height="5" rx="2.5" fill="#e9b5c9" stroke={STROKE} strokeWidth="2.1" />
           <rect x="49" y="25" width="7" height="5" rx="2.5" fill="#e9b5c9" stroke={STROKE} strokeWidth="2.1" />
@@ -146,12 +146,12 @@ function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React
           <rect x="41" y="45" width="8" height="7" rx="2.5" fill="#8b7a8c" stroke={STROKE} strokeWidth="2" />
           {/* Ground line */}
           <line x1="9" y1="53" x2="55" y2="53" stroke={STROKE} strokeWidth="1.9" strokeLinecap="round" opacity="0.55" />
-        </svg>
+        </g>
       );
 
     case 'Laptop':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           {/* Outer monitor */}
           <rect x="10" y="12" width="44" height="32" rx="6" fill="#d9d5eb" stroke={STROKE} strokeWidth="2.2" />
           {/* Inner pastel blue screen */}
@@ -168,12 +168,12 @@ function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React
           {/* Stand */}
           <path d="M27 44L25 52H39L37 44H27Z" fill="#c7c2de" stroke={STROKE} strokeWidth="2" strokeLinejoin="round" />
           <line x1="18" y1="52.5" x2="46" y2="52.5" stroke={STROKE} strokeWidth="2.2" strokeLinecap="round" />
-        </svg>
+        </g>
       );
 
     case 'GraduationCap':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           {/* Base cap */}
           <path
             d="M19 29V42C19 45.5 25 48.5 32 48.5C39 48.5 45 45.5 45 42V29"
@@ -196,12 +196,12 @@ function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React
           {/* Tassel */}
           <path d="M32 23L49 28V41" stroke={STROKE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           <rect x="46.2" y="40" width="5.6" height="9" rx="2.8" fill={accent} stroke={STROKE} strokeWidth="1.8" />
-        </svg>
+        </g>
       );
 
     case 'Home':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           {/* House body */}
           <rect x="16" y="29" width="32" height="23" rx="4" fill="#fff7ee" stroke={STROKE} strokeWidth="2.2" />
           {/* Roof */}
@@ -224,12 +224,12 @@ function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React
           <circle cx="34.5" cy="44.5" r="1.2" fill={STROKE} />
           {/* Window */}
           <circle cx="32" cy="25" r="3.4" fill="#dfeefc" stroke={STROKE} strokeWidth="1.7" />
-        </svg>
+        </g>
       );
 
     case 'Plane':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           {/* Pastel clouds */}
           <ellipse cx="18" cy="46" rx="9" ry="4.5" fill="#dfeefc" stroke={STROKE} strokeWidth="1.7" />
           <ellipse cx="47" cy="48" rx="8" ry="4" fill="#dfeefc" stroke={STROKE} strokeWidth="1.7" />
@@ -243,12 +243,12 @@ function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React
           />
           <path d="M25 32L50 18" stroke="#ffffff" strokeWidth="1.9" strokeLinecap="round" opacity="0.8" />
           <circle cx="17" cy="20" r="2.2" fill="#fff3c4" stroke={STROKE} strokeWidth="1.5" />
-        </svg>
+        </g>
       );
 
     case 'PiggyBank':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           {/* Coin dropping */}
           <circle cx="33" cy="14" r="5" fill="#fde68a" stroke={STROKE} strokeWidth="1.9" />
           <path d="M33 11.8V16.2" stroke={STROKE} strokeWidth="1.5" strokeLinecap="round" />
@@ -268,12 +268,12 @@ function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React
           {/* Feet */}
           <rect x="22" y="48" width="5.5" height="5.5" rx="2" fill="#f7c6da" stroke={STROKE} strokeWidth="1.9" />
           <rect x="38" y="48" width="5.5" height="5.5" rx="2" fill="#f7c6da" stroke={STROKE} strokeWidth="1.9" />
-        </svg>
+        </g>
       );
 
     case 'Shield':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           <path
             d="M32 10L50 17V31C50 42.5 42.2 50.2 32 54C21.8 50.2 14 42.5 14 31V17L32 10Z"
             fill={accent}
@@ -287,32 +287,32 @@ function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React
             opacity="0.32"
           />
           <path d="M25 32.5L30 37.5L40 26.5" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        </g>
       );
 
     case 'Smartphone':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           <rect x="19" y="10" width="26" height="44" rx="6" fill="#d9d5eb" stroke={STROKE} strokeWidth="2.2" />
           <rect x="22.5" y="15" width="19" height="31" rx="3" fill="#dfeefc" stroke={STROKE} strokeWidth="1.7" />
           <path d="M28 29L31.5 32.5L37 26" stroke={accent} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
           <line x1="28.5" y1="49.5" x2="35.5" y2="49.5" stroke={STROKE} strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        </g>
       );
 
     case 'Gift':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           <rect x="15" y="27" width="34" height="24" rx="4" fill="#fdebf2" stroke={STROKE} strokeWidth="2.2" />
           <rect x="12" y="21" width="40" height="8" rx="3" fill={accent} stroke={STROKE} strokeWidth="2.2" />
           <rect x="29" y="21" width="6" height="30" fill="#fde68a" stroke={STROKE} strokeWidth="1.9" />
           <path d="M32 21C26 21 21 17 22 13C23 10 28 11 32 18C36 11 41 10 42 13C43 17 38 21 32 21Z" fill="#fde68a" stroke={STROKE} strokeWidth="2" strokeLinejoin="round" />
-        </svg>
+        </g>
       );
 
     case 'Heart':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           <path
             d="M32 51C32 51 12 39 12 24.5C12 17.6 17.4 13 23.5 13C27.4 13 30.4 15 32 18C33.6 15 36.6 13 40.5 13C46.6 13 52 17.6 52 24.5C52 39 32 51 32 51Z"
             fill={accent}
@@ -321,12 +321,12 @@ function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React
             strokeLinejoin="round"
           />
           <path d="M19 22.5C19.6 19.6 21.8 18 24.5 18" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" opacity="0.85" />
-        </svg>
+        </g>
       );
 
     case 'Sparkles':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           <path
             d="M32 10L36.8 25.2L52 30L36.8 34.8L32 50L27.2 34.8L12 30L27.2 25.2L32 10Z"
             fill="#fde68a"
@@ -335,54 +335,54 @@ function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React
             strokeLinejoin="round"
           />
           <path d="M48 12L49.6 16.4L54 18L49.6 19.6L48 24L46.4 19.6L42 18L46.4 16.4L48 12Z" fill={accent} stroke={STROKE} strokeWidth="1.6" strokeLinejoin="round" />
-        </svg>
+        </g>
       );
 
     case 'Wallet':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           <rect x="11" y="19" width="42" height="30" rx="7" fill={accent} stroke={STROKE} strokeWidth="2.2" />
           <path d="M16 19V15.5C16 13.6 17.6 12 19.5 12H44.5C46.4 12 48 13.6 48 15.5V19" fill="#fdebf2" stroke={STROKE} strokeWidth="2" />
           <rect x="38" y="29" width="16" height="10" rx="5" fill="#fff7ee" stroke={STROKE} strokeWidth="2" />
           <circle cx="44" cy="34" r="2.2" fill={STROKE} />
-        </svg>
+        </g>
       );
 
     case 'Landmark':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           <path d="M11 24L32 12L53 24H11Z" fill={accent} stroke={STROKE} strokeWidth="2.2" strokeLinejoin="round" />
           <rect x="16" y="24" width="6" height="21" rx="1.5" fill="#fff7ee" stroke={STROKE} strokeWidth="2" />
           <rect x="29" y="24" width="6" height="21" rx="1.5" fill="#fff7ee" stroke={STROKE} strokeWidth="2" />
           <rect x="42" y="24" width="6" height="21" rx="1.5" fill="#fff7ee" stroke={STROKE} strokeWidth="2" />
           <rect x="10" y="45" width="44" height="6" rx="3" fill="#d9d5eb" stroke={STROKE} strokeWidth="2.2" />
-        </svg>
+        </g>
       );
 
     case 'Briefcase':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           <path d="M24 21V16.5C24 14.6 25.6 13 27.5 13H36.5C38.4 13 40 14.6 40 16.5V21" stroke={STROKE} strokeWidth="2.2" />
           <rect x="11" y="21" width="42" height="29" rx="6" fill={accent} stroke={STROKE} strokeWidth="2.2" />
           <path d="M11 33H53" stroke={STROKE} strokeWidth="2" />
           <rect x="28" y="30" width="8" height="6" rx="2" fill="#fde68a" stroke={STROKE} strokeWidth="1.8" />
-        </svg>
+        </g>
       );
 
     case 'TrendingUp':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           <rect x="11" y="13" width="42" height="38" rx="7" fill="#fff7ee" stroke={STROKE} strokeWidth="2.2" />
           <rect x="18" y="35" width="6" height="10" rx="2" fill="#d9eefc" stroke={STROKE} strokeWidth="1.8" />
           <rect x="29" y="29" width="6" height="16" rx="2" fill="#d1f2dc" stroke={STROKE} strokeWidth="1.8" />
           <rect x="40" y="21" width="6" height="24" rx="2" fill={accent} stroke={STROKE} strokeWidth="1.8" />
           <path d="M18 28L28 22L36 25L46 16" stroke={STROKE} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        </g>
       );
 
     case 'Baby':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           <circle cx="32" cy="34" r="16" fill="#ffe9d6" stroke={STROKE} strokeWidth="2.2" />
           <path d="M30 18C30 14 34 13 36 16C34 17 32 18 32 19" stroke={STROKE} strokeWidth="2.1" strokeLinecap="round" />
           <circle cx="26.5" cy="33" r="1.8" fill={STROKE} />
@@ -390,12 +390,12 @@ function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React
           <ellipse cx="22.5" cy="37" rx="2.8" ry="1.6" fill={accent} opacity="0.65" />
           <ellipse cx="41.5" cy="37" rx="2.8" ry="1.6" fill={accent} opacity="0.65" />
           <circle cx="32" cy="40.5" r="3.2" fill={accent} stroke={STROKE} strokeWidth="1.8" />
-        </svg>
+        </g>
       );
 
     case 'HeartPulse':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           <path
             d="M32 51C32 51 12 39 12 24.5C12 17.6 17.4 13 23.5 13C27.4 13 30.4 15 32 18C33.6 15 36.6 13 40.5 13C46.6 13 52 17.6 52 24.5C52 39 32 51 32 51Z"
             fill="#d1f2dc"
@@ -404,12 +404,12 @@ function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React
             strokeLinejoin="round"
           />
           <path d="M18 31H25L28.5 23L33.5 38L37 31H46" stroke={accent} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        </g>
       );
 
     case 'Calendar':
       return (
-        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g>
           <rect x="12" y="17" width="40" height="34" rx="6" fill="#fff7ee" stroke={STROKE} strokeWidth="2.2" />
           <path d="M12 23C12 19.7 14.7 17 18 17H46C49.3 17 52 19.7 52 23V27H12V23Z" fill={accent} stroke={STROKE} strokeWidth="2.2" />
           <line x1="23" y1="12" x2="23" y2="20" stroke={STROKE} strokeWidth="2.4" strokeLinecap="round" />
@@ -419,7 +419,7 @@ function renderIllustrationSvg(icon: GoalIllustrationKey, accent: string): React
           <circle cx="40" cy="35" r="2.2" fill="#d9d5eb" />
           <circle cx="24" cy="43" r="2.2" fill="#d9d5eb" />
           <circle cx="32" cy="43" r="2.2" fill="#fde68a" />
-        </svg>
+        </g>
       );
 
     default:
@@ -438,17 +438,22 @@ export const GoalIllustration: React.FC<GoalIllustrationProps> = ({
   const iconSize = Math.round(size * 0.88);
 
   const content = hasGoalIllustration(icon) ? (
-    <span
+    <svg
+      width={iconSize}
+      height={iconSize}
+      viewBox="0 0 64 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
       style={{
         width: `${iconSize}px`,
         height: `${iconSize}px`,
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
+        display: 'block',
+        flexShrink: 0,
       }}
     >
       {renderIllustrationSvg(icon, accent)}
-    </span>
+    </svg>
   ) : (
     <CategoryIcon icon={icon} size={Math.round(size * 0.52)} color={accent} />
   );
