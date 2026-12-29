@@ -51,9 +51,17 @@ export const SavingsGoalsCarousel: React.FC<SavingsGoalsCarouselProps> = ({
 
   const isRowPanel = compactRowCard || embedded;
 
+  const totalSavingsWallet = round2(
+    savingsGoals.reduce((sum, g) => sum + Math.max(0, round2(g.currentAmount)), 0)
+  );
+  const totalSavingsTarget = round2(
+    savingsGoals.reduce((sum, g) => sum + Math.max(0, round2(g.targetAmount)), 0)
+  );
+  const totalSavingsPct = calculateGoalPercent(totalSavingsWallet, totalSavingsTarget);
+
   const content = (
     <>
-      {/* Header Row */}
+      {/* Header Row: Savings Wallet Total + Pinned Add Button */}
       <div
         style={{
           display: 'flex',
@@ -63,33 +71,44 @@ export const SavingsGoalsCarousel: React.FC<SavingsGoalsCarouselProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
-          <PiggyBank size={15} color="var(--accent-primary)" aria-hidden="true" />
-          <h2
-            style={{
-              fontSize: '0.88rem',
-              fontWeight: 700,
-              color: 'var(--text-primary)',
-              margin: 0,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {t('dashboard.savingsGoals')}
-          </h2>
-          {savingsGoals.length > 0 && (
-            <span
-              className="stat-number"
+          <PiggyBank size={15} color="var(--color-income)" aria-hidden="true" />
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.38rem', minWidth: 0, flexWrap: 'wrap' }}>
+            <h2
               style={{
-                fontSize: '0.68rem',
+                fontSize: '0.86rem',
                 fontWeight: 700,
-                padding: '0.06rem 0.44rem',
-                borderRadius: 'var(--radius-pill)',
-                backgroundColor: 'var(--accent-primary-soft)',
-                color: 'var(--accent-primary)',
+                color: 'var(--text-primary)',
+                margin: 0,
+                whiteSpace: 'nowrap',
               }}
             >
-              {savingsGoals.length}
+              {bi('กระเป๋าเงินออม', 'Savings Wallet')}
+            </h2>
+            <span
+              data-testid="savings-wallet-total"
+              className="stat-number"
+              style={{
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                padding: '0.08rem 0.48rem',
+                borderRadius: 'var(--radius-pill)',
+                backgroundColor: 'var(--color-income-bg)',
+                border: '1px solid var(--color-income-border)',
+                color: 'var(--color-income)',
+                whiteSpace: 'nowrap',
+              }}
+              title={
+                totalSavingsTarget > 0
+                  ? bi(
+                      `รวมออมแล้ว ${formatThb(totalSavingsWallet, isEn)} จากเป้า ${formatThb(totalSavingsTarget, isEn)} (${totalSavingsPct}%)`,
+                      `Saved ${formatThb(totalSavingsWallet, isEn)} of ${formatThb(totalSavingsTarget, isEn)} (${totalSavingsPct}%)`
+                    )
+                  : undefined
+              }
+            >
+              {maskCurrency(formatThb(totalSavingsWallet, isEn), isPrivacyMode)}
             </span>
-          )}
+          </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>

@@ -158,6 +158,13 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
     [transactions, books, activeBookId, selectedMonth]
   );
 
+  const totalSavingsWallet = useMemo(
+    () => round2(savingsGoals.reduce((sum, g) => sum + Math.max(0, round2(g.currentAmount)), 0)),
+    [savingsGoals]
+  );
+
+  const totalCombinedCash = round2(walletSnapshot.realCumulativeBalance + totalSavingsWallet);
+
   const displayedWalletBalance =
     balanceViewMode === 'cumulative'
       ? walletSnapshot.realCumulativeBalance
@@ -508,8 +515,33 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
           )}
         </div>
 
-        {/* Right: Privacy Eye Toggle + Health Score Pill */}
+        {/* Right: Total Combined Cash Pill (Spending + Savings) + Privacy Eye Toggle + Health Score Pill */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+          <span
+            data-testid="total-combined-cash-pill"
+            className="stat-number"
+            title={bi(
+              `กระเป๋าไว้ใช้ ${formatThb(walletSnapshot.realCumulativeBalance, isEn, 0)} + กระเป๋าเงินออม ${formatThb(totalSavingsWallet, isEn, 0)}`,
+              `Spending Wallet ${formatThb(walletSnapshot.realCumulativeBalance, isEn, 0)} + Savings Wallet ${formatThb(totalSavingsWallet, isEn, 0)}`
+            )}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.3rem',
+              padding: '0.26rem 0.65rem',
+              borderRadius: 'var(--radius-pill)',
+              backgroundColor: 'var(--surface-2)',
+              border: '1px solid var(--border-color)',
+              color: 'var(--text-primary)',
+              fontSize: '0.74rem',
+              fontWeight: 700,
+            }}
+          >
+            <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>
+              {bi('เงินสดรวม:', 'Total Cash:')}
+            </span>
+            <span>{maskCurrency(formatThb(totalCombinedCash, isEn, 0), isPrivacyMode)}</span>
+          </span>
           <button
             type="button"
             className="icon-btn"

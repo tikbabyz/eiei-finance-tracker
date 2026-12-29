@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, ChevronDown, ChevronUp, Target } from 'lucide-react';
+import { ChevronDown, ChevronUp, SlidersHorizontal, Target } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { useTranslation } from '../../i18n/useTranslation';
 import { BudgetRepository } from '../../services/storage/BudgetRepository';
+import { BudgetSettingModal } from '../budget/BudgetSettingModal';
 import { maskCurrency } from '../../utils/calculatorUtils';
 import {
   getCurrentMonthString,
@@ -32,11 +33,11 @@ export const CollapsibleBudgetStrip: React.FC<CollapsibleBudgetStripProps> = ({
     bookScopedTransactions,
     categories,
     isPrivacyMode,
-    setActiveTab,
   } = useFinance();
-  const { bi, isEn, t, formatShortMonth } = useTranslation();
+  const { bi, isEn, t, tCat, formatShortMonth } = useTranslation();
 
   const [isExpanded, setIsExpanded] = useState(!embedded);
+  const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
 
   const todayStr = getTodayDateString();
   const currentMonth = getCurrentMonthString();
@@ -74,65 +75,76 @@ export const CollapsibleBudgetStrip: React.FC<CollapsibleBudgetStripProps> = ({
     return round2(summary.totalRemaining / remainingDays);
   }, [remainingDays, summary.totalRemaining]);
 
-  const handleGoToBudget = () => {
+  const handleOpenBudgetModal = () => {
     SoundSynthesizer.playClickSound();
-    setActiveTab('advisor');
+    setIsBudgetModalOpen(true);
   };
 
   // Super-compact 1-line CTA when no budget is configured for selectedMonth
   if (summary.totalBudget <= 0) {
     return (
-      <section
-        className={embedded ? undefined : 'cpk-budget-strip'}
-        data-testid="collapsible-budget-strip"
-        style={
-          embedded
-            ? {
-                display: 'flex',
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '0.45rem',
-                paddingTop: '0.62rem',
-                borderTop: '1.5px dashed var(--border-subtle)',
-              }
-            : {
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '0.6rem',
-                borderStyle: 'dashed',
-              }
-        }
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.42rem', minWidth: 0 }}>
-          <Target size={14} color="var(--accent-primary)" style={{ flexShrink: 0 }} aria-hidden="true" />
-          <span style={{ fontSize: embedded ? '0.76rem' : '0.84rem', color: 'var(--text-secondary)' }}>
-            {bi(
-              `ยังไม่ได้ตั้งงบเดือนนี้ (${formatShortMonth(selectedMonth)})`,
-              `No budget set for ${formatShortMonth(selectedMonth)}`
-            )}
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={handleGoToBudget}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.22rem',
-            fontSize: embedded ? '0.75rem' : '0.82rem',
-            fontWeight: 700,
-            color: 'var(--accent-primary)',
-            whiteSpace: 'nowrap',
-          }}
+      <>
+        <section
+          className={embedded ? undefined : 'cpk-budget-strip'}
+          data-testid="collapsible-budget-strip"
+          style={
+            embedded
+              ? {
+                  display: 'flex',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '0.45rem',
+                  paddingTop: '0.62rem',
+                  borderTop: '1.5px dashed var(--border-subtle)',
+                }
+              : {
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '0.6rem',
+                  borderStyle: 'dashed',
+                }
+          }
         >
-          <span>{t('dashboard.setBudget')}</span>
-          <ArrowRight size={13} aria-hidden="true" />
-        </button>
-      </section>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.42rem', minWidth: 0 }}>
+            <Target size={14} color="var(--accent-primary)" style={{ flexShrink: 0 }} aria-hidden="true" />
+            <span style={{ fontSize: embedded ? '0.76rem' : '0.84rem', color: 'var(--text-secondary)' }}>
+              {bi(
+                `ยังไม่ได้ตั้งงบเดือนนี้ (${formatShortMonth(selectedMonth)})`,
+                `No budget set for ${formatShortMonth(selectedMonth)}`
+              )}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleOpenBudgetModal}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.24rem',
+              padding: '0.18rem 0.54rem',
+              borderRadius: 'var(--radius-pill)',
+              backgroundColor: 'var(--accent-primary-soft)',
+              border: '1px solid var(--accent-primary-border)',
+              fontSize: embedded ? '0.73rem' : '0.8rem',
+              fontWeight: 700,
+              color: 'var(--accent-primary)',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <SlidersHorizontal size={11} aria-hidden="true" />
+            <span>{t('dashboard.setBudget')}</span>
+          </button>
+        </section>
+        <BudgetSettingModal
+          isOpen={isBudgetModalOpen}
+          onClose={() => setIsBudgetModalOpen(false)}
+          targetMonth={selectedMonth}
+        />
+      </>
     );
   }
 
@@ -232,18 +244,18 @@ export const CollapsibleBudgetStrip: React.FC<CollapsibleBudgetStripProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.42rem' }}>
           <button
             type="button"
-            onClick={handleGoToBudget}
+            onClick={handleOpenBudgetModal}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.2rem',
+              gap: '0.22rem',
               fontSize: '0.74rem',
               fontWeight: 600,
               color: 'var(--accent-primary)',
             }}
           >
+            <SlidersHorizontal size={11} aria-hidden="true" />
             <span>{bi('ตั้งค่างบ', 'Edit')}</span>
-            <ArrowRight size={12} aria-hidden="true" />
           </button>
 
           <button
@@ -365,8 +377,69 @@ export const CollapsibleBudgetStrip: React.FC<CollapsibleBudgetStripProps> = ({
               {maskCurrency(formatThb(Math.abs(summary.totalRemaining), isEn), isPrivacyMode)}
             </strong>
           </span>
+
+          {/* Top 3 Category Ceilings Preview when expanded */}
+          {summary.categories.length > 0 && (
+            <div
+              style={{
+                width: '100%',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+                gap: '0.35rem',
+                marginTop: '0.25rem',
+              }}
+            >
+              {[...summary.categories]
+                .sort((a, b) => b.percentage - a.percentage)
+                .slice(0, 3)
+                .map((cat) => {
+                  const catColor =
+                    cat.status === 'danger'
+                      ? 'var(--color-expense)'
+                      : cat.status === 'warning'
+                        ? 'var(--color-warning)'
+                        : 'var(--color-income)';
+                  return (
+                    <div
+                      key={cat.categoryId}
+                      style={{
+                        padding: '0.28rem 0.48rem',
+                        borderRadius: '8px',
+                        backgroundColor: 'var(--surface-2)',
+                        border: '1px solid var(--border-subtle)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.3rem',
+                        fontSize: '0.67rem',
+                      }}
+                    >
+                      <span
+                        style={{
+                          color: 'var(--text-secondary)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {tCat({ id: cat.categoryId, name: cat.categoryName })}
+                      </span>
+                      <strong className="stat-number" style={{ color: catColor, flexShrink: 0 }}>
+                        {cat.percentage}%
+                      </strong>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
         </div>
       )}
+
+      <BudgetSettingModal
+        isOpen={isBudgetModalOpen}
+        onClose={() => setIsBudgetModalOpen(false)}
+        targetMonth={selectedMonth}
+      />
     </section>
   );
 };
