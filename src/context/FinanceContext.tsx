@@ -1750,38 +1750,46 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     async (taskId: string, categoryId?: string): Promise<boolean> => {
       const task = PlannerTaskRepository.getById(taskId);
       if (!task) {
-        addToast('ไม่พบแผนงานที่ต้องการบันทึกรายจ่าย', 'error');
+        addToast('ไม่พบแผนงานที่ต้องการบันทึกธุรกรรม', 'error');
         return false;
       }
 
+      const isIncomeTask = task.flowType === 'income';
+      const flowLabel = isIncomeTask ? 'รายรับ' : 'รายจ่าย';
+
       if (task.linkedTransactionId) {
-        addToast('แผนงานนี้บันทึกรายจ่ายเรียบร้อยแล้ว', 'info');
+        addToast(`แผนงานนี้บันทึก${flowLabel}เรียบร้อยแล้ว`, 'info');
         return false;
       }
 
       if (!task.estimatedCost || task.estimatedCost <= 0) {
-        addToast('กรุณาระบุค่าใช้จ่ายประมาณการมากกว่า 0 บาทก่อนบันทึก', 'warning', 4500);
+        addToast(`กรุณาระบุจำนวนเงิน${flowLabel}มากกว่า 0 บาทก่อนบันทึก`, 'warning', 4500);
         return false;
       }
 
       const allCategories = CategoryRepository.getAll();
-      const resolvedCategoryId =
-        categoryId ||
-        task.linkedCategoryId ||
-        allCategories.find((c) => c.id === 'cat-exp-misc')?.id ||
-        allCategories.find((c) => c.type === 'expense')?.id;
+      const resolvedCategoryId = isIncomeTask
+        ? categoryId ||
+          task.linkedCategoryId ||
+          allCategories.find((c) => c.id === 'cat-inc-other')?.id ||
+          allCategories.find((c) => c.type === 'income')?.id
+        : categoryId ||
+          task.linkedCategoryId ||
+          allCategories.find((c) => c.id === 'cat-exp-misc')?.id ||
+          allCategories.find((c) => c.type === 'expense')?.id;
 
       if (!resolvedCategoryId) {
-        addToast('ไม่พบหมวดหมู่รายจ่ายสำหรับบันทึกธุรกรรม', 'error');
+        addToast(`ไม่พบหมวดหมู่${flowLabel}สำหรับบันทึกธุรกรรม`, 'error');
         return false;
       }
 
       const txResult = TransactionRepository.create({
-        type: 'expense',
+        type: isIncomeTask ? 'income' : 'expense',
         amount: round2(task.estimatedCost),
         date: task.date || getTodayDateString(),
         categoryId: resolvedCategoryId,
         description: task.title,
+        bookId: activeBookId !== 'all' ? activeBookId : DEFAULT_BOOK_ID,
       });
 
       if (!txResult.success) {
@@ -1793,13 +1801,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       setTransactions(TransactionRepository.getAll());
       setPlannerTasks(PlannerTaskRepository.getAll());
       addToast(
-        `บันทึกรายจ่าย "${task.title}" ฿${task.estimatedCost.toLocaleString()} และทำเครื่องหมายเสร็จแล้ว`,
+        `บันทึก${flowLabel} "${task.title}" ${isIncomeTask ? '+' : '-'}฿${task.estimatedCost.toLocaleString()} และทำเครื่องหมายเสร็จแล้ว`,
         'success'
       );
       scheduleCloudPush();
       return true;
     },
-    [addToast, scheduleCloudPush]
+    [activeBookId, addToast, scheduleCloudPush]
   );
 
   // 13b. Mochi Planner Journal & Sticker Actions

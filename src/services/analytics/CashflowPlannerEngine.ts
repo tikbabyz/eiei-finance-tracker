@@ -293,6 +293,7 @@ export class CashflowPlannerEngine {
     );
     const taskItems: PlannedCashflowItem[] = monthTasks.map((task) => {
       const estimatedCost = round2(task.estimatedCost ?? 0);
+      const isIncomeTask = task.flowType === 'income';
       const linkedCat = task.linkedCategoryId ? categoryMap.get(task.linkedCategoryId) : undefined;
       const status: PlannedItemStatus = task.isCompleted
         ? 'completed'
@@ -306,13 +307,13 @@ export class CashflowPlannerEngine {
         date: task.date,
         time: task.time,
         amount: estimatedCost,
-        direction: estimatedCost > 0 ? 'outflow' : 'neutral',
+        direction: estimatedCost > 0 ? (isIncomeTask ? 'inflow' : 'outflow') : 'neutral',
         status,
         categoryId: task.linkedCategoryId,
         categoryName: linkedCat?.name,
         lifeCategory: task.lifeCategory,
         priority: task.priority,
-        color: linkedCat?.color ?? '#6366f1',
+        color: linkedCat?.color ?? (isIncomeTask ? '#10b981' : '#6366f1'),
         icon: linkedCat?.icon ?? 'CalendarCheck2',
         notes: task.notes,
         linkedTransactionId: task.linkedTransactionId,
@@ -371,7 +372,11 @@ export class CashflowPlannerEngine {
           if (item.status === 'completed') {
             completedTaskCount += 1;
           } else if (!item.linkedTransactionId && item.amount > 0) {
-            plannedOutflow += item.amount;
+            if (item.direction === 'inflow') {
+              plannedInflow += item.amount;
+            } else {
+              plannedOutflow += item.amount;
+            }
           }
         }
       }
@@ -429,13 +434,32 @@ export class CashflowPlannerEngine {
     );
     const upcomingPlannedTaskCosts = round2(
       taskItems
-        .filter((item) => item.status !== 'completed' && !item.linkedTransactionId)
+        .filter(
+          (item) =>
+            item.status !== 'completed' &&
+            !item.linkedTransactionId &&
+            item.direction === 'outflow'
+        )
+        .reduce((sum, item) => sum + item.amount, 0)
+    );
+    const upcomingPlannedTaskIncome = round2(
+      taskItems
+        .filter(
+          (item) =>
+            item.status !== 'completed' &&
+            !item.linkedTransactionId &&
+            item.direction === 'inflow'
+        )
         .reduce((sum, item) => sum + item.amount, 0)
     );
 
     const baseSalary = Math.max(0, round2(input.salaryPlan?.baseSalary ?? 0));
     const expectedIncome = round2(
-      Math.max(actualIncomeToDate, actualIncomeToDate + unpaidRecurringIncome, baseSalary)
+      Math.max(
+        actualIncomeToDate,
+        actualIncomeToDate + unpaidRecurringIncome + upcomingPlannedTaskIncome,
+        baseSalary
+      )
     );
     const expectedRemainingIncome = round2(Math.max(0, expectedIncome - actualIncomeToDate));
 

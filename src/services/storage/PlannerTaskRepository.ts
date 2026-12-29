@@ -75,6 +75,7 @@ export class PlannerTaskRepository {
       lifeCategory: data.lifeCategory,
       priority: data.priority,
       isCompleted: data.isCompleted,
+      ...(data.flowType ? { flowType: data.flowType } : {}),
       estimatedCost: data.estimatedCost !== undefined ? round2(data.estimatedCost) : undefined,
       linkedCategoryId: data.linkedCategoryId,
       linkedTransactionId: data.linkedTransactionId,
@@ -146,6 +147,12 @@ export class PlannerTaskRepository {
       lifeCategory: data.lifeCategory !== undefined ? data.lifeCategory : current.lifeCategory,
       priority: data.priority !== undefined ? data.priority : current.priority,
       isCompleted: data.isCompleted !== undefined ? data.isCompleted : current.isCompleted,
+      flowType:
+        data.flowType === null
+          ? undefined
+          : data.flowType !== undefined
+            ? data.flowType
+            : current.flowType,
       estimatedCost:
         data.estimatedCost === null
           ? undefined

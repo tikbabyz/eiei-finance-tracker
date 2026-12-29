@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { PlannerTaskRepository } from '../../src/services/storage/PlannerTaskRepository';
 import { StorageService } from '../../src/services/storage/StorageService';
+import { CashflowPlannerEngine } from '../../src/services/analytics/CashflowPlannerEngine';
 
 describe('PlannerTaskRepository', () => {
   beforeEach(() => {
@@ -131,5 +132,38 @@ describe('PlannerTaskRepository', () => {
         estimatedCost: -100,
       }).success
     ).toBe(false);
+  });
+
+  it('should persist planned income tasks (flowType = income) and surface them as plannedInflow in CashflowPlannerEngine', () => {
+    const incomeRes = PlannerTaskRepository.create({
+      title: 'ลูกค้าโอนค่าจ้างฟรีแลนซ์',
+      date: '2026-12-20',
+      lifeCategory: 'work',
+      priority: 'high',
+      flowType: 'income',
+      estimatedCost: 5500,
+      linkedCategoryId: 'cat-inc-business',
+    });
+
+    expect(incomeRes.success).toBe(true);
+    if (!incomeRes.success) return;
+    expect(incomeRes.data.flowType).toBe('income');
+    expect(incomeRes.data.estimatedCost).toBe(5500);
+
+    const cal = CashflowPlannerEngine.buildMonthlyCashflowCalendar('2026-12', {
+      transactions: [],
+      recurringTransactions: [],
+      debts: [],
+      plannerTasks: PlannerTaskRepository.getAll(),
+      todayStr: '2026-12-15',
+    });
+
+    const day20 = cal.days[19];
+    expect(day20.plannedInflow).toBe(5500);
+    expect(day20.plannedOutflow).toBe(0);
+    const taskItem = cal.items.find((i) => i.sourceId === incomeRes.data.id);
+    expect(taskItem?.direction).toBe('inflow');
+    expect(cal.safeToSpend.upcomingPlannedTaskCosts).toBe(0);
+    expect(cal.safeToSpend.expectedRemainingIncome).toBe(5500);
   });
 });

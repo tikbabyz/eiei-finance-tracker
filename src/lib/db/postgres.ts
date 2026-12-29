@@ -159,6 +159,7 @@ const SCHEMA_STATEMENTS: readonly string[] = [
     life_category TEXT NOT NULL,
     priority TEXT NOT NULL,
     is_completed BOOLEAN NOT NULL DEFAULT FALSE,
+    flow_type TEXT,
     estimated_cost NUMERIC(14, 2),
     linked_category_id TEXT,
     linked_transaction_id TEXT,
@@ -166,6 +167,7 @@ const SCHEMA_STATEMENTS: readonly string[] = [
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
+  `ALTER TABLE cpk_planner_tasks ADD COLUMN IF NOT EXISTS flow_type TEXT`,
   `CREATE INDEX IF NOT EXISTS idx_cpk_planner_tasks_date
     ON cpk_planner_tasks (date)`,
   `CREATE TABLE IF NOT EXISTS cpk_recurring_transactions (
@@ -398,6 +400,7 @@ interface RawPlannerTaskRow {
   life_category: string;
   priority: string;
   is_completed: boolean;
+  flow_type: string | null;
   estimated_cost: string | number | null;
   linked_category_id: string | null;
   linked_transaction_id: string | null;
@@ -560,7 +563,7 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
         'SELECT id, name, debt_type, provider, payment_mode, monthly_schedule, total_amount, remaining_balance, interest_rate_apr, monthly_payment, due_day_of_month, remaining_months, total_months, is_zero_percent, is_active, notes, credit_limit, statement_day, min_payment_pct, min_payment_floor, last_payment_date, payment_history, drawdown_history, created_at, updated_at FROM cpk_debts ORDER BY is_active DESC, created_at ASC, id ASC'
       ),
       client.query<RawPlannerTaskRow>(
-        'SELECT id, title, date, time, life_category, priority, is_completed, estimated_cost, linked_category_id, linked_transaction_id, notes, created_at, updated_at FROM cpk_planner_tasks ORDER BY date ASC, time ASC NULLS LAST, created_at ASC, id ASC'
+        'SELECT id, title, date, time, life_category, priority, is_completed, flow_type, estimated_cost, linked_category_id, linked_transaction_id, notes, created_at, updated_at FROM cpk_planner_tasks ORDER BY date ASC, time ASC NULLS LAST, created_at ASC, id ASC'
       ),
       client.query<RawRecurringRow>(
         'SELECT id, name, type, amount, category_id, frequency, day_of_month, day_of_week, month_of_year, start_date, end_date, last_processed_date, is_active, created_at, updated_at FROM cpk_recurring_transactions ORDER BY created_at ASC, id ASC'
@@ -675,6 +678,9 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
         lifeCategory: parsedLife.success ? parsedLife.data : 'other',
         priority: parsedPriority.success ? parsedPriority.data : 'medium',
         isCompleted: Boolean(row.is_completed),
+        ...(row.flow_type === 'income' || row.flow_type === 'expense'
+          ? { flowType: row.flow_type }
+          : {}),
         ...(row.estimated_cost !== null ? { estimatedCost: Number(row.estimated_cost) } : {}),
         ...(row.linked_category_id ? { linkedCategoryId: row.linked_category_id } : {}),
         ...(row.linked_transaction_id ? { linkedTransactionId: row.linked_transaction_id } : {}),
@@ -984,6 +990,7 @@ export async function writeWorkspaceToDb(data: WorkspaceSnapshot): Promise<Works
         'life_category',
         'priority',
         'is_completed',
+        'flow_type',
         'estimated_cost',
         'linked_category_id',
         'linked_transaction_id',
@@ -999,6 +1006,7 @@ export async function writeWorkspaceToDb(data: WorkspaceSnapshot): Promise<Works
         p.lifeCategory,
         p.priority,
         p.isCompleted,
+        p.flowType ?? null,
         p.estimatedCost ?? null,
         p.linkedCategoryId ?? null,
         p.linkedTransactionId ?? null,

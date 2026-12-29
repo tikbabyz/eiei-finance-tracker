@@ -27,6 +27,7 @@ import {
   MAX_PLACED_STICKERS_PER_DAY,
   MochiStickerId,
   PlannerTask,
+  PlannerTaskFlowType,
   TaskPriority,
 } from '../../types/planner';
 import {
@@ -140,6 +141,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
   const [quickTime, setQuickTime] = useState('');
   const [quickCategory, setQuickCategory] = useState<LifeCategory>('personal');
   const [quickPriority, setQuickPriority] = useState<TaskPriority>('medium');
+  const [quickFlowType, setQuickFlowType] = useState<PlannerTaskFlowType>('expense');
   const [quickCost, setQuickCost] = useState('');
   const [isQuickAdding, setIsQuickAdding] = useState(false);
 
@@ -217,7 +219,16 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
   const plannedEstimatedCost = useMemo(() => {
     return round2(
       scopedTasks.reduce((sum, task) => {
-        if (!task.estimatedCost || task.estimatedCost <= 0) return sum;
+        if (!task.estimatedCost || task.estimatedCost <= 0 || task.flowType === 'income') return sum;
+        return sum + task.estimatedCost;
+      }, 0)
+    );
+  }, [scopedTasks]);
+
+  const plannedEstimatedIncome = useMemo(() => {
+    return round2(
+      scopedTasks.reduce((sum, task) => {
+        if (!task.estimatedCost || task.estimatedCost <= 0 || task.flowType !== 'income') return sum;
         return sum + task.estimatedCost;
       }, 0)
     );
@@ -323,6 +334,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
         lifeCategory: quickCategory,
         priority: quickPriority,
         isCompleted: false,
+        flowType: validCost !== undefined ? quickFlowType : undefined,
         estimatedCost: validCost,
       });
       if (ok) {
@@ -468,12 +480,16 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
 
               {hasCost && (
                 <span
-                  className={`mochi-pill ${isLinked ? 'mochi-pill-mint' : 'mochi-pill-butter'}`}
+                  className={`mochi-pill ${
+                    task.flowType === 'income' || isLinked ? 'mochi-pill-mint' : 'mochi-pill-butter'
+                  }`}
                   style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
                   <Wallet size={10} />
                   <span>
-                    {bi('คาดใช้', 'Est.')} ฿{(task.estimatedCost ?? 0).toLocaleString('th-TH')}
+                    {task.flowType === 'income'
+                      ? `${bi('คาดรับ', 'Est. In')} +฿${(task.estimatedCost ?? 0).toLocaleString('th-TH')}`
+                      : `${bi('คาดใช้', 'Est.')} -฿${(task.estimatedCost ?? 0).toLocaleString('th-TH')}`}
                   </span>
                 </span>
               )}
@@ -481,7 +497,11 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               {isLinked && (
                 <span className="mochi-pill mochi-pill-mint">
                   <CheckCircle2 size={11} />
-                  <span>{bi('บันทึกรายจ่ายแล้ว', 'Expense logged')}</span>
+                  <span>
+                    {task.flowType === 'income'
+                      ? bi('บันทึกรายรับแล้ว', 'Income logged')
+                      : bi('บันทึกรายจ่ายแล้ว', 'Expense logged')}
+                  </span>
                 </span>
               )}
             </div>
@@ -516,17 +536,28 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
             <button
               type="button"
               className="mochi-btn mochi-btn-soft mochi-btn-sm"
+              style={
+                task.flowType === 'income'
+                  ? {
+                      backgroundColor: 'var(--mochi-income-bg)',
+                      color: 'var(--mochi-income)',
+                      borderColor: 'var(--mochi-mint)',
+                    }
+                  : undefined
+              }
               onClick={() => void handleLogExpense(task)}
               disabled={isBusy}
-              title={bi(
-                'บันทึกรายจ่ายนี้ลงในรายการธุรกรรมทันที',
-                'Log this expense to transactions now'
-              )}
+              title={
+                task.flowType === 'income'
+                  ? bi('บันทึกรายรับนี้ลงในรายการธุรกรรมทันที', 'Log this income to transactions now')
+                  : bi('บันทึกรายจ่ายนี้ลงในรายการธุรกรรมทันที', 'Log this expense to transactions now')
+              }
             >
               <Receipt size={13} />
               <span>
-                {bi('ลงรายจ่าย', 'Log Expense')} ฿
-                {(task.estimatedCost ?? 0).toLocaleString('th-TH')}
+                {task.flowType === 'income'
+                  ? `${bi('ลงรายรับ', 'Log Income')} +฿${(task.estimatedCost ?? 0).toLocaleString('th-TH')}`
+                  : `${bi('ลงรายจ่าย', 'Log Expense')} ฿${(task.estimatedCost ?? 0).toLocaleString('th-TH')}`}
               </span>
             </button>
           )}
@@ -826,31 +857,70 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
                   })}
                 </div>
 
-                <div style={{ position: 'relative', width: '142px' }}>
-                  <span
-                    style={{
-                      position: 'absolute',
-                      left: '0.6rem',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      fontSize: '0.8rem',
-                      color: 'var(--mochi-ink-muted)',
-                      pointerEvents: 'none',
-                    }}
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.28rem' }}>
+                  <button
+                    type="button"
+                    data-testid="daily-quick-flow-toggle"
+                    onClick={() =>
+                      setQuickFlowType((prev) => (prev === 'expense' ? 'income' : 'expense'))
+                    }
+                    className="mochi-btn mochi-btn-sm"
+                    style={
+                      quickFlowType === 'income'
+                        ? {
+                            backgroundColor: 'var(--mochi-income-bg)',
+                            color: 'var(--mochi-income)',
+                            borderColor: 'var(--mochi-mint)',
+                            fontWeight: 700,
+                          }
+                        : {
+                            backgroundColor: 'var(--mochi-expense-bg)',
+                            color: 'var(--mochi-expense)',
+                            fontWeight: 700,
+                          }
+                    }
+                    title={bi('สลับประเภทเงินของแผนงาน (รายจ่าย / รายรับ)', 'Toggle expense or income')}
                   >
-                    ฿
-                  </span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    placeholder={bi('คาดใช้ (บาท)', 'Est. cost')}
-                    aria-label={t('planner.estimatedCost')}
-                    value={quickCost}
-                    onChange={(e) => setQuickCost(e.target.value)}
-                    className="mochi-input stat-number"
-                    style={{ padding: '0.34rem 0.55rem 0.34rem 1.45rem', fontSize: '0.8rem' }}
-                  />
+                    {quickFlowType === 'income' ? bi('+ รับ', '+ In') : bi('- จ่าย', '- Out')}
+                  </button>
+
+                  <div style={{ position: 'relative', width: '132px' }}>
+                    <span
+                      style={{
+                        position: 'absolute',
+                        left: '0.6rem',
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        fontSize: '0.8rem',
+                        color:
+                          quickFlowType === 'income'
+                            ? 'var(--mochi-income)'
+                            : 'var(--mochi-ink-muted)',
+                        pointerEvents: 'none',
+                      }}
+                    >
+                      ฿
+                    </span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder={
+                        quickFlowType === 'income'
+                          ? bi('คาดรับ (บาท)', 'Est. income')
+                          : bi('คาดใช้ (บาท)', 'Est. cost')
+                      }
+                      aria-label={
+                        quickFlowType === 'income'
+                          ? bi('รายรับคาดการณ์', 'Expected income')
+                          : t('planner.estimatedCost')
+                      }
+                      value={quickCost}
+                      onChange={(e) => setQuickCost(e.target.value)}
+                      className="mochi-input stat-number"
+                      style={{ padding: '0.34rem 0.55rem 0.34rem 1.45rem', fontSize: '0.8rem' }}
+                    />
+                  </div>
                 </div>
               </div>
             </form>
@@ -960,20 +1030,35 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
 
               <div className="mochi-daily-stat-card">
                 <span style={{ fontSize: '0.7rem', color: 'var(--mochi-ink-muted)' }}>
-                  {scopeMode === 'week'
-                    ? bi('แผน 7 วันคาดใช้', '7-Day Est. Cost')
-                    : bi('แผนวันนี้คาดใช้', 'Planned Est. Cost')}
+                  {plannedEstimatedIncome > 0 && plannedEstimatedCost === 0
+                    ? bi('แผนคาดรับ', 'Planned Income')
+                    : scopeMode === 'week'
+                      ? bi('แผน 7 วันคาดใช้', '7-Day Est. Cost')
+                      : bi('แผนวันนี้คาดใช้', 'Planned Est. Cost')}
                 </span>
                 <strong
                   className="stat-number"
                   style={{
-                    fontSize: '1.08rem',
+                    fontSize: '1.04rem',
                     fontWeight: 800,
-                    color: 'var(--mochi-ink-strong)',
+                    color:
+                      plannedEstimatedIncome > 0 && plannedEstimatedCost === 0
+                        ? 'var(--mochi-income)'
+                        : 'var(--mochi-ink-strong)',
                   }}
                 >
-                  ฿{plannedEstimatedCost.toLocaleString('th-TH')}
+                  {plannedEstimatedIncome > 0 && plannedEstimatedCost === 0
+                    ? `+฿${plannedEstimatedIncome.toLocaleString('th-TH')}`
+                    : `฿${plannedEstimatedCost.toLocaleString('th-TH')}`}
                 </strong>
+                {plannedEstimatedIncome > 0 && plannedEstimatedCost > 0 && (
+                  <span
+                    className="stat-number"
+                    style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--mochi-income)' }}
+                  >
+                    {bi('คาดรับ', 'In')} +฿{plannedEstimatedIncome.toLocaleString('th-TH')}
+                  </span>
+                )}
               </div>
             </div>
 

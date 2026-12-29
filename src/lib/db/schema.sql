@@ -113,6 +113,7 @@ CREATE TABLE IF NOT EXISTS cpk_planner_tasks (
   life_category TEXT NOT NULL,
   priority TEXT NOT NULL,
   is_completed BOOLEAN NOT NULL DEFAULT FALSE,
+  flow_type TEXT,
   estimated_cost NUMERIC(14, 2),
   linked_category_id TEXT,
   linked_transaction_id TEXT,
@@ -120,6 +121,8 @@ CREATE TABLE IF NOT EXISTS cpk_planner_tasks (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+ALTER TABLE cpk_planner_tasks ADD COLUMN IF NOT EXISTS flow_type TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_cpk_planner_tasks_date
   ON cpk_planner_tasks (date);

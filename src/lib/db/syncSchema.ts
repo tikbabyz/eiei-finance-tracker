@@ -167,6 +167,7 @@ export const SyncPlannerTaskSchema = z.object({
   lifeCategory: SyncLifeCategorySchema,
   priority: SyncTaskPrioritySchema,
   isCompleted: z.boolean(),
+  flowType: SyncTransactionTypeSchema.optional(),
   estimatedCost: z.number().finite().nonnegative().max(999999999.99).optional(),
   linkedCategoryId: z.string().min(1).max(128).optional(),
   linkedTransactionId: z.string().min(1).max(128).optional(),

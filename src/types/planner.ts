@@ -15,6 +15,9 @@ export type LifeCategory = z.infer<typeof LifeCategorySchema>;
 export const TaskPrioritySchema = z.enum(['high', 'medium', 'low']);
 export type TaskPriority = z.infer<typeof TaskPrioritySchema>;
 
+export const PlannerTaskFlowTypeSchema = z.enum(['expense', 'income']);
+export type PlannerTaskFlowType = z.infer<typeof PlannerTaskFlowTypeSchema>;
+
 const CalendarDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'รูปแบบวันที่ต้องเป็น YYYY-MM-DD')
@@ -36,6 +39,7 @@ export const PlannerTaskSchema = z.object({
   lifeCategory: LifeCategorySchema.default('personal'),
   priority: TaskPrioritySchema.default('medium'),
   isCompleted: z.boolean().default(false),
+  flowType: PlannerTaskFlowTypeSchema.optional(),
   estimatedCost: z.number().nonnegative('ค่าใช้จ่ายประมาณการต้องไม่ติดลบ').max(999999999.99).optional(),
   linkedCategoryId: z.string().min(1).optional(),
   linkedTransactionId: z.string().min(1).optional(),
@@ -57,6 +61,7 @@ const PlannerTaskFieldsBaseSchema = z.object({
   lifeCategory: LifeCategorySchema,
   priority: TaskPrioritySchema,
   isCompleted: z.boolean(),
+  flowType: PlannerTaskFlowTypeSchema.optional(),
   estimatedCost: z.number().nonnegative('ค่าใช้จ่ายประมาณการต้องไม่ติดลบ').max(999999999.99).optional(),
   linkedCategoryId: z.string().min(1).optional(),
   linkedTransactionId: z.string().min(1).optional(),
@@ -73,6 +78,7 @@ export type CreatePlannerTaskDTO = z.input<typeof CreatePlannerTaskDTOSchema>;
 
 export const UpdatePlannerTaskDTOSchema = PlannerTaskFieldsBaseSchema.partial().extend({
   time: TimeStringSchema.nullable().optional(),
+  flowType: PlannerTaskFlowTypeSchema.nullable().optional(),
   estimatedCost: z.number().nonnegative().max(999999999.99).nullable().optional(),
   linkedCategoryId: z.string().min(1).nullable().optional(),
   linkedTransactionId: z.string().min(1).nullable().optional(),

@@ -18,8 +18,9 @@ import { Button } from '../ui/Button';
 import { DateInput } from '../ui/DateInput';
 import { useFinance } from '../../context/FinanceContext';
 import { useTranslation } from '../../i18n/useTranslation';
-import { LifeCategory, PlannerTask, TaskPriority } from '../../types/planner';
+import { LifeCategory, PlannerTask, PlannerTaskFlowType, TaskPriority } from '../../types/planner';
 import { Category } from '../../types/category';
+import { INTERNAL_TRANSFER_CATEGORY_IDS } from '../../constants/defaultCategories';
 import { getCategoryEmoji } from '../ui/CategoryIcon';
 import { getTodayDateString } from '../../utils/dateUtils';
 
@@ -131,6 +132,7 @@ interface PlannerTaskFormBodyProps {
   task?: PlannerTask | null;
   defaultDate: string;
   expenseCategories: Category[];
+  incomeCategories: Category[];
   onClose: () => void;
   onCreate: ReturnType<typeof useFinance>['addPlannerTask'];
   onUpdate: ReturnType<typeof useFinance>['updatePlannerTask'];
@@ -140,6 +142,7 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
   task,
   defaultDate,
   expenseCategories,
+  incomeCategories,
   onClose,
   onCreate,
   onUpdate,
@@ -152,6 +155,7 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
   const [time, setTime] = useState(task?.time ?? '');
   const [lifeCategory, setLifeCategory] = useState<LifeCategory>(task?.lifeCategory ?? 'personal');
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? 'medium');
+  const [flowType, setFlowType] = useState<PlannerTaskFlowType>(task?.flowType ?? 'expense');
   const [estimatedCost, setEstimatedCost] = useState(
     task?.estimatedCost !== undefined ? String(task.estimatedCost) : ''
   );
@@ -159,6 +163,14 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
   const [notes, setNotes] = useState(task?.notes ?? '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const activeMoneyCategories = flowType === 'income' ? incomeCategories : expenseCategories;
+
+  const handleSwitchFlowType = (next: PlannerTaskFlowType) => {
+    if (flowType === next) return;
+    setFlowType(next);
+    setLinkedCategoryId('');
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,6 +215,7 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
           lifeCategory,
           priority,
           isCompleted: task.isCompleted,
+          flowType: parsedCost !== undefined ? flowType : null,
           estimatedCost: parsedCost !== undefined ? parsedCost : null,
           linkedCategoryId: linkedCategoryId ? linkedCategoryId : null,
           linkedTransactionId: task.linkedTransactionId ?? null,
@@ -217,6 +230,7 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
           lifeCategory,
           priority,
           isCompleted: false,
+          flowType: parsedCost !== undefined ? flowType : undefined,
           estimatedCost: parsedCost,
           linkedCategoryId: linkedCategoryId || undefined,
           notes: notes.trim() || undefined,
@@ -401,61 +415,144 @@ const PlannerTaskFormBody: React.FC<PlannerTaskFormBodyProps> = ({
         </div>
       </div>
 
-      {/* Financial Link: Estimated Cost & Expense Category */}
+      {/* Financial Link: Expense (-) or Income (+) & Linked Category */}
       <div
         style={{
           padding: '0.85rem',
           borderRadius: 'var(--radius-md)',
-          backgroundColor: 'var(--bg-surface-2)',
-          border: '1px solid var(--border-color)',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
-          gap: '0.75rem',
+          backgroundColor:
+            flowType === 'income' ? 'var(--color-income-bg)' : 'var(--bg-surface-2)',
+          border:
+            flowType === 'income'
+              ? '1px solid var(--color-income-border)'
+              : '1px solid var(--border-color)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.7rem',
         }}
       >
-        <div>
-          <label
-            htmlFor="planner-task-cost"
-            className="form-label"
-            style={{ display: 'block', marginBottom: '0.35rem' }}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.45rem',
+          }}
+        >
+          <span className="form-label" style={{ margin: 0 }}>
+            {bi('เชื่อมโยงการเงิน (ไม่บังคับ)', 'Financial Link (optional)')}
+          </span>
+          <div
+            role="group"
+            aria-label={bi('ประเภทเงินของแผนงาน', 'Task cashflow type')}
+            style={{
+              display: 'inline-flex',
+              padding: '0.16rem',
+              borderRadius: 'var(--radius-pill)',
+              backgroundColor: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
+              gap: '0.2rem',
+            }}
           >
-            {bi('คาดว่ามีค่าใช้จ่าย (บาท)', 'Estimated Cost (THB)')}
-          </label>
-          <input
-            id="planner-task-cost"
-            type="number"
-            min="0"
-            step="any"
-            placeholder={bi('0 (ไม่มีค่าใช้จ่าย)', '0 (no cost)')}
-            value={estimatedCost}
-            onChange={(e) => setEstimatedCost(e.target.value)}
-            className="input-field stat-number"
-          />
+            <button
+              type="button"
+              data-testid="planner-task-flow-expense"
+              aria-pressed={flowType === 'expense'}
+              onClick={() => handleSwitchFlowType('expense')}
+              style={{
+                padding: '0.22rem 0.65rem',
+                borderRadius: 'var(--radius-pill)',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                backgroundColor:
+                  flowType === 'expense' ? 'var(--color-expense)' : 'transparent',
+                color: flowType === 'expense' ? '#ffffff' : 'var(--text-secondary)',
+              }}
+            >
+              {bi('- รายจ่าย', '- Expense')}
+            </button>
+            <button
+              type="button"
+              data-testid="planner-task-flow-income"
+              aria-pressed={flowType === 'income'}
+              onClick={() => handleSwitchFlowType('income')}
+              style={{
+                padding: '0.22rem 0.65rem',
+                borderRadius: 'var(--radius-pill)',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                backgroundColor:
+                  flowType === 'income' ? 'var(--color-income)' : 'transparent',
+                color: flowType === 'income' ? '#ffffff' : 'var(--text-secondary)',
+              }}
+            >
+              {bi('+ รายรับ', '+ Income')}
+            </button>
+          </div>
         </div>
 
-        <div>
-          <label
-            htmlFor="planner-task-exp-cat"
-            className="form-label"
-            style={{ display: 'block', marginBottom: '0.35rem' }}
-          >
-            {bi('หมวดหมู่รายจ่าย (สำหรับลงบัญชี)', 'Expense Category (for logging)')}
-          </label>
-          <select
-            id="planner-task-exp-cat"
-            value={linkedCategoryId}
-            onChange={(e) => setLinkedCategoryId(e.target.value)}
-            className="input-field"
-          >
-            <option value="">
-              {bi('-- อัตโนมัติ (รายจ่ายทั่วไป) --', '-- Auto (Miscellaneous) --')}
-            </option>
-            {expenseCategories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {getCategoryEmoji(c.icon)} {tCat(c)}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+            gap: '0.75rem',
+          }}
+        >
+          <div>
+            <label
+              htmlFor="planner-task-cost"
+              className="form-label"
+              style={{ display: 'block', marginBottom: '0.35rem' }}
+            >
+              {flowType === 'income'
+                ? bi('คาดว่าจะมีรายรับ (บาท)', 'Expected Income (THB)')
+                : bi('คาดว่ามีค่าใช้จ่าย (บาท)', 'Estimated Cost (THB)')}
+            </label>
+            <input
+              id="planner-task-cost"
+              type="number"
+              min="0"
+              step="any"
+              placeholder={
+                flowType === 'income'
+                  ? bi('0 (ไม่มีรายรับ)', '0 (no income)')
+                  : bi('0 (ไม่มีค่าใช้จ่าย)', '0 (no cost)')
+              }
+              value={estimatedCost}
+              onChange={(e) => setEstimatedCost(e.target.value)}
+              className="input-field stat-number"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="planner-task-exp-cat"
+              className="form-label"
+              style={{ display: 'block', marginBottom: '0.35rem' }}
+            >
+              {flowType === 'income'
+                ? bi('หมวดหมู่รายรับ (สำหรับลงบัญชี)', 'Income Category (for logging)')
+                : bi('หมวดหมู่รายจ่าย (สำหรับลงบัญชี)', 'Expense Category (for logging)')}
+            </label>
+            <select
+              id="planner-task-exp-cat"
+              value={linkedCategoryId}
+              onChange={(e) => setLinkedCategoryId(e.target.value)}
+              className="input-field"
+            >
+              <option value="">
+                {flowType === 'income'
+                  ? bi('-- อัตโนมัติ (รายได้อื่นๆ) --', '-- Auto (Other Income) --')
+                  : bi('-- อัตโนมัติ (รายจ่ายทั่วไป) --', '-- Auto (Miscellaneous) --')}
               </option>
-            ))}
-          </select>
+              {activeMoneyCategories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {getCategoryEmoji(c.icon)} {tCat(c)}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -518,7 +615,13 @@ export const PlannerTaskModal: React.FC<PlannerTaskModalProps> = ({
   const { categories, addPlannerTask, updatePlannerTask } = useFinance();
   const { bi } = useTranslation();
   const expenseCategories = useMemo(
-    () => categories.filter((c) => c.type === 'expense'),
+    () =>
+      categories.filter((c) => c.type === 'expense' && !INTERNAL_TRANSFER_CATEGORY_IDS.has(c.id)),
+    [categories]
+  );
+  const incomeCategories = useMemo(
+    () =>
+      categories.filter((c) => c.type === 'income' && !INTERNAL_TRANSFER_CATEGORY_IDS.has(c.id)),
     [categories]
   );
 
@@ -559,6 +662,7 @@ export const PlannerTaskModal: React.FC<PlannerTaskModalProps> = ({
           task={task}
           defaultDate={resolvedDefaultDate}
           expenseCategories={expenseCategories}
+          incomeCategories={incomeCategories}
           onClose={onClose}
           onCreate={addPlannerTask}
           onUpdate={updatePlannerTask}

@@ -613,13 +613,19 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                             <div
                               style={{
                                 fontSize: '0.64rem',
-                                color: 'var(--mochi-ink-muted)',
+                                color:
+                                  task.flowType === 'income'
+                                    ? 'var(--mochi-income)'
+                                    : 'var(--mochi-ink-muted)',
+                                fontWeight: task.flowType === 'income' ? 700 : 500,
                                 marginTop: '0.16rem',
                                 paddingLeft: '0.2rem',
                                 fontVariantNumeric: 'tabular-nums',
                               }}
                             >
-                              {bi('คาดใช้', 'Est.')} ฿{task.estimatedCost.toLocaleString('th-TH')}
+                              {task.flowType === 'income'
+                                ? `${bi('คาดรับ', 'Est. In')} +฿${task.estimatedCost.toLocaleString('th-TH')}`
+                                : `${bi('คาดใช้', 'Est.')} -฿${task.estimatedCost.toLocaleString('th-TH')}`}
                             </div>
                           )}
                         </div>

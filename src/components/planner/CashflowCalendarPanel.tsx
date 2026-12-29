@@ -960,11 +960,17 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                             <span
                               style={{
                                 fontSize: '0.7rem',
-                                color: 'var(--mochi-ink-muted)',
+                                fontWeight: item.direction === 'inflow' ? 700 : 500,
+                                color:
+                                  item.direction === 'inflow'
+                                    ? 'var(--mochi-income)'
+                                    : 'var(--mochi-ink-muted)',
                                 fontVariantNumeric: 'tabular-nums',
                               }}
                             >
-                              {bi('คาดใช้', 'Est.')} ฿{item.amount.toLocaleString('th-TH')}
+                              {item.direction === 'inflow'
+                                ? `${bi('คาดรับ', 'Est. In')} +฿${item.amount.toLocaleString('th-TH')}`
+                                : `${bi('คาดใช้', 'Est.')} -฿${item.amount.toLocaleString('th-TH')}`}
                             </span>
                           )}
                         </div>
@@ -975,13 +981,26 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                       <button
                         type="button"
                         className="mochi-btn mochi-btn-soft mochi-btn-sm"
+                        style={
+                          item.direction === 'inflow'
+                            ? {
+                                backgroundColor: 'var(--mochi-income-bg)',
+                                color: 'var(--mochi-income)',
+                                borderColor: 'var(--mochi-mint)',
+                              }
+                            : undefined
+                        }
                         onClick={() => {
                           SoundSynthesizer.playCoinSound();
                           void logPlannerTaskExpense(item.sourceId);
                         }}
                       >
                         <Receipt size={12} />
-                        <span>{bi('ลงรายจ่าย', 'Log Expense')}</span>
+                        <span>
+                          {item.direction === 'inflow'
+                            ? bi('ลงรายรับ', 'Log Income')
+                            : bi('ลงรายจ่าย', 'Log Expense')}
+                        </span>
                       </button>
                     )}
                   </div>
@@ -2113,11 +2132,26 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                 </button>
                 <button
                   type="button"
+                  data-testid="calendar-log-income-btn"
                   className="mochi-btn mochi-btn-sm"
-                  onClick={() => openQuickAdd({ date: expandedDate })}
+                  style={{
+                    backgroundColor: 'var(--mochi-income-bg)',
+                    color: 'var(--mochi-income)',
+                    borderColor: 'var(--mochi-mint)',
+                  }}
+                  onClick={() => openQuickAdd({ type: 'income', date: expandedDate })}
                 >
                   <Wallet size={14} />
-                  <span>{bi('ลงธุรกรรมวันนี้', 'Log Transaction')}</span>
+                  <span>{bi('+ ลงรายรับ', '+ Log Income')}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="calendar-log-expense-btn"
+                  className="mochi-btn mochi-btn-sm"
+                  onClick={() => openQuickAdd({ type: 'expense', date: expandedDate })}
+                >
+                  <Wallet size={14} />
+                  <span>{bi('- ลงรายจ่าย', '- Log Expense')}</span>
                 </button>
               </div>
 
