@@ -62,7 +62,8 @@ export const PwaInstaller: React.FC = () => {
       style={{
         position: 'fixed',
         left: '1rem',
-        bottom: 'calc(5rem + env(safe-area-inset-bottom))',
+        right: '1rem',
+        bottom: 'calc(9rem + env(safe-area-inset-bottom))',
         zIndex: 44,
         maxWidth: '340px',
         padding: '0.85rem 1rem',

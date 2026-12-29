@@ -1563,10 +1563,7 @@ export function MochiStickerPackSheet({
                 ? isPageScope
                   ? bi(`หน้า ${selectedDateLabel}`, `Page: ${selectedDateLabel}`)
                   : bi(`วันที่ ${selectedDateLabel}`, `Date: ${selectedDateLabel}`)
-                : bi(
-                    'แตะเพื่อแปะ หรือลากไปวางบนสมุด ✨',
-                    'Tap to place or drag onto your notebook ✨'
-                  )}
+                : bi('แตะหรือลากไปวาง ✨', 'Tap or drag to place ✨')}
             </p>
           </div>
           <div className="mochi-sticker-sheet-meta">
@@ -1690,24 +1687,8 @@ export function MochiStickerPackSheet({
 
         <p className="mochi-sticker-hint">
           {atLimit
-            ? isPageScope
-              ? bi(
-                  `ครบ ${effectiveMax} ชิ้นแล้ว — แตะสติกเกอร์บนสมุดเพื่อย้าย ย่อ-ขยาย หรือลบ`,
-                  `Limit of ${effectiveMax} reached — tap a sticker on the page to move, resize, or remove`
-                )
-              : bi(
-                  `ครบ ${effectiveMax} ชิ้นแล้ว — แตะสติกเกอร์เพื่อลบหรือจัดวางใหม่`,
-                  `Limit of ${effectiveMax} reached — tap a sticker to remove or reposition`
-                )
-            : isPageScope
-              ? bi(
-                  `แตะเพื่อแปะ หรือลากวางอิสระบนสมุด (สูงสุด ${effectiveMax} ชิ้น/เดือน)`,
-                  `Tap to place or drag freely onto the notebook (max ${effectiveMax}/month)`
-                )
-              : bi(
-                  `แตะเพื่อแปะ หรือลากวางอิสระ (สูงสุด ${effectiveMax} ชิ้นต่อวัน)`,
-                  `Tap to place or drag freely (max ${effectiveMax}/day)`
-                )}
+            ? bi(`ครบ ${effectiveMax} ชิ้นแล้ว — แตะสติกเกอร์เพื่อลบ`, `Max ${effectiveMax} reached — tap sticker to remove`)
+            : bi(`แตะหรือลากวางอิสระ (สูงสุด ${effectiveMax} ชิ้น)`, `Tap or drag freely (max ${effectiveMax})`)}
         </p>
       </div>
     </section>

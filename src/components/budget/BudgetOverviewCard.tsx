@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
+import { InfoTip } from '../ui/InfoTip';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { BudgetSettingModal } from './BudgetSettingModal';
 import { BudgetPacingStatus, BudgetStatusLevel } from '../../types/budget';
@@ -179,23 +180,23 @@ export const BudgetOverviewCard: React.FC = () => {
             >
               <Target size={21} />
             </div>
-            <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
               <h2
                 style={{
-                  fontSize: '1.15rem',
+                  fontSize: '1.06rem',
                   fontWeight: 700,
                   margin: 0,
                   color: 'var(--text-primary)',
                 }}
               >
-                {bi('แผนงบประมาณรายจ่าย', 'Monthly Expense Budget')}
+                {bi('งบประมาณรายจ่าย', 'Monthly Budget')}
               </h2>
-              <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-                {bi(
+              <InfoTip
+                text={bi(
                   `ติดตามสัดส่วนการใช้จ่ายเทียบเวลาที่ผ่านไปของเดือน ${formatMonth(effectiveMonth)}`,
                   `Track spending pace against elapsed days for ${formatMonth(effectiveMonth)}`
                 )}
-              </p>
+              />
             </div>
           </div>
 

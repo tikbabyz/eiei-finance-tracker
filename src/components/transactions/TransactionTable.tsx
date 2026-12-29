@@ -11,6 +11,7 @@ import {
   RotateCcw,
   ChevronDown,
   BookOpen,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { AnalyticsEngine } from '../../services/analytics/AnalyticsEngine';
@@ -87,10 +88,10 @@ export const TransactionTable: React.FC = () => {
 
   const sortOptions = useMemo<Array<{ id: SortMode; label: string }>>(
     () => [
-      { id: 'date_desc', label: bi('วันที่: ล่าสุดก่อน', 'Date: Newest') },
-      { id: 'date_asc', label: bi('วันที่: เก่าสุดก่อน', 'Date: Oldest') },
-      { id: 'amount_desc', label: bi('ยอดเงิน: มาก → น้อย', 'Amount: High → Low') },
-      { id: 'amount_asc', label: bi('ยอดเงิน: น้อย → มาก', 'Amount: Low → High') },
+      { id: 'date_desc', label: bi('ล่าสุดก่อน', 'Newest') },
+      { id: 'date_asc', label: bi('เก่าสุดก่อน', 'Oldest') },
+      { id: 'amount_desc', label: bi('ยอดมาก→น้อย', 'High → Low') },
+      { id: 'amount_asc', label: bi('ยอดน้อย→มาก', 'Low → High') },
     ],
     [bi]
   );
@@ -99,6 +100,7 @@ export const TransactionTable: React.FC = () => {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
   const [sortMode, setSortMode] = useState<SortMode>('date_desc');
   const [visibleLimit, setVisibleLimit] = useState<number>(PAGE_SIZE);
+  const [showMoreFilters, setShowMoreFilters] = useState<boolean>(false);
 
   // Modal state
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
@@ -273,23 +275,10 @@ export const TransactionTable: React.FC = () => {
     );
 
     return (
-      <div
-        key={tx.id}
-        data-testid={`tx-row-${tx.id}`}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.75rem',
-          padding: '0.7rem 0.85rem',
-          borderRadius: '12px',
-          backgroundColor: 'var(--bg-card)',
-          border: '1px solid var(--border-subtle)',
-          transition: 'border-color 0.15s ease, background-color 0.15s ease',
-        }}
-      >
-        {/* Left: Category Icon Tile + Info */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+      <div key={tx.id} data-testid={`tx-row-${tx.id}`} className="tt-tx-row">
+        {/* Main Row: Category Icon + Info (Left) & Amount (Right) */}
+        <div className="tt-tx-row-main">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.72rem', minWidth: 0, flex: 1 }}>
           <div
             style={{
               width: '40px',
@@ -415,241 +404,294 @@ export const TransactionTable: React.FC = () => {
               )}
             </div>
           </div>
-        </div>
+          </div>
 
-        {/* Right: Amount + Touch-Friendly Actions */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+          {/* Amount */}
           <div
             className="stat-number"
             style={{
-              fontSize: '0.95rem',
+              fontSize: '0.96rem',
               fontWeight: 700,
               color: isIncome ? 'var(--color-income)' : 'var(--color-expense)',
               whiteSpace: 'nowrap',
               textAlign: 'right',
+              flexShrink: 0,
             }}
           >
             {formattedAmount}
           </div>
+        </div>
 
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-            <button
-              type="button"
-              onClick={() => {
-                SoundSynthesizer.playClickSound();
-                openQuickAdd({ editTransaction: tx });
-              }}
-              aria-label={bi(`แก้ไขรายการ ${displayTitle}`, `Edit ${displayTitle}`)}
-              title={bi('แก้ไขรายการ', 'Edit transaction')}
-              style={{
-                width: '40px',
-                height: '40px',
-                borderRadius: '10px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--text-secondary)',
-                backgroundColor: 'var(--bg-surface-2)',
-                border: '1px solid transparent',
-              }}
-            >
-              <Edit2 size={15} aria-hidden="true" />
-            </button>
+        {/* Separated Touch-Friendly Actions (Prevents accidental delete on mobile) */}
+        <div className="tt-tx-row-actions">
+          <button
+            type="button"
+            onClick={() => {
+              SoundSynthesizer.playClickSound();
+              openQuickAdd({ editTransaction: tx });
+            }}
+            aria-label={bi(`แก้ไขรายการ ${displayTitle}`, `Edit ${displayTitle}`)}
+            title={bi('แก้ไขรายการ', 'Edit transaction')}
+            style={{
+              minWidth: '40px',
+              height: '38px',
+              padding: '0 0.65rem',
+              borderRadius: '10px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.32rem',
+              fontSize: '0.76rem',
+              fontWeight: 600,
+              color: 'var(--text-secondary)',
+              backgroundColor: 'var(--bg-surface-2)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <Edit2 size={14} aria-hidden="true" />
+            <span>{bi('แก้ไข', 'Edit')}</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                SoundSynthesizer.playClickSound();
-                setDeletingTx(tx);
-              }}
-              aria-label={bi(`ลบรายการ ${displayTitle}`, `Delete ${displayTitle}`)}
-              title={bi('ลบรายการ', 'Delete transaction')}
-              style={{
-                width: '40px',
-                height: '40px',
-                borderRadius: '10px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--color-expense)',
-                backgroundColor: 'var(--color-expense-bg)',
-                border: '1px solid transparent',
-              }}
-            >
-              <Trash2 size={15} aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              SoundSynthesizer.playClickSound();
+              setDeletingTx(tx);
+            }}
+            aria-label={bi(`ลบรายการ ${displayTitle}`, `Delete ${displayTitle}`)}
+            title={bi('ลบรายการ', 'Delete transaction')}
+            style={{
+              minWidth: '40px',
+              height: '38px',
+              padding: '0 0.65rem',
+              borderRadius: '10px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.32rem',
+              fontSize: '0.76rem',
+              fontWeight: 600,
+              color: 'var(--color-expense)',
+              backgroundColor: 'var(--color-expense-bg)',
+              border: '1px solid var(--color-expense-border)',
+            }}
+          >
+            <Trash2 size={14} aria-hidden="true" />
+            <span>{bi('ลบ', 'Delete')}</span>
+          </button>
         </div>
       </div>
     );
   };
 
+  const hasExtraFilterActive = effectiveCategoryId !== 'all' || sortMode !== 'date_desc';
+
   return (
-    <div className="fintech-card" style={{ padding: '1.25rem' }}>
-      {/* Unified Filter Bar */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: '0.65rem',
-          marginBottom: '0.9rem',
-        }}
-      >
-        {/* Search Input */}
-        <div style={{ position: 'relative', flex: '1 1 210px', minWidth: '180px' }}>
-          <Search
-            size={15}
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              left: '0.75rem',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--text-muted)',
-              pointerEvents: 'none',
-            }}
-          />
-          <input
-            type="text"
-            aria-label={bi('ค้นหารายการ หมวดหมู่ หรือจำนวนเงิน', 'Search transactions, categories, or amounts')}
-            placeholder={bi('ค้นหารายการ, หมวดหมู่, ยอดเงิน...', 'Search notes, categories, amounts...')}
-            value={searchTerm}
+    <div className="fintech-card" style={{ padding: '0.95rem 1rem' }}>
+      {/* Compact 2-Row Mobile / 1-Row Desktop Filter Bar */}
+      <div className="tt-tx-filter-bar">
+        {/* Row 1: Search + Period */}
+        <div className="tt-tx-filter-row">
+          <div style={{ position: 'relative', flex: '1 1 160px', minWidth: 0 }}>
+            <Search
+              size={15}
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: '0.7rem',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--text-muted)',
+                pointerEvents: 'none',
+              }}
+            />
+            <input
+              type="text"
+              aria-label={bi('ค้นหารายการ หมวดหมู่ หรือจำนวนเงิน', 'Search transactions, categories, or amounts')}
+              placeholder={bi('ค้นหารายการ, ยอดเงิน...', 'Search notes, amounts...')}
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setVisibleLimit(PAGE_SIZE);
+              }}
+              className="input-field"
+              style={{
+                paddingLeft: '2.1rem',
+                paddingRight: '0.65rem',
+                fontSize: '0.84rem',
+                height: '38px',
+                paddingTop: '0',
+                paddingBottom: '0',
+              }}
+            />
+          </div>
+
+          <select
+            aria-label={bi('เลือกช่วงเวลา', 'Select time period')}
+            value={filter.period}
             onChange={(e) => {
-              setSearchTerm(e.target.value);
+              SoundSynthesizer.playClickSound();
+              setVisibleLimit(PAGE_SIZE);
+              setFilter((prev) => ({
+                ...prev,
+                period: e.target.value as TimeFilterPeriod,
+              }));
+            }}
+            className="form-select"
+            style={{
+              width: 'auto',
+              minWidth: '104px',
+              height: '38px',
+              fontSize: '0.8rem',
+              padding: '0 1.8rem 0 0.65rem',
+              flexShrink: 0,
+            }}
+          >
+            {PERIOD_IDS.map((pid) => {
+              const p = periodOptions.find((item) => item.id === pid);
+              return (
+                <option key={pid} value={pid}>
+                  {p?.label ?? pid}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+
+        {/* Row 2: Type Segmented Tabs + Mobile Filter Toggle */}
+        <div className="tt-tx-filter-row is-type-row">
+          <div
+            role="group"
+            aria-label={bi('กรองตามประเภท', 'Filter by type')}
+            className="sub-tabs"
+            style={{
+              padding: '0.18rem',
+              flex: '1 1 auto',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            }}
+          >
+            {(
+              [
+                { id: 'all', label: bi('ทั้งหมด', 'All') },
+                { id: 'income', label: bi('รายรับ', 'Income') },
+                { id: 'expense', label: bi('รายจ่าย', 'Expense') },
+              ] as const
+            ).map((t) => {
+              const isActive = activeType === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    SoundSynthesizer.playClickSound();
+                    setVisibleLimit(PAGE_SIZE);
+                    setFilter((prev) => ({ ...prev, type: t.id }));
+                  }}
+                  className={`sub-tab-btn ${isActive ? 'active' : ''}`}
+                  style={{
+                    padding: '0.32rem 0.55rem',
+                    minHeight: '32px',
+                    fontSize: '0.79rem',
+                    justifyContent: 'center',
+                    color:
+                      isActive && t.id === 'income'
+                        ? 'var(--color-income)'
+                        : isActive && t.id === 'expense'
+                          ? 'var(--color-expense)'
+                          : undefined,
+                  }}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            className={`tt-tx-filter-toggle-btn ${showMoreFilters || hasExtraFilterActive ? 'is-active' : ''}`}
+            aria-expanded={showMoreFilters}
+            aria-label={bi('ตัวกรองเพิ่มเติม', 'More filters')}
+            onClick={() => {
+              SoundSynthesizer.playClickSound();
+              setShowMoreFilters((prev) => !prev);
+            }}
+          >
+            <SlidersHorizontal size={14} aria-hidden="true" />
+            <span>{bi('กรอง', 'Filter')}</span>
+            {hasExtraFilterActive && (
+              <span
+                aria-hidden="true"
+                style={{
+                  width: '6px',
+                  height: '6px',
+                  borderRadius: '50%',
+                  backgroundColor: 'var(--accent-primary)',
+                }}
+              />
+            )}
+          </button>
+        </div>
+
+        {/* Collapsible Extra Filters on Mobile (Always visible on Desktop): Category + Sort */}
+        <div className={`tt-tx-filter-extra ${showMoreFilters ? '' : 'is-collapsed-mobile'}`}>
+          <select
+            aria-label={bi('กรองตามหมวดหมู่', 'Filter by category')}
+            value={effectiveCategoryId}
+            onChange={(e) => {
+              SoundSynthesizer.playClickSound();
+              setSelectedCategoryId(e.target.value);
               setVisibleLimit(PAGE_SIZE);
             }}
-            className="input-field"
+            className="form-select"
             style={{
-              paddingLeft: '2.2rem',
-              fontSize: '0.85rem',
-              paddingTop: '0.5rem',
-              paddingBottom: '0.5rem',
+              width: '100%',
+              minWidth: '136px',
+              height: '38px',
+              fontSize: '0.8rem',
+              padding: '0 1.8rem 0 0.65rem',
             }}
-          />
-        </div>
-
-        {/* Period Dropdown */}
-        <select
-          aria-label={bi('เลือกช่วงเวลา', 'Select time period')}
-          value={filter.period}
-          onChange={(e) => {
-            SoundSynthesizer.playClickSound();
-            setVisibleLimit(PAGE_SIZE);
-            setFilter((prev) => ({
-              ...prev,
-              period: e.target.value as TimeFilterPeriod,
-            }));
-          }}
-          className="form-select"
-          style={{ width: 'auto', fontSize: '0.83rem', padding: '0.5rem 0.75rem' }}
-        >
-          {PERIOD_IDS.map((pid) => {
-            const p = periodOptions.find((item) => item.id === pid);
-            return (
-              <option key={pid} value={pid}>
-                {bi('ช่วงเวลา:', 'Period:')} {p?.label ?? pid}
-              </option>
-            );
-          })}
-        </select>
-
-        {/* Type Pills */}
-        <div
-          role="group"
-          aria-label={bi('กรองตามประเภท', 'Filter by type')}
-          className="sub-tabs"
-          style={{ padding: '0.2rem' }}
-        >
-          {(
-            [
-              { id: 'all', label: bi('ทั้งหมด', 'All') },
-              { id: 'income', label: bi('รายรับ', 'Income') },
-              { id: 'expense', label: bi('รายจ่าย', 'Expense') },
-            ] as const
-          ).map((t) => {
-            const isActive = activeType === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => {
-                  SoundSynthesizer.playClickSound();
-                  setVisibleLimit(PAGE_SIZE);
-                  setFilter((prev) => ({ ...prev, type: t.id }));
-                }}
-                className={`sub-tab-btn ${isActive ? 'active' : ''}`}
-                style={{
-                  padding: '0.32rem 0.68rem',
-                  fontSize: '0.8rem',
-                  color:
-                    isActive && t.id === 'income'
-                      ? 'var(--color-income)'
-                      : isActive && t.id === 'expense'
-                        ? 'var(--color-expense)'
-                        : undefined,
-                }}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Category Dropdown (filtered by active type) */}
-        <select
-          aria-label={bi('กรองตามหมวดหมู่', 'Filter by category')}
-          value={effectiveCategoryId}
-          onChange={(e) => {
-            SoundSynthesizer.playClickSound();
-            setSelectedCategoryId(e.target.value);
-            setVisibleLimit(PAGE_SIZE);
-          }}
-          className="form-select"
-          style={{
-            width: 'auto',
-            minWidth: '150px',
-            fontSize: '0.83rem',
-            padding: '0.5rem 0.75rem',
-          }}
-        >
-          <option value="all">
-            {activeType === 'income'
-              ? bi('หมวดรายรับทั้งหมด', 'All Income Categories')
-              : activeType === 'expense'
-                ? bi('หมวดรายจ่ายทั้งหมด', 'All Expense Categories')
-                : bi('หมวดหมู่ทั้งหมด', 'All Categories')}
-          </option>
-          {availableCategories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {getCategoryEmoji(c.icon)} {tCat(c)}
+          >
+            <option value="all">
+              {activeType === 'income'
+                ? bi('ทุกหมวดรายรับ', 'All Income')
+                : activeType === 'expense'
+                  ? bi('ทุกหมวดรายจ่าย', 'All Expense')
+                  : bi('ทุกหมวดหมู่', 'All Categories')}
             </option>
-          ))}
-        </select>
+            {availableCategories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {getCategoryEmoji(c.icon)} {tCat(c)}
+              </option>
+            ))}
+          </select>
 
-        {/* Sort Toggle */}
-        <button
-          type="button"
-          onClick={handleCycleSort}
-          aria-label={bi(`เปลี่ยนการเรียงลำดับ ปัจจุบัน: ${currentSortLabel}`, `Change sort order, current: ${currentSortLabel}`)}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-            padding: '0.5rem 0.75rem',
-            borderRadius: '10px',
-            backgroundColor: 'var(--bg-surface-2)',
-            border: '1px solid var(--border-color)',
-            fontSize: '0.8rem',
-            fontWeight: 500,
-            color: 'var(--text-secondary)',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <ArrowUpDown size={14} aria-hidden="true" />
-          <span>{currentSortLabel}</span>
-        </button>
+          <button
+            type="button"
+            onClick={handleCycleSort}
+            aria-label={bi(`เปลี่ยนการเรียงลำดับ ปัจจุบัน: ${currentSortLabel}`, `Change sort order, current: ${currentSortLabel}`)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.32rem',
+              height: '38px',
+              padding: '0 0.7rem',
+              borderRadius: '10px',
+              backgroundColor: 'var(--bg-surface-2)',
+              border: '1px solid var(--border-color)',
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              color: 'var(--text-secondary)',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+            }}
+          >
+            <ArrowUpDown size={13} aria-hidden="true" />
+            <span>{currentSortLabel}</span>
+          </button>
+        </div>
       </div>
 
       {/* Custom Date Inputs when Period = custom */}
@@ -718,43 +760,46 @@ export const TransactionTable: React.FC = () => {
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '0.75rem',
-          padding: '0.7rem 0.95rem',
+          gap: '0.6rem',
+          padding: '0.65rem 0.78rem',
           borderRadius: '12px',
           backgroundColor: 'var(--bg-surface-2)',
           border: '1px solid var(--border-subtle)',
-          marginBottom: '1.1rem',
-          fontSize: '0.82rem',
+          marginBottom: '1rem',
+          fontSize: '0.8rem',
         }}
       >
-        <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
-          {bi('ผลลัพธ์ที่กรอง:', 'Filtered:')}{' '}
+        <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
           <strong className="stat-number" style={{ color: 'var(--text-primary)' }}>
-            {filteredSummary.transactionCount.toLocaleString(locale === 'en' ? 'en-US' : 'th-TH')}{' '}
-            {bi('รายการ', 'items')}
-          </strong>
+            {filteredSummary.transactionCount.toLocaleString(locale === 'en' ? 'en-US' : 'th-TH')}
+          </strong>{' '}
+          {bi('รายการที่แสดง', 'shown')}
         </span>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <span>
-            <span style={{ color: 'var(--text-muted)' }}>{bi('รายรับ: ', 'Income: ')}</span>
-            <strong className="stat-number" style={{ color: 'var(--color-income)' }}>
+        <div className="tt-tx-subtotal-grid">
+          <span className="tt-tx-subtotal-cell">
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{bi('รายรับ', 'Income')}</span>
+            <strong className="stat-number" style={{ fontSize: '0.82rem', color: 'var(--color-income)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {maskCurrency(`+${formatThb(filteredSummary.totalIncome)}`, isPrivacyMode)}
             </strong>
           </span>
-          <span>
-            <span style={{ color: 'var(--text-muted)' }}>{bi('รายจ่าย: ', 'Expense: ')}</span>
-            <strong className="stat-number" style={{ color: 'var(--color-expense)' }}>
+          <span className="tt-tx-subtotal-cell">
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{bi('รายจ่าย', 'Expense')}</span>
+            <strong className="stat-number" style={{ fontSize: '0.82rem', color: 'var(--color-expense)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {maskCurrency(`-${formatThb(filteredSummary.totalExpense)}`, isPrivacyMode)}
             </strong>
           </span>
-          <span>
-            <span style={{ color: 'var(--text-muted)' }}>{bi('สุทธิ: ', 'Net: ')}</span>
+          <span className="tt-tx-subtotal-cell">
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{bi('สุทธิ', 'Net')}</span>
             <strong
               className="stat-number"
               style={{
+                fontSize: '0.82rem',
                 color:
                   filteredSummary.netBalance >= 0 ? 'var(--color-primary)' : 'var(--color-expense)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
               }}
             >
               {maskCurrency(
@@ -770,24 +815,22 @@ export const TransactionTable: React.FC = () => {
       {displayedTransactions.length === 0 ? (
         <div
           style={{
-            minHeight: '200px',
+            minHeight: '180px',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             gap: '0.75rem',
             color: 'var(--text-muted)',
-            padding: '2rem 1rem',
+            padding: '1.75rem 1rem',
             textAlign: 'center',
           }}
         >
-          <AlertCircle size={34} strokeWidth={1.5} aria-hidden="true" />
-          <p style={{ fontSize: '0.925rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+          <AlertCircle size={32} strokeWidth={1.5} aria-hidden="true" />
+          <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', fontWeight: 600, margin: 0 }}>
             {bookScopedTransactions.length === 0
-              ? activeBookId === 'all'
-                ? bi('ยังไม่มีรายการรายรับ-รายจ่ายในระบบ', 'No transactions recorded yet')
-                : bi('ยังไม่มีรายการในสมุดบัญชีนี้', 'No transactions in this account book yet')
-              : bi('ไม่พบรายการที่ตรงกับตัวกรองที่เลือก', 'No transactions match your current filters')}
+              ? bi('ยังไม่มีรายการ', 'No transactions yet')
+              : bi('ไม่พบรายการที่ค้นหา', 'No matching transactions')}
           </p>
           <div
             style={{

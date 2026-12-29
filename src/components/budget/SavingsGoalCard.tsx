@@ -49,15 +49,15 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
     const diffDays = Math.round((deadlineDate.getTime() - todayDate.getTime()) / MS_PER_DAY);
 
     if (isCompleted) {
-      deadlineText = bi('บรรลุเป้าหมายแล้ว', 'Goal Reached');
+      deadlineText = '';
       isOverdue = false;
     } else if (diffDays < 0) {
-      deadlineText = bi(`เลยกำหนด ${Math.abs(diffDays)} วัน`, `${Math.abs(diffDays)}d overdue`);
+      deadlineText = bi(`เลย ${Math.abs(diffDays)} วัน`, `${Math.abs(diffDays)}d late`);
       isOverdue = true;
     } else if (diffDays === 0) {
-      deadlineText = bi('ครบกำหนดวันนี้', 'Due today');
+      deadlineText = bi('วันนี้', 'Today');
     } else {
-      deadlineText = bi(`เหลืออีก ${diffDays} วัน`, `${diffDays}d left`);
+      deadlineText = bi(`เหลือ ${diffDays} วัน`, `${diffDays}d left`);
     }
   }
 
@@ -66,6 +66,7 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
   return (
     <TiltCard style={{ height: '100%' }}>
       <Card
+        padding="none"
         className="tt-goal-pebble-card-lg"
         style={{
           display: 'flex',
@@ -74,213 +75,202 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
           position: 'relative',
           height: '100%',
           overflow: 'hidden',
+          padding: '0.72rem 0.85rem',
         }}
       >
-        {/* Header Info */}
-        <div>
+        {/* Compact Header */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.5rem',
+            marginBottom: '0.45rem',
+          }}
+        >
           <div
             style={{
               display: 'flex',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-              marginBottom: '0.875rem',
+              alignItems: 'center',
+              gap: '0.55rem',
+              flex: 1,
+              minWidth: 0,
             }}
           >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.625rem',
-                flex: 1,
-                minWidth: 0,
-              }}
-            >
-              <GoalIllustration
-                icon={goal.icon || 'PiggyBank'}
-                size={54}
-                accentColor={goalColor}
-              />
-
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                  <h3
-                    style={{
-                      fontSize: '1rem',
-                      fontWeight: 600,
-                      margin: 0,
-                      color: 'var(--text-primary)',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                    title={goal.name}
-                  >
-                    {goal.name}
-                  </h3>
-                  {isCompleted && (
-                    <span
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.2rem',
-                        padding: '0.12rem 0.48rem',
-                        borderRadius: 'var(--radius-pill)',
-                        backgroundColor: 'var(--color-income-bg)',
-                        color: 'var(--color-income)',
-                        fontSize: '0.7rem',
-                        fontWeight: 700,
-                      }}
-                    >
-                      <Sparkles size={11} /> {bi('สำเร็จแล้ว', 'Completed')}
-                    </span>
-                  )}
-                </div>
-
-                {goal.deadline && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.3rem',
-                      fontSize: '0.75rem',
-                      color:
-                        isOverdue && !isCompleted ? 'var(--color-expense)' : 'var(--text-muted)',
-                      marginTop: '0.18rem',
-                    }}
-                  >
-                    <Calendar size={12} />
-                    <span>
-                      {formatDate(goal.deadline)}
-                      {deadlineText ? ` (${deadlineText})` : ''}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Quick Edit/Delete Actions */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <button
-                type="button"
-                onClick={() => onEdit(goal)}
-                aria-label={bi(`แก้ไขเป้าหมาย ${goal.name}`, `Edit goal ${goal.name}`)}
-                title={bi('แก้ไขเป้าหมาย', 'Edit goal')}
-                className="icon-btn-ghost"
-              >
-                <Edit2 size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={() => onDelete(goal)}
-                aria-label={bi(`ลบเป้าหมาย ${goal.name}`, `Delete goal ${goal.name}`)}
-                title={bi('ลบเป้าหมาย', 'Delete goal')}
-                className="icon-btn-ghost"
-                style={{ color: 'var(--color-expense)' }}
-              >
-                <Trash2 size={15} />
-              </button>
-            </div>
-          </div>
-
-          {/* Progress & Numbers */}
-          <div style={{ margin: '0.9rem 0' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'baseline',
-                justifyContent: 'space-between',
-                marginBottom: '0.4rem',
-                gap: '0.5rem',
-              }}
-            >
-              <div>
-                <span
-                  className="stat-number"
-                  style={{ fontSize: '1.25rem', fontWeight: 700, color: goalColor }}
-                >
-                  ฿{goal.currentAmount.toLocaleString(numLocale)}
-                </span>
-                <span
-                  className="stat-number"
-                  style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}
-                >
-                  {' '}
-                  / ฿{goal.targetAmount.toLocaleString(numLocale)}
-                </span>
-              </div>
-              <span
-                className="stat-number"
-                style={{ fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)' }}
-              >
-                {percentage}%
-              </span>
-            </div>
-
-            {/* Thick Pill Progress Bar with Centered Percentage */}
-            <GoalPercentPillBar
-              percentage={percentage}
-              color={isCompleted ? undefined : goalColor}
-              height={22}
-              ariaLabel={`${goal.name} ${percentage}%`}
+            <GoalIllustration
+              icon={goal.icon || 'PiggyBank'}
+              size={38}
+              accentColor={goalColor}
             />
 
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginTop: '0.45rem',
-                fontSize: '0.75rem',
-                color: 'var(--text-muted)',
-                gap: '0.5rem',
-              }}
-            >
-              <span>
-                {isCompleted ? (
-                  <strong style={{ color: 'var(--color-income)' }}>
-                    {bi('บรรลุเป้าหมายครบถ้วน', 'Target Achieved!')}
-                  </strong>
-                ) : (
-                  <span className="stat-number">
-                    {bi('ขาดอีก', 'Remaining')} ฿{remainingAmount.toLocaleString(numLocale)}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                <h3
+                  style={{
+                    fontSize: '0.92rem',
+                    fontWeight: 700,
+                    margin: 0,
+                    color: 'var(--text-primary)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    lineHeight: 1.25,
+                  }}
+                  title={goal.name}
+                >
+                  {goal.name}
+                </h3>
+                {isCompleted && (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.18rem',
+                      padding: '0.08rem 0.42rem',
+                      borderRadius: 'var(--radius-pill)',
+                      backgroundColor: 'var(--color-income-bg)',
+                      color: 'var(--color-income)',
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <Sparkles size={10} /> {bi('สำเร็จ', 'Done')}
                   </span>
                 )}
-              </span>
-              {goal.notes && (
-                <span
+              </div>
+
+              {(goal.deadline || goal.notes) && (
+                <div
                   style={{
-                    maxWidth: '170px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    fontSize: '0.7rem',
+                    color:
+                      isOverdue && !isCompleted ? 'var(--color-expense)' : 'var(--text-muted)',
+                    marginTop: '0.1rem',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                   }}
-                  title={goal.notes}
                 >
-                  {goal.notes}
-                </span>
+                  {goal.deadline && (
+                    <>
+                      <Calendar size={11} style={{ flexShrink: 0 }} />
+                      <span>
+                        {formatDate(goal.deadline)}
+                        {deadlineText ? ` · ${deadlineText}` : ''}
+                      </span>
+                    </>
+                  )}
+                  {goal.notes && (
+                    <span
+                      style={{
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                      title={goal.notes}
+                    >
+                      {goal.deadline ? `· ${goal.notes}` : goal.notes}
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           </div>
+
+          {/* Compact Safe Edit/Delete Actions */}
+          <div className="tt-action-pair" style={{ gap: '0.45rem' }}>
+            <button
+              type="button"
+              onClick={() => onEdit(goal)}
+              aria-label={bi(`แก้ไขเป้าหมาย ${goal.name}`, `Edit goal ${goal.name}`)}
+              title={bi('แก้ไขเป้าหมาย', 'Edit goal')}
+              className="icon-btn-ghost"
+              style={{ width: '34px', height: '34px', minWidth: '34px', minHeight: '34px' }}
+            >
+              <Edit2 size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onDelete(goal)}
+              aria-label={bi(`ลบเป้าหมาย ${goal.name}`, `Delete goal ${goal.name}`)}
+              title={bi('ลบเป้าหมาย', 'Delete goal')}
+              className="icon-btn-ghost"
+              style={{
+                width: '34px',
+                height: '34px',
+                minWidth: '34px',
+                minHeight: '34px',
+                color: 'var(--color-expense)',
+                backgroundColor: 'var(--color-expense-bg)',
+              }}
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
         </div>
 
-        {/* Action Buttons: Withdraw & Deposit */}
+        {/* Compact Progress Row (DRY: % shown once inside pill bar) */}
+        <div style={{ margin: '0.15rem 0 0.5rem 0' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'baseline',
+              justifyContent: 'space-between',
+              marginBottom: '0.3rem',
+              gap: '0.4rem',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div>
+              <span
+                className="stat-number"
+                style={{ fontSize: '1.02rem', fontWeight: 700, color: goalColor }}
+              >
+                ฿{goal.currentAmount.toLocaleString(numLocale)}
+              </span>
+              <span
+                className="stat-number"
+                style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}
+              >
+                {' '}
+                / ฿{goal.targetAmount.toLocaleString(numLocale)}
+              </span>
+            </div>
+            {!isCompleted && (
+              <span
+                className="stat-number"
+                style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}
+              >
+                {bi('ขาด', 'Left')} ฿{remainingAmount.toLocaleString(numLocale)}
+              </span>
+            )}
+          </div>
+
+          <GoalPercentPillBar
+            percentage={percentage}
+            color={isCompleted ? undefined : goalColor}
+            height={18}
+            ariaLabel={`${goal.name} ${percentage}%`}
+          />
+        </div>
+
+        {/* Compact Action Buttons: Withdraw & Deposit */}
         <div
           style={{
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
-            gap: '0.625rem',
-            borderTop: '1px solid var(--border-subtle)',
-            paddingTop: '0.85rem',
-            marginTop: '0.45rem',
+            gap: '0.45rem',
           }}
         >
           <Button
             variant="secondary"
             size="sm"
-            icon={<MinusCircle size={15} />}
+            icon={<MinusCircle size={14} />}
             onClick={() => onWithdraw(goal)}
             disabled={goal.currentAmount <= 0}
+            style={{ minHeight: '34px', padding: '0.3rem 0.6rem', fontSize: '0.78rem' }}
           >
             {bi('ถอนเงิน', 'Withdraw')}
           </Button>
@@ -288,9 +278,14 @@ export const SavingsGoalCard: React.FC<SavingsGoalCardProps> = ({
           <Button
             variant="success"
             size="sm"
-            icon={<PlusCircle size={15} />}
+            icon={<PlusCircle size={14} />}
             onClick={() => onDeposit(goal)}
-            style={{ backgroundColor: goalColor }}
+            style={{
+              backgroundColor: goalColor,
+              minHeight: '34px',
+              padding: '0.3rem 0.6rem',
+              fontSize: '0.78rem',
+            }}
           >
             {bi('ฝากเงินออม', 'Deposit')}
           </Button>

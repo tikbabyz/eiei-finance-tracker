@@ -30,19 +30,18 @@ export const TransactionsView: React.FC = () => {
   const { bi, tBook, locale } = useTranslation();
 
   const activeRecurringCount = recurringTransactions.filter((r) => r.isActive).length;
-  const activeBook = books.find((b) => b.id === activeBookId);
   const countStr = bookScopedTransactions.length.toLocaleString(locale === 'en' ? 'en-US' : 'th-TH');
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-      {/* Compact Transactions Action Header */}
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+      {/* Ultra-Compact 2-Row Transactions Header */}
       <div
         className="fintech-card"
         style={{
-          padding: '1.1rem 1.4rem',
+          padding: '0.72rem 0.95rem',
           display: 'flex',
           flexDirection: 'column',
-          gap: '0.9rem',
+          gap: '0.6rem',
         }}
       >
         <div
@@ -50,16 +49,15 @@ export const TransactionsView: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.9rem',
+            gap: '0.5rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0 }}>
             <div
               style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '14px',
+                width: '34px',
+                height: '34px',
+                borderRadius: '10px',
                 backgroundColor: 'var(--accent-primary-soft)',
                 border: '1.5px solid var(--accent-primary-border)',
                 color: 'var(--accent-primary)',
@@ -69,46 +67,67 @@ export const TransactionsView: React.FC = () => {
                 flexShrink: 0,
               }}
             >
-              <ArrowLeftRight size={20} aria-hidden="true" />
+              <ArrowLeftRight size={16} aria-hidden="true" />
             </div>
-            <div>
-              <h2 style={{ fontSize: '1.08rem', fontWeight: 700, margin: 0 }}>
-                {bi('ประวัติรายการธุรกรรม', 'Transaction History')}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.38rem', minWidth: 0 }}>
+              <h2
+                style={{
+                  fontSize: '0.98rem',
+                  fontWeight: 700,
+                  margin: 0,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {bi('ธุรกรรม', 'Transactions')}
               </h2>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-                {activeBookId === 'all'
-                  ? bi(`รวมทุกสมุด ${countStr} รายการ`, `All Books · ${countStr} items`)
-                  : bi(`${tBook(activeBook)} ${countStr} รายการ`, `${tBook(activeBook)} · ${countStr} items`)}
-                {bi(' • กดปุ่ม N เพื่อบันทึกด่วนได้ทุกหน้า', ' • Press N for quick add anywhere')}
-              </p>
+              <span
+                className="stat-number"
+                style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  padding: '0.08rem 0.46rem',
+                  borderRadius: 'var(--radius-pill)',
+                  backgroundColor: 'var(--surface-2)',
+                  border: '1px solid var(--border-color)',
+                  color: 'var(--text-secondary)',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                {countStr}
+              </span>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
             <Button
               variant="secondary"
               size="sm"
-              icon={<Repeat size={15} color="var(--color-primary)" aria-hidden="true" />}
+              icon={<Repeat size={13} color="var(--color-primary)" aria-hidden="true" />}
               onClick={() => {
                 SoundSynthesizer.playClickSound();
                 setActiveTab('advisor');
               }}
             >
-              {bi('จัดการรายการประจำ', 'Recurring')}
+              {bi('รายการประจำ', 'Recurring')}
               {activeRecurringCount > 0 ? ` (${activeRecurringCount})` : ''}
             </Button>
-            <Button
-              variant="primary"
-              size="md"
-              icon={<PlusCircle size={17} aria-hidden="true" />}
-              onClick={() => {
-                SoundSynthesizer.playClickSound();
-                openQuickAdd();
-              }}
-              data-testid="transactions-quick-add-btn"
-            >
-              {bi('บันทึกรายการด่วน', 'Quick Add')}
-            </Button>
+            <span className="hide-mobile">
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<PlusCircle size={15} aria-hidden="true" />}
+                onClick={() => {
+                  SoundSynthesizer.playClickSound();
+                  openQuickAdd();
+                }}
+                data-testid="transactions-quick-add-btn"
+              >
+                {bi('บันทึกรายการด่วน', 'Quick Add')}
+              </Button>
+            </span>
           </div>
         </div>
 
@@ -117,12 +136,13 @@ export const TransactionsView: React.FC = () => {
           role="group"
           aria-label={bi('สลับสมุดบัญชี', 'Switch account book')}
           data-testid="transactions-book-switcher"
+          className="no-scrollbar"
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '0.45rem',
+            gap: '0.4rem',
             overflowX: 'auto',
-            paddingTop: '0.7rem',
+            paddingTop: '0.52rem',
             borderTop: '1px dashed var(--border-subtle)',
           }}
         >
@@ -136,11 +156,12 @@ export const TransactionsView: React.FC = () => {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.38rem',
-              padding: '0.36rem 0.78rem',
+              gap: '0.36rem',
+              padding: '0.38rem 0.78rem',
+              minHeight: '36px',
               borderRadius: 'var(--radius-pill)',
-              fontSize: '0.8rem',
-              fontWeight: activeBookId === 'all' ? 600 : 500,
+              fontSize: '0.79rem',
+              fontWeight: activeBookId === 'all' ? 700 : 500,
               whiteSpace: 'nowrap',
               flexShrink: 0,
               backgroundColor:
@@ -172,11 +193,12 @@ export const TransactionsView: React.FC = () => {
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '0.38rem',
-                  padding: '0.36rem 0.78rem',
+                  gap: '0.36rem',
+                  padding: '0.38rem 0.78rem',
+                  minHeight: '36px',
                   borderRadius: 'var(--radius-pill)',
-                  fontSize: '0.8rem',
-                  fontWeight: isActive ? 600 : 500,
+                  fontSize: '0.79rem',
+                  fontWeight: isActive ? 700 : 500,
                   whiteSpace: 'nowrap',
                   flexShrink: 0,
                   backgroundColor: isActive

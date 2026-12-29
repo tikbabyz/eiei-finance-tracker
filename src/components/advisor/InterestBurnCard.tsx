@@ -3,13 +3,13 @@
 import React, { useMemo } from 'react';
 import {
   AlertTriangle,
-  ArrowRight,
   Flame,
   ShieldCheck,
   TrendingDown,
 } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
+import { InfoTip } from '../ui/InfoTip';
 import { DebtItem } from '../../types/debt';
 import { DebtInterestEngine } from '../../services/analytics/DebtInterestEngine';
 import { useFinance } from '../../context/FinanceContext';
@@ -81,34 +81,25 @@ export const InterestBurnCard: React.FC<InterestBurnCardProps> = ({
           >
             {hasInterestBearingDebt ? <Flame size={20} /> : <ShieldCheck size={20} />}
           </div>
-          <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
             <h2
               style={{
-                fontSize: '1.15rem',
+                fontSize: '1.06rem',
                 fontWeight: 700,
                 color: 'var(--text-primary)',
                 margin: 0,
               }}
             >
-              {bi('เรดาร์ดอกเบี้ยวิ่งรายวัน & ลำดับหนี้ควรรีบโปะ', 'Daily Interest Radar & Payoff Priority')}
+              {bi('เรดาร์ดอกเบี้ยรายวัน', 'Daily Interest Radar')}
             </h2>
-            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-              {bi(
+            <InfoTip
+              text={bi(
                 'คำนวณแบบลดต้นลดดอกรายวันตามเกณฑ์ ธปท. เพื่อเห็นต้นทุนดอกเบี้ยจริงของทุกบัตรและสินเชื่อ',
                 'Daily reducing-balance calculation (BoT standard) revealing true interest cost across cards and loans'
               )}
-            </p>
+            />
           </div>
         </div>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          icon={<ArrowRight size={14} />}
-          onClick={() => setActiveTab('planner')}
-        >
-          {bi('ไปจัดการหนี้สิน →', 'Manage Debts →')}
-        </Button>
       </div>
 
       {/* 4 Warm Pastel Summary Tiles */}

@@ -438,38 +438,42 @@ export const RecurringListPanel: React.FC = () => {
                         {item.isActive ? <Pause size={15} /> : <Play size={15} />}
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          SoundSynthesizer.playClickSound();
-                          setEditingItem(item);
-                          setIsFormOpen(true);
-                        }}
-                        aria-label={bi(`แก้ไขรายการ ${item.name}`, `Edit ${item.name}`)}
-                        title={bi('แก้ไขรายการประจำ', 'Edit recurring item')}
-                        className="icon-btn"
-                        style={{ width: '36px', height: '36px' }}
-                      >
-                        <Edit2 size={15} />
-                      </button>
+                      <div className="tt-action-pair" style={{ marginLeft: '0.15rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            SoundSynthesizer.playClickSound();
+                            setEditingItem(item);
+                            setIsFormOpen(true);
+                          }}
+                          aria-label={bi(`แก้ไขรายการ ${item.name}`, `Edit ${item.name}`)}
+                          title={bi('แก้ไขรายการประจำ', 'Edit recurring item')}
+                          className="icon-btn"
+                          style={{ width: '38px', height: '38px' }}
+                        >
+                          <Edit2 size={15} />
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          SoundSynthesizer.playClickSound();
-                          setDeletingItem(item);
-                        }}
-                        aria-label={bi(`ลบรายการ ${item.name}`, `Delete ${item.name}`)}
-                        title={bi('ลบรายการประจำ', 'Delete recurring item')}
-                        className="icon-btn"
-                        style={{
-                          width: '36px',
-                          height: '36px',
-                          color: 'var(--color-expense)',
-                        }}
-                      >
-                        <Trash2 size={15} />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            SoundSynthesizer.playClickSound();
+                            setDeletingItem(item);
+                          }}
+                          aria-label={bi(`ลบรายการ ${item.name}`, `Delete ${item.name}`)}
+                          title={bi('ลบรายการประจำ', 'Delete recurring item')}
+                          className="icon-btn"
+                          style={{
+                            width: '38px',
+                            height: '38px',
+                            color: 'var(--color-expense)',
+                            backgroundColor: 'var(--color-expense-bg)',
+                            borderColor: 'var(--color-expense-border)',
+                          }}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

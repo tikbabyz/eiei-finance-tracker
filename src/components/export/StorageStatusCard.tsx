@@ -15,6 +15,7 @@ import { RecurringTransaction } from '../../types/recurringTransaction';
 import { MonthlyBudget } from '../../types/budget';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { InfoTip } from '../ui/InfoTip';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { useTranslation } from '../../i18n/useTranslation';
 import {
@@ -516,20 +517,20 @@ export const StorageStatusCard: React.FC = () => {
         : 'var(--color-primary)';
 
   return (
-    <div className="fintech-card" data-testid="storage-status-card" style={{ padding: '1.35rem' }}>
+    <div className="fintech-card" data-testid="storage-status-card" style={{ padding: '1rem' }}>
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '0.7rem',
-          marginBottom: '1rem',
+          gap: '0.55rem',
+          marginBottom: '0.8rem',
         }}
       >
         <div
           style={{
-            width: '38px',
-            height: '38px',
-            borderRadius: '11px',
+            width: '34px',
+            height: '34px',
+            borderRadius: '10px',
             backgroundColor: 'var(--color-info-bg)',
             color: 'var(--color-info)',
             display: 'flex',
@@ -538,66 +539,66 @@ export const StorageStatusCard: React.FC = () => {
             flexShrink: 0,
           }}
         >
-          <HardDrive size={20} aria-hidden="true" />
+          <HardDrive size={18} aria-hidden="true" />
         </div>
-        <div>
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>
-            {bi('สถานะพื้นที่จัดเก็บ & ข้อมูลระบบ', 'Storage Status & System Data')}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+          <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>
+            {bi('พื้นที่จัดเก็บ & ระบบ', 'Storage & System')}
           </h3>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-            {bi(
-              'ตรวจสอบขนาดข้อมูลจริงในทุกคีย์ของ LocalStorage และจัดการข้อมูลตัวอย่าง',
-              'Inspect real LocalStorage usage across all keys and manage sample data'
+          <InfoTip
+            text={bi(
+              'ตรวจสอบขนาดข้อมูลจริงในทุกคีย์ของ LocalStorage และจัดการข้อมูลตัวอย่างหรือรีเซ็ตระบบ',
+              'Inspect real LocalStorage usage across all keys and manage demo data or reset'
             )}
-          </p>
+          />
         </div>
       </div>
 
-      {/* Metrics Grid */}
+      {/* Compact 2x2 Metrics Grid */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-          gap: '0.85rem',
-          padding: '1rem',
-          borderRadius: '12px',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: '0.65rem',
+          padding: '0.78rem',
+          borderRadius: '11px',
           backgroundColor: 'var(--bg-surface-2)',
           border: '1px solid var(--border-subtle)',
-          marginBottom: '0.9rem',
+          marginBottom: '0.75rem',
         }}
       >
         <div>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-            {bi('ขนาดข้อมูลทั้งหมด', 'Total Data Size')}
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            {bi('ขนาดข้อมูล', 'Data Size')}
           </span>
-          <div className="stat-number" style={{ fontSize: '1.2rem', fontWeight: 700, marginTop: '0.15rem' }}>
+          <div className="stat-number" style={{ fontSize: '1.05rem', fontWeight: 700, marginTop: '0.1rem' }}>
             {usageReport.totalKilobytes.toFixed(2)} KB
           </div>
-          <span className="stat-number" style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+          <span className="stat-number" style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
             {usageReport.usagePercent.toFixed(2)}% {bi('ของ ~5 MB', 'of ~5 MB')}
           </span>
         </div>
 
         <div>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-            {bi('รายการธุรกรรม', 'Transactions')}
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            {bi('ธุรกรรม', 'Transactions')}
           </span>
-          <div className="stat-number" style={{ fontSize: '1.2rem', fontWeight: 700, marginTop: '0.15rem' }}>
+          <div className="stat-number" style={{ fontSize: '1.05rem', fontWeight: 700, marginTop: '0.1rem' }}>
             {transactions.length.toLocaleString(locale === 'en' ? 'en-US' : 'th-TH')}
           </div>
-          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
             {categories.length} {bi('หมวดหมู่', 'categories')}
           </span>
         </div>
 
         <div>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
             {bi('แผน & หนี้สิน', 'Plans & Debts')}
           </span>
-          <div className="stat-number" style={{ fontSize: '1.2rem', fontWeight: 700, marginTop: '0.15rem' }}>
+          <div className="stat-number" style={{ fontSize: '1.05rem', fontWeight: 700, marginTop: '0.1rem' }}>
             {(debts.length + plannerTasks.length + savingsGoals.length).toLocaleString(locale === 'en' ? 'en-US' : 'th-TH')}
           </div>
-          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
             {bi(
               `${debts.length} หนี้ • ${plannerTasks.length} แผน • ${savingsGoals.length} เป้า`,
               `${debts.length} debts • ${plannerTasks.length} tasks • ${savingsGoals.length} goals`
@@ -606,15 +607,15 @@ export const StorageStatusCard: React.FC = () => {
         </div>
 
         <div>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Schema Version</span>
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Schema</span>
           <div
             className="stat-number"
             data-testid="schema-version-value"
-            style={{ fontSize: '1.2rem', fontWeight: 700, marginTop: '0.15rem', color: 'var(--color-primary)' }}
+            style={{ fontSize: '1.05rem', fontWeight: 700, marginTop: '0.1rem', color: 'var(--color-primary)' }}
           >
             v{APP_METADATA.SCHEMA_VERSION}
           </div>
-          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
             TT Finance
           </span>
         </div>

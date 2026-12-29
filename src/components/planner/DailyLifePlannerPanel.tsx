@@ -575,29 +575,31 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              setEditingTask(task);
-              setIsTaskModalOpen(true);
-            }}
-            aria-label={bi(`แก้ไข ${task.title}`, `Edit ${task.title}`)}
-            title={t('planner.editTask')}
-            className="mochi-icon-btn"
-          >
-            <Edit2 size={14} />
-          </button>
+          <div className="tt-action-pair" style={{ marginLeft: '0.2rem' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingTask(task);
+                setIsTaskModalOpen(true);
+              }}
+              aria-label={bi(`แก้ไข ${task.title}`, `Edit ${task.title}`)}
+              title={t('planner.editTask')}
+              className="mochi-icon-btn"
+            >
+              <Edit2 size={14} />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setDeletingTask(task)}
-            aria-label={bi(`ลบ ${task.title}`, `Delete ${task.title}`)}
-            title={bi('ลบแผนงาน', 'Delete task')}
-            className="mochi-icon-btn"
-            style={{ color: 'var(--mochi-expense)' }}
-          >
-            <Trash2 size={14} />
-          </button>
+            <button
+              type="button"
+              onClick={() => setDeletingTask(task)}
+              aria-label={bi(`ลบ ${task.title}`, `Delete ${task.title}`)}
+              title={bi('ลบแผนงาน', 'Delete task')}
+              className="mochi-icon-btn"
+              style={{ color: 'var(--mochi-expense)', backgroundColor: 'var(--mochi-expense-bg)' }}
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -621,12 +623,12 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
               <MochiSticker id="mochi_coffee" size={36} decorative />
               <div style={{ minWidth: 0 }}>
-                <h2 className="mochi-page-title" style={{ margin: 0, fontSize: '1.12rem' }}>
-                  {bi('สมุดวางแผนรายวัน', 'Daily Life Planner')}
+                <h2 className="mochi-page-title" style={{ margin: 0, fontSize: '1.06rem' }}>
+                  {bi('วางแผนรายวัน', 'Daily Planner')}
                 </h2>
                 <p
                   style={{
-                    margin: '0.15rem 0 0 0',
+                    margin: '0.12rem 0 0 0',
                     fontSize: '0.78rem',
                     color: 'var(--mochi-ink-soft)',
                   }}
@@ -729,7 +731,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               </div>
             ) : (
               <span style={{ fontSize: '0.75rem', color: 'var(--mochi-ink-muted)' }}>
-                {bi('ยังไม่ได้แปะสติกเกอร์วันนี้', 'No stickers placed today')}
+                {bi('ยังไม่มีสติกเกอร์', 'No stickers yet')}
               </span>
             )}
 
@@ -744,7 +746,7 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
             >
               <SmilePlus size={14} />
               <span>
-                {bi('ตกแต่งสติกเกอร์', 'Decorate Stickers')} ({dayPlacedStickers.length}/
+                {bi('สติกเกอร์', 'Stickers')} ({dayPlacedStickers.length}/
                 {MAX_PLACED_STICKERS_PER_DAY})
               </span>
             </button>
@@ -1158,8 +1160,8 @@ export const DailyLifePlannerPanel: React.FC<DailyLifePlannerPanelProps> = ({
               onBlur={handleMemoBlur}
               maxLength={1000}
               placeholder={bi(
-                'จดโน้ตสั้นๆ ประจำเดือน (ซิงก์กับหน้าปฏิทินรายเดือนอัตโนมัติ)...',
-                'Jot down monthly notes (synced automatically with the monthly calendar)...'
+                'จดโน้ตสั้นๆ ประจำเดือน...',
+                'Monthly notes...'
               )}
               aria-label={bi('โน้ตประจำเดือนในหน้ารายวัน', 'Monthly memo')}
             />

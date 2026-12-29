@@ -7,6 +7,7 @@ import { AnalyticsEngine } from '../../services/analytics/AnalyticsEngine';
 import { ExcelExportService } from '../../services/excel/ExcelExportService';
 import { TransactionFilter } from '../../types/analytics';
 import { Button } from '../ui/Button';
+import { InfoTip } from '../ui/InfoTip';
 import { TimeFilterBar } from '../dashboard/TimeFilterBar';
 import { getTodayDateString } from '../../utils/dateUtils';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
@@ -163,41 +164,62 @@ export const ExcelExportCard: React.FC = () => {
     plannerTasks.length > 0;
 
   return (
-    <div className="fintech-card" data-testid="excel-export-card" style={{ padding: '1.35rem' }}>
+    <div className="fintech-card" data-testid="excel-export-card" style={{ padding: '1rem' }}>
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '0.7rem',
-          marginBottom: '1rem',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '0.5rem',
+          marginBottom: '0.75rem',
         }}
       >
-        <div
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+          <div
+            style={{
+              width: '34px',
+              height: '34px',
+              borderRadius: '10px',
+              backgroundColor: 'var(--color-income-bg)',
+              color: 'var(--color-income)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <FileSpreadsheet size={18} aria-hidden="true" />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+            <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>
+              {bi('ส่งออกรายงาน Excel (.xlsx)', 'Export Excel Report (.xlsx)')}
+            </h3>
+            <InfoTip
+              text={bi(
+                'เลือกช่วงเวลาได้อิสระโดยไม่กระทบหน้าภาพรวม ครอบคลุมสูงสุด 6 ชีท พร้อมป้องกัน Formula Injection อัตโนมัติ',
+                'Independent date filter with up to 6 sheets and automatic formula-injection protection'
+              )}
+            />
+          </div>
+        </div>
+
+        <span
           style={{
-            width: '38px',
-            height: '38px',
-            borderRadius: '11px',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.28rem',
+            fontSize: '0.72rem',
+            fontWeight: 600,
+            padding: '0.18rem 0.55rem',
+            borderRadius: 'var(--radius-pill)',
             backgroundColor: 'var(--color-income-bg)',
             color: 'var(--color-income)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
           }}
         >
-          <FileSpreadsheet size={20} aria-hidden="true" />
-        </div>
-        <div>
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>
-            {bi('ส่งออกรายงาน Excel (.xlsx) สูงสุด 6 แผ่นงาน', 'Export Excel Report (.xlsx) — Up to 6 Sheets')}
-          </h3>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-            {bi(
-              'เลือกช่วงเวลาของรายการธุรกรรมได้อิสระโดยไม่กระทบตัวกรองบนหน้าภาพรวม',
-              'Choose an independent date range without affecting your dashboard filters'
-            )}
-          </p>
-        </div>
+          <ShieldCheck size={12} aria-hidden="true" />
+          {bi('6 แผ่นงาน · ปลอดภัย', '6 Sheets · Safe')}
+        </span>
       </div>
 
       {/* Controlled Local Period Filter */}
@@ -208,148 +230,111 @@ export const ExcelExportCard: React.FC = () => {
         compact
       />
 
-      {/* Export Preview Statistics */}
+      {/* Compact 3-Column Export Preview Statistics */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
-          gap: '0.85rem',
-          marginBottom: '1.1rem',
-          padding: '0.95rem',
-          borderRadius: '12px',
+          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+          gap: '0.5rem',
+          marginBottom: '0.75rem',
+          padding: '0.7rem 0.75rem',
+          borderRadius: '11px',
           backgroundColor: 'var(--bg-surface-2)',
           border: '1px solid var(--border-subtle)',
         }}
       >
-        <div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-            {bi('รายรับในช่วงที่เลือก', 'Selected Period Income')}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+            {bi('รายรับ', 'Income')} ({localSummary.incomeCount})
           </div>
           <div
             className="stat-number"
-            style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--color-income)', marginTop: '0.15rem' }}
+            style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--color-income)', marginTop: '0.1rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
           >
             {formatThb(localSummary.totalIncome)}
           </div>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-            {localSummary.incomeCount} {bi('รายการ', 'items')}
-          </div>
         </div>
 
-        <div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-            {bi('รายจ่ายในช่วงที่เลือก', 'Selected Period Expense')}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+            {bi('รายจ่าย', 'Expense')} ({localSummary.expenseCount})
           </div>
           <div
             className="stat-number"
-            style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--color-expense)', marginTop: '0.15rem' }}
+            style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--color-expense)', marginTop: '0.1rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
           >
             {formatThb(localSummary.totalExpense)}
           </div>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-            {localSummary.expenseCount} {bi('รายการ', 'items')}
-          </div>
         </div>
 
-        <div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-            {bi('ยอดเงินคงเหลือสุทธิ', 'Net Balance')}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+            {bi('สุทธิ', 'Net')} ({localSummary.transactionCount})
           </div>
           <div
             className="stat-number"
             style={{
-              fontSize: '1.05rem',
+              fontSize: '0.88rem',
               fontWeight: 700,
               color: localSummary.netBalance >= 0 ? 'var(--color-primary)' : 'var(--color-expense)',
-              marginTop: '0.15rem',
+              marginTop: '0.1rem',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
             }}
           >
             {formatThb(localSummary.netBalance)}
           </div>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-            {bi(`รวม ${localSummary.transactionCount} รายการ`, `Total ${localSummary.transactionCount} items`)}
-          </div>
         </div>
       </div>
 
-      {/* 6 Sheets Checklist */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-          gap: '0.55rem',
-          marginBottom: '1rem',
-        }}
-      >
-        {sheetItems.map((sheet) => (
-          <div
-            key={sheet.num}
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '0.5rem',
-              padding: '0.6rem 0.75rem',
-              borderRadius: '10px',
-              backgroundColor: 'var(--bg-surface-2)',
-              border: '1px solid var(--border-subtle)',
-              fontSize: '0.78rem',
-            }}
-          >
-            <Layers size={14} color="var(--color-primary)" style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
-            <div>
-              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                {bi(`ชีท ${sheet.num}:`, `Sheet ${sheet.num}:`)} {sheet.name}
-              </div>
-              <div style={{ color: 'var(--text-muted)', marginTop: '0.1rem', lineHeight: 1.35 }}>
-                {sheet.desc}
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Security Note + Export Action */}
+      {/* Compact 6 Sheets Pills (reduces vertical scrolling on mobile) */}
       <div
         style={{
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '0.85rem',
-          paddingTop: '0.85rem',
-          borderTop: '1px solid var(--border-subtle)',
+          gap: '0.35rem',
+          marginBottom: '0.8rem',
         }}
       >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            fontSize: '0.78rem',
-            color: 'var(--text-secondary)',
-            flex: '1 1 240px',
-          }}
-        >
-          <ShieldCheck size={16} color="var(--color-income)" style={{ flexShrink: 0 }} aria-hidden="true" />
-          <span>
-            {bi(
-              'ป้องกัน Formula Injection อัตโนมัติสำหรับอักขระสูตร (=, +, -, @) ในทุกเซลล์ข้อความ',
-              'Automatic formula-injection protection for (=, +, -, @) prefixes in all text cells'
-            )}
+        {sheetItems.map((sheet) => (
+          <span
+            key={sheet.num}
+            title={sheet.desc}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.3rem',
+              padding: '0.22rem 0.58rem',
+              borderRadius: 'var(--radius-pill)',
+              backgroundColor: 'var(--bg-surface-2)',
+              border: '1px solid var(--border-subtle)',
+              fontSize: '0.72rem',
+              fontWeight: 600,
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <Layers size={11} color="var(--color-primary)" aria-hidden="true" />
+            <span>
+              {sheet.num}. {sheet.name}
+            </span>
           </span>
-        </div>
+        ))}
+      </div>
 
+      {/* Export Action */}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <Button
           variant="success"
           size="md"
           isLoading={isExportingLocal}
           onClick={handleExportExcel}
           disabled={!canExport}
-          icon={<Download size={17} aria-hidden="true" />}
+          icon={<Download size={16} aria-hidden="true" />}
         >
           {canExport
             ? bi(
-                `ดาวน์โหลดไฟล์ Excel (${localTransactions.length} รายการ)`,
+                `ดาวน์โหลด Excel (${localTransactions.length} รายการ)`,
                 `Download Excel (${localTransactions.length} items)`
               )
             : bi('ยังไม่มีข้อมูลสำหรับส่งออก', 'No data available to export')}

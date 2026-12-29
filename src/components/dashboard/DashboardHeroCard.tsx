@@ -36,7 +36,6 @@ import {
 } from '../../utils/dateUtils';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { BookFormModal } from './BookFormModal';
-import { CollapsibleBudgetStrip } from './CollapsibleBudgetStrip';
 import { SavingsGoalsCarousel } from './SavingsGoalsCarousel';
 import { SavingsDepositModal } from '../budget/SavingsDepositModal';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
@@ -433,21 +432,10 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
       data-testid="dashboard-hero-card"
       style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
     >
-      {/* 1. Compact Top Control Bar (~44px row) */}
-      <div
-        className="fintech-card"
-        style={{
-          padding: '0.4rem 0.78rem',
-          minHeight: '44px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '0.5rem',
-        }}
-      >
-        {/* Left: Month Stepper + This Month */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+      {/* 1. Compact Top Control Bar — Balanced 1-Row on Desktop, Clean 2-Row on Mobile */}
+      <div className="fintech-card tt-hero-topbar">
+        {/* Month Stepper + This Month */}
+        <div className="tt-hero-topbar-month">
           <div
             className="cpk-month-stepper"
             role="group"
@@ -457,7 +445,7 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
             <button
               type="button"
               className="cpk-month-step-btn"
-              style={{ width: '26px', height: '26px' }}
+              style={{ width: '28px', height: '28px' }}
               aria-label={bi('เดือนก่อนหน้า', 'Previous month')}
               onClick={() => {
                 SoundSynthesizer.playClickSound();
@@ -470,10 +458,10 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
               className="stat-number"
               data-testid="hero-selected-month"
               style={{
-                fontSize: '0.82rem',
+                fontSize: '0.84rem',
                 fontWeight: 700,
                 color: 'var(--text-primary)',
-                padding: '0 0.38rem',
+                padding: '0 0.42rem',
                 whiteSpace: 'nowrap',
               }}
             >
@@ -482,7 +470,7 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
             <button
               type="button"
               className="cpk-month-step-btn"
-              style={{ width: '26px', height: '26px' }}
+              style={{ width: '28px', height: '28px' }}
               aria-label={bi('เดือนถัดไป', 'Next month')}
               onClick={() => {
                 SoundSynthesizer.playClickSound();
@@ -501,13 +489,14 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
                 onChangeMonth(currentMonth);
               }}
               style={{
-                padding: '0.26rem 0.62rem',
+                padding: '0.28rem 0.64rem',
                 borderRadius: 'var(--radius-pill)',
                 backgroundColor: 'var(--accent-primary-soft)',
                 border: '1px solid var(--accent-primary-border)',
                 color: 'var(--accent-primary)',
                 fontSize: '0.73rem',
                 fontWeight: 600,
+                whiteSpace: 'nowrap',
               }}
             >
               {bi('เดือนนี้', 'This Month')}
@@ -515,8 +504,29 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
           )}
         </div>
 
-        {/* Right: Total Combined Cash Pill (Spending + Savings) + Privacy Eye Toggle + Health Score Pill */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+        {/* Privacy Eye Toggle — Top-right on mobile, far-right on desktop */}
+        <button
+          type="button"
+          className="icon-btn tt-hero-topbar-eye"
+          style={{ width: '36px', height: '36px' }}
+          aria-label={bi('ซ่อนหรือแสดงยอดเงิน', 'Toggle balance visibility')}
+          aria-pressed={isPrivacyMode}
+          title={isPrivacyMode ? t('header.showBalances') : t('header.hideBalances')}
+          data-testid="privacy-toggle-btn"
+          onClick={() => {
+            SoundSynthesizer.playClickSound();
+            togglePrivacyMode();
+          }}
+        >
+          {isPrivacyMode ? (
+            <EyeOff size={16} color="var(--accent-primary)" aria-hidden="true" />
+          ) : (
+            <Eye size={16} aria-hidden="true" />
+          )}
+        </button>
+
+        {/* Summary Strip: Total Cash (Left) + Health Score (Right) */}
+        <div className="tt-hero-topbar-metrics">
           <span
             data-testid="total-combined-cash-pill"
             className="stat-number"
@@ -527,40 +537,22 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.3rem',
-              padding: '0.26rem 0.65rem',
+              gap: '0.32rem',
+              padding: '0.3rem 0.72rem',
               borderRadius: 'var(--radius-pill)',
               backgroundColor: 'var(--surface-2)',
               border: '1px solid var(--border-color)',
               color: 'var(--text-primary)',
-              fontSize: '0.74rem',
+              fontSize: '0.78rem',
               fontWeight: 700,
+              whiteSpace: 'nowrap',
             }}
           >
-            <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>
-              {bi('เงินสดรวม:', 'Total Cash:')}
+            <span style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>
+              {bi('เงินสดรวม', 'Total Cash')}
             </span>
             <span>{maskCurrency(formatThb(totalCombinedCash, isEn, 0), isPrivacyMode)}</span>
           </span>
-          <button
-            type="button"
-            className="icon-btn"
-            style={{ width: '32px', height: '32px' }}
-            aria-label={bi('ซ่อนหรือแสดงยอดเงิน', 'Toggle balance visibility')}
-            aria-pressed={isPrivacyMode}
-            title={isPrivacyMode ? t('header.showBalances') : t('header.hideBalances')}
-            data-testid="privacy-toggle-btn"
-            onClick={() => {
-              SoundSynthesizer.playClickSound();
-              togglePrivacyMode();
-            }}
-          >
-            {isPrivacyMode ? (
-              <EyeOff size={15} color="var(--accent-primary)" aria-hidden="true" />
-            ) : (
-              <Eye size={15} aria-hidden="true" />
-            )}
-          </button>
 
           <button
             type="button"
@@ -573,16 +565,17 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.3rem',
-              padding: '0.28rem 0.68rem',
+              padding: '0.3rem 0.72rem',
               borderRadius: 'var(--radius-pill)',
               backgroundColor: healthTone.bg,
               border: `1px solid ${healthTone.border}`,
               color: healthTone.color,
-              fontSize: '0.75rem',
+              fontSize: '0.77rem',
               fontWeight: 700,
+              whiteSpace: 'nowrap',
             }}
           >
-            <ShieldCheck size={13} aria-hidden="true" />
+            <ShieldCheck size={14} aria-hidden="true" />
             <span className="stat-number">
               {bi(`สุขภาพ ${healthReport.overallScore}/100`, `Health ${healthReport.overallScore}/100`)}
             </span>
@@ -704,10 +697,11 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '0.2rem',
-                padding: '0.26rem 0.62rem',
+                gap: '0.22rem',
+                padding: '0.32rem 0.68rem',
+                minHeight: '34px',
                 borderRadius: 'var(--radius-pill)',
-                fontSize: '0.72rem',
+                fontSize: '0.74rem',
                 fontWeight: 700,
                 backgroundColor: 'var(--accent-primary-soft)',
                 color: 'var(--accent-primary)',
@@ -1491,12 +1485,13 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '0.45rem',
-                padding: '0.38rem 0.65rem',
+                padding: '0.45rem 0.7rem',
+                minHeight: '38px',
                 borderRadius: 'var(--radius-md)',
                 backgroundColor: 'var(--color-income-bg)',
                 border: '1px solid var(--color-income-border)',
                 color: 'var(--color-income)',
-                fontSize: '0.71rem',
+                fontSize: '0.74rem',
                 fontWeight: 600,
               }}
             >
@@ -1514,9 +1509,6 @@ export const DashboardHeroCard: React.FC<DashboardHeroCardProps> = ({
               </span>
             </button>
           )}
-
-          {/* Integrated Compact Monthly Budget Progress Strip */}
-          <CollapsibleBudgetStrip selectedMonth={selectedMonth} embedded />
         </div>
 
         {/* COL 3: Saving Goals Pebble Cards (Always Visible Beside Book & Cashflow) */}

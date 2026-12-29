@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { Button } from '../ui/Button';
+import { InfoTip } from '../ui/InfoTip';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { COLOR_THEME_META } from '../../i18n/translations';
 import { useTranslation } from '../../i18n/useTranslation';
@@ -42,8 +43,8 @@ const ToggleRow: React.FC<ToggleRowProps> = ({
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: '1rem',
-        padding: '0.85rem 1rem',
-        borderRadius: '12px',
+        padding: '0.68rem 0.85rem',
+        borderRadius: '11px',
         backgroundColor: 'var(--bg-surface-2)',
         border: '1px solid var(--border-subtle)',
       }}
@@ -143,14 +144,14 @@ export const SensorySettingsCard: React.FC = () => {
   };
 
   return (
-    <div className="fintech-card" data-testid="sensory-settings-card" style={{ padding: '1.35rem' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', marginBottom: '1.15rem' }}>
+    <div className="fintech-card" data-testid="sensory-settings-card" style={{ padding: '1rem' }}>
+      {/* Compact Header */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.85rem' }}>
         <div
           style={{
-            width: '38px',
-            height: '38px',
-            borderRadius: '11px',
+            width: '34px',
+            height: '34px',
+            borderRadius: '10px',
             backgroundColor: 'var(--color-primary-bg)',
             color: 'var(--color-primary)',
             display: 'flex',
@@ -159,22 +160,22 @@ export const SensorySettingsCard: React.FC = () => {
             flexShrink: 0,
           }}
         >
-          <Sliders size={19} aria-hidden="true" />
+          <Sliders size={18} aria-hidden="true" />
         </div>
-        <div>
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>
-            {bi('ภาษา ธีมสี เสียง และการตอบสนอง', 'Language, Theme, Sound & Motion')}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+          <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>
+            {bi('ภาษา ธีมสี & การตอบสนอง', 'Language, Theme & Feedback')}
           </h3>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-            {bi(
+          <InfoTip
+            text={bi(
               'ปรับแต่งภาษา โทนสีพาสเทล โหมดสว่าง/มืด เสียงเอฟเฟกต์ และแรงสั่นให้เหมาะกับคุณ',
               'Customize display language, pastel palette, light/dark mode, sound effects, and haptics'
             )}
-          </p>
+          />
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
         {/* Language Selector (TH / EN) */}
         <div
           data-testid="language-selector-row"
@@ -183,18 +184,18 @@ export const SensorySettingsCard: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '0.75rem',
-            padding: '0.85rem 1rem',
-            borderRadius: '12px',
+            gap: '0.55rem',
+            padding: '0.68rem 0.85rem',
+            borderRadius: '11px',
             backgroundColor: 'var(--bg-surface-2)',
             border: '1px solid var(--border-subtle)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
             <div
               style={{
-                width: '34px',
-                height: '34px',
+                width: '32px',
+                height: '32px',
                 borderRadius: '9px',
                 backgroundColor: 'var(--color-primary-bg)',
                 color: 'var(--color-primary)',
@@ -204,15 +205,10 @@ export const SensorySettingsCard: React.FC = () => {
                 flexShrink: 0,
               }}
             >
-              <Languages size={17} aria-hidden="true" />
+              <Languages size={16} aria-hidden="true" />
             </div>
-            <div>
-              <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                {bi('ภาษา (Language)', 'Language (ภาษา)')}
-              </div>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-                {bi('สลับภาษาไทยหรืออังกฤษได้ทันทีทั้งแอป', 'Switch between Thai and English across the app')}
-              </p>
+            <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+              {bi('ภาษา (Language)', 'Language')}
             </div>
           </div>
 
@@ -255,20 +251,15 @@ export const SensorySettingsCard: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '0.75rem',
-            padding: '0.85rem 1rem',
-            borderRadius: '12px',
+            gap: '0.55rem',
+            padding: '0.68rem 0.85rem',
+            borderRadius: '11px',
             backgroundColor: 'var(--bg-surface-2)',
             border: '1px solid var(--border-subtle)',
           }}
         >
-          <div>
-            <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-              {bi('โหมดการแสดงผล (Appearance)', 'Appearance Mode')}
-            </div>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-              {bi('เลือกโหมดสว่างหรือโหมดมืดถนอมสายตา', 'Choose between bright light mode or eye-friendly dark mode')}
-            </p>
+          <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+            {bi('โหมดแสดงผล', 'Appearance')}
           </div>
 
           <div className="sub-tabs" role="group" aria-label={bi('เลือกโหมดการแสดงผล', 'Select appearance mode')}>
@@ -297,20 +288,20 @@ export const SensorySettingsCard: React.FC = () => {
         <div
           data-testid="color-theme-picker"
           style={{
-            padding: '0.95rem 1rem',
-            borderRadius: '12px',
+            padding: '0.75rem 0.85rem',
+            borderRadius: '11px',
             backgroundColor: 'var(--bg-surface-2)',
             border: '1px solid var(--border-subtle)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.75rem',
+            gap: '0.6rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
             <div
               style={{
-                width: '34px',
-                height: '34px',
+                width: '32px',
+                height: '32px',
                 borderRadius: '9px',
                 backgroundColor: 'var(--color-primary-bg)',
                 color: 'var(--color-primary)',
@@ -320,18 +311,10 @@ export const SensorySettingsCard: React.FC = () => {
                 flexShrink: 0,
               }}
             >
-              <Palette size={17} aria-hidden="true" />
+              <Palette size={16} aria-hidden="true" />
             </div>
-            <div>
-              <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                {bi('ธีมสีพาสเทล (Color Theme)', 'Pastel Color Theme')}
-              </div>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-                {bi(
-                  'เลือกโทนสีหลักของแอปได้ 5 สไตล์ รองรับทั้งโหมดสว่างและโหมดมืด',
-                  'Choose from 5 pastel accent palettes crafted for both Light & Dark modes'
-                )}
-              </p>
+            <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+              {bi('ธีมสีพาสเทล (5 สไตล์)', 'Pastel Color Theme')}
             </div>
           </div>
 
@@ -418,12 +401,9 @@ export const SensorySettingsCard: React.FC = () => {
         {/* Sound Toggle */}
         <ToggleRow
           id={soundSwitchId}
-          icon={<Volume2 size={17} aria-hidden="true" />}
-          title={bi('เสียงเอฟเฟกต์ (Sound Effects)', 'Sound Effects')}
-          description={bi(
-            'เปิดเสียงนุ่มนวลเมื่อบันทึกรายการ ติ๊กแผนงาน หรือปิดยอดเป้าหมาย',
-            'Play gentle feedback tones when saving transactions, checking tasks, or reaching goals'
-          )}
+          icon={<Volume2 size={16} aria-hidden="true" />}
+          title={bi('เสียงเอฟเฟกต์', 'Sound Effects')}
+          description={bi('เสียงเบาๆ เมื่อบันทึกหรือติ๊กรายการ', 'Gentle tones on actions')}
           checked={sensorySettings.soundEnabled}
           onChange={(next) => {
             updateSensorySettings({ soundEnabled: next });
@@ -436,8 +416,8 @@ export const SensorySettingsCard: React.FC = () => {
         {/* Volume Slider */}
         <div
           style={{
-            padding: '0.85rem 1rem',
-            borderRadius: '12px',
+            padding: '0.68rem 0.85rem',
+            borderRadius: '11px',
             backgroundColor: 'var(--bg-surface-2)',
             border: '1px solid var(--border-subtle)',
             opacity: sensorySettings.soundEnabled ? 1 : 0.55,
@@ -449,14 +429,14 @@ export const SensorySettingsCard: React.FC = () => {
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '0.5rem',
-              marginBottom: '0.5rem',
+              marginBottom: '0.4rem',
             }}
           >
             <label
               htmlFor={volumeSliderId}
-              style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}
+              style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}
             >
-              {bi('ระดับความดังเสียง:', 'Volume:')} <span className="stat-number">{volumePercent}%</span>
+              {bi('ความดังเสียง:', 'Volume:')} <span className="stat-number">{volumePercent}%</span>
             </label>
             <Button
               variant="secondary"
@@ -464,7 +444,7 @@ export const SensorySettingsCard: React.FC = () => {
               disabled={!sensorySettings.soundEnabled}
               onClick={() => SoundSynthesizer.playCoinSound()}
             >
-              {bi('ทดสอบเสียง', 'Test Sound')}
+              {bi('ทดสอบเสียง', 'Test')}
             </Button>
           </div>
           <input
@@ -486,12 +466,9 @@ export const SensorySettingsCard: React.FC = () => {
         {/* Haptic Feedback Toggle */}
         <ToggleRow
           id={hapticSwitchId}
-          icon={<Smartphone size={17} aria-hidden="true" />}
-          title={bi('การสั่นตอบสนอง (Haptic Feedback)', 'Haptic Feedback')}
-          description={bi(
-            'สั่นเบาๆ เมื่อกดปุ่มหรือบันทึกรายการบนอุปกรณ์มือถือที่รองรับ',
-            'Subtle vibration on supported mobile devices when tapping actions'
-          )}
+          icon={<Smartphone size={16} aria-hidden="true" />}
+          title={bi('การสั่นตอบสนอง (Haptic)', 'Haptic Feedback')}
+          description={bi('สั่นเบาๆ เมื่อกดปุ่มบนมือถือ', 'Subtle mobile vibration')}
           checked={sensorySettings.hapticEnabled}
           onChange={(next) => {
             updateSensorySettings({ hapticEnabled: next });
@@ -504,12 +481,9 @@ export const SensorySettingsCard: React.FC = () => {
         {/* Tilt Card Effect Toggle */}
         <ToggleRow
           id={tiltSwitchId}
-          icon={<Sparkles size={17} aria-hidden="true" />}
-          title={bi('เอฟเฟกต์การ์ดแบบเคลื่อนไหว (Card Motion)', 'Card Motion Effect')}
-          description={bi(
-            'เปิดการขยับการ์ดอย่างนุ่มนวลเมื่อชี้เมาส์ (ปิดได้หากต้องการความนิ่งสูงสุด)',
-            'Enable gentle 3D tilt hover motion on cards (disable for reduced motion)'
-          )}
+          icon={<Sparkles size={16} aria-hidden="true" />}
+          title={bi('เอฟเฟกต์ขยับการ์ด', 'Card Motion')}
+          description={bi('ขยับการ์ดเบาๆ เมื่อชี้เมาส์', 'Gentle 3D hover motion')}
           checked={sensorySettings.tiltEnabled}
           onChange={(next) => {
             SoundSynthesizer.playClickSound();

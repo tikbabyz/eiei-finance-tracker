@@ -108,10 +108,11 @@ export const BudgetCeilingsWidget: React.FC<BudgetCeilingsWidgetProps> = ({
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.24rem',
-              padding: '0.22rem 0.58rem',
+              gap: '0.26rem',
+              padding: '0.34rem 0.72rem',
+              minHeight: '34px',
               borderRadius: 'var(--radius-pill)',
-              fontSize: '0.72rem',
+              fontSize: '0.75rem',
               fontWeight: 700,
               backgroundColor: 'var(--accent-primary-soft)',
               border: '1.5px solid var(--accent-primary-border)',
@@ -204,12 +205,7 @@ export const BudgetCeilingsWidget: React.FC<BudgetCeilingsWidgetProps> = ({
             }}
           >
             <Target size={20} color="var(--accent-primary)" aria-hidden="true" />
-            <span>
-              {bi(
-                'ยังไม่ได้ตั้งเพดานงบรายหมวด — กด "ตั้งค่างบ" เพื่อกำหนดเพดานแต่ละหมวดแล้วติดตามได้จากหน้านี้ทันที',
-                'No category ceilings set yet — click "Set Budget" to track spending limits per category here'
-              )}
-            </span>
+            <span>{bi('ยังไม่ได้ตั้งเพดานงบ', 'No budget ceilings yet')}</span>
           </div>
         ) : (
           <div

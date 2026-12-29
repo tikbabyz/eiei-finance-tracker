@@ -8,10 +8,10 @@ import {
   AlertOctagon,
   Clock,
   Sparkles,
-  ArrowRight,
 } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
+import { InfoTip } from '../ui/InfoTip';
 import { GoalFeasibilityReport, GoalFeasibilityStatus } from '../../types/advisor';
 import { round2 } from '../../utils/dateUtils';
 import { useFinance } from '../../context/FinanceContext';
@@ -122,27 +122,18 @@ export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
           >
             <Target size={20} />
           </div>
-          <div>
-            <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-              {bi('วิเคราะห์ความเป็นไปได้ของเป้าหมายการออม', 'Savings Goal Feasibility Analysis')}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+            <h2 style={{ fontSize: '1.06rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+              {bi('วิเคราะห์เป้าหมายการออม', 'Goal Feasibility')}
             </h2>
-            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-              {bi(
+            <InfoTip
+              text={bi(
                 'เทียบยอดออมที่ต้องใช้ทุกเป้าหมายรวมกันกับกำลังการออมต่อเดือนของคุณ',
                 'Compare total monthly savings needed across all goals against your monthly capacity'
               )}
-            </p>
+            />
           </div>
         </div>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          icon={<ArrowRight size={14} />}
-          onClick={() => setActiveTab('planner')}
-        >
-          {bi('จัดการเป้าหมายออม', 'Manage Goals')}
-        </Button>
       </div>
 
       {/* Cross-Goal Capacity Bar */}
@@ -238,9 +229,24 @@ export const GoalFeasibilityCard: React.FC<GoalFeasibilityCardProps> = ({
           />
         </div>
 
-        <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-          {report.summaryAdvice}
-        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.25rem',
+              padding: '0.18rem 0.6rem',
+              borderRadius: 'var(--radius-pill)',
+              fontSize: '0.74rem',
+              fontWeight: 700,
+              backgroundColor: isShortfall ? 'var(--color-expense-bg)' : 'var(--color-income-bg)',
+              color: isShortfall ? 'var(--color-expense)' : 'var(--color-income)',
+            }}
+          >
+            {isShortfall ? bi('กำลังออมยังไม่พอ', 'Shortfall') : bi('กำลังออมเพียงพอ', 'On Track')} ({capacityUsagePct}%)
+          </span>
+          {report.summaryAdvice && <InfoTip text={report.summaryAdvice} />}
+        </div>
       </div>
 
       {/* Per-Goal Breakdown Cards */}

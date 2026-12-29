@@ -118,7 +118,7 @@ export const DashboardView: React.FC = () => {
               aria-selected={actionTab === 'budget'}
               data-testid="action-hub-tab-budget"
               className={`tt-action-hub-tab ${actionTab === 'budget' ? 'is-active' : ''}`}
-              style={{ padding: '0.38rem 0.42rem', fontSize: '0.75rem' }}
+              style={{ padding: '0.52rem 0.45rem', minHeight: '40px', fontSize: '0.78rem' }}
               onClick={() => handleSelectActionTab('budget')}
             >
               <Target size={13} aria-hidden="true" />
@@ -156,7 +156,7 @@ export const DashboardView: React.FC = () => {
               aria-selected={actionTab === 'today'}
               data-testid="action-hub-tab-today"
               className={`tt-action-hub-tab ${actionTab === 'today' ? 'is-active' : ''}`}
-              style={{ padding: '0.38rem 0.42rem', fontSize: '0.75rem' }}
+              style={{ padding: '0.52rem 0.45rem', minHeight: '40px', fontSize: '0.78rem' }}
               onClick={() => handleSelectActionTab('today')}
             >
               <CalendarCheck2 size={13} aria-hidden="true" />
@@ -185,7 +185,7 @@ export const DashboardView: React.FC = () => {
               aria-selected={actionTab === 'bills'}
               data-testid="action-hub-tab-bills"
               className={`tt-action-hub-tab ${actionTab === 'bills' ? 'is-active' : ''}`}
-              style={{ padding: '0.38rem 0.42rem', fontSize: '0.75rem' }}
+              style={{ padding: '0.52rem 0.45rem', minHeight: '40px', fontSize: '0.78rem' }}
               onClick={() => handleSelectActionTab('bills')}
             >
               <CalendarClock size={13} aria-hidden="true" />

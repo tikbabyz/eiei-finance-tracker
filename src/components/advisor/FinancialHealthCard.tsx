@@ -13,6 +13,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { Card } from '../ui/Card';
+import { InfoTip } from '../ui/InfoTip';
 import {
   FinancialHealthReport,
   HealthGrade,
@@ -150,16 +151,16 @@ export const FinancialHealthCard: React.FC<FinancialHealthCardProps> = ({ report
           >
             <Activity size={21} />
           </div>
-          <div>
-            <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-              {bi('คะแนนสุขภาพทางการเงิน (Financial Health Score)', 'Financial Health Score')}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+            <h2 style={{ fontSize: '1.06rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+              {bi('สุขภาพทางการเงิน', 'Financial Health')}
             </h2>
-            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-              {bi(
+            <InfoTip
+              text={bi(
                 `ประเมินรอบเดือน ${formatMonth(report.month)} จาก 5 เสาหลักการเงินส่วนบุคคล`,
                 `Assessment for ${formatMonth(report.month)} across 5 personal finance pillars`
               )}
-            </p>
+            />
           </div>
         </div>
 

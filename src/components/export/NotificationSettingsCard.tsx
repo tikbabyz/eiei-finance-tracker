@@ -15,6 +15,7 @@ import { useFinance } from '../../context/FinanceContext';
 import { useTranslation } from '../../i18n/useTranslation';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
+import { InfoTip } from '../ui/InfoTip';
 import { ALLOWED_BILL_LEAD_DAYS, PushDeviceSummary } from '../../types/notification';
 import {
   detectPushEnvironment,
@@ -188,42 +189,42 @@ export const NotificationSettingsCard: React.FC = () => {
   }> = [
     {
       key: 'billsDue',
-      title: bi('บิล & ค่างวดหนี้สิน (Shopee, TikTok, บัตร ฯลฯ)', 'Bills & Debt Installments'),
-      desc: bi('เตือนล่วงหน้าตามวันที่เลือก วันครบกำหนด และบิลเลยกำหนด', 'Upcoming due dates, due today, and overdue alerts'),
+      title: bi('บิล & ค่างวดหนี้สิน', 'Bills & Debt Installments'),
+      desc: bi('เตือนก่อนกำหนด วันครบกำหนด และเลยกำหนด', 'Before due date, due today & overdue'),
     },
     {
       key: 'plannerTasks',
-      title: bi('แผนงาน & กิจกรรมใน TT Planner', 'TT Planner Tasks & Events'),
-      desc: bi('สรุปกิจกรรมและแผนการเงินของวันนี้ในรอบเช้า 08:30 น.', 'Morning summary of your scheduled tasks today at 08:30'),
+      title: bi('แผนงาน TT Planner', 'TT Planner Tasks'),
+      desc: bi('สรุปกิจกรรมวันนี้รอบเช้า 08:30 น.', 'Morning summary at 08:30'),
     },
     {
       key: 'budgetAlerts',
-      title: bi('เพดานงบประมาณรายหมวด (75% และ 100%)', 'Category Budget Ceilings (75% & 100%)'),
-      desc: bi('แจ้งเตือนทันทีเมื่อบันทึกรายจ่ายแล้วแตะ 75% หรือเกิน 100% ของงบ', 'Instant alert when a category crosses 75% or 100%'),
+      title: bi('เพดานงบรายหมวด (75% / 100%)', 'Category Budget (75% / 100%)'),
+      desc: bi('เตือนทันทีเมื่อใช้จ่ายแตะ 75% หรือเกินงบ', 'Instant alert at 75% or over 100%'),
     },
     {
       key: 'dailyLogReminder',
-      title: bi('เตือนจดรายรับ-รายจ่ายประจำวัน (20:30 น.)', 'Evening Daily Log Reminder (20:30)'),
-      desc: bi('เตือนเบาๆ ช่วงเย็นเฉพาะวันที่ยังไม่ได้บันทึกรายการเลย', 'Gentle evening reminder only on days with no entries yet'),
+      title: bi('เตือนจดบัญชีประจำวัน (20:30 น.)', 'Daily Log Reminder (20:30)'),
+      desc: bi('เตือนเฉพาะวันที่ยังไม่ลงรายการ', 'Only on days with no entries yet'),
     },
     {
       key: 'savingsGoals',
-      title: bi('เป้าหมายการออม (Saving Goals)', 'Saving Goals Deadlines'),
-      desc: bi('แจ้งเตือนเมื่อเป้าหมายใกล้ถึงวันครบกำหนดภายใน 7 วัน', 'Reminds you within 7 days of a goal target date'),
+      title: bi('เป้าหมายการออม', 'Saving Goals'),
+      desc: bi('เตือนก่อนครบกำหนดภายใน 7 วัน', 'Within 7 days of target date'),
     },
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
       {/* Card 1: Mobile / iPad Web Push Setup */}
-      <Card>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+      <Card padding="sm">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.7rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
             <div
               style={{
-                width: '40px',
-                height: '40px',
-                borderRadius: '12px',
+                width: '34px',
+                height: '34px',
+                borderRadius: '10px',
                 backgroundColor: isCurrentDeviceSubscribed
                   ? 'var(--color-income-bg)'
                   : 'var(--accent-primary-soft)',
@@ -236,18 +237,18 @@ export const NotificationSettingsCard: React.FC = () => {
                 flexShrink: 0,
               }}
             >
-              <BellRing size={20} aria-hidden="true" />
+              <BellRing size={18} aria-hidden="true" />
             </div>
-            <div>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>
-                {bi('แจ้งเตือนบนมือถือ / iPad / คอม (Web Push)', 'Phone / iPad / Desktop Push Notifications')}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+              <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>
+                {bi('แจ้งเตือนอุปกรณ์ (Web Push)', 'Device Push Alerts')}
               </h3>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0.15rem 0 0' }}>
-                {bi(
+              <InfoTip
+                text={bi(
                   'เด้งขึ้นหน้าจอล็อกพร้อมเสียงเหมือนแอปทั่วไป ฟรี 100% — รอบเช้า 08:30 น. และรอบเย็น 20:30 น.',
                   'Native Lock Screen alerts with sound, 100% free — Morning 08:30 & Evening 20:30 (GMT+7)'
                 )}
-              </p>
+              />
             </div>
           </div>
 
@@ -408,7 +409,10 @@ export const NotificationSettingsCard: React.FC = () => {
                       type="button"
                       onClick={() => handleRemoveDevice(device)}
                       className="icon-btn-ghost"
-                      style={{ color: 'var(--color-expense)' }}
+                      style={{
+                        color: 'var(--color-expense)',
+                        backgroundColor: 'var(--color-expense-bg)',
+                      }}
                       aria-label={bi(`ลบอุปกรณ์ ${device.deviceName}`, `Remove ${device.deviceName}`)}
                       title={bi('ถอดอุปกรณ์ออก', 'Remove device')}
                     >
@@ -423,15 +427,18 @@ export const NotificationSettingsCard: React.FC = () => {
       </Card>
 
       {/* Card 2: Per-Topic Notification Preferences & Lock Screen Privacy */}
-      <Card>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '1rem' }}>
-          <div>
-            <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>
-              {bi('หัวข้อการแจ้งเตือน & ความเป็นส่วนตัว', 'Notification Topics & Privacy')}
+      <Card padding="sm">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>
+              {bi('หัวข้อแจ้งเตือน & ความเป็นส่วนตัว', 'Topics & Privacy')}
             </h3>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0.15rem 0 0' }}>
-              {bi('เลือกเปิด-ปิดแยกแต่ละเรื่องได้ การตั้งค่าจะซิงก์ข้ามทุกอุปกรณ์อัตโนมัติ', 'Toggle each topic individually — synced across all devices')}
-            </p>
+            <InfoTip
+              text={bi(
+                'เลือกเปิด-ปิดแยกแต่ละเรื่องได้ การตั้งค่าจะซิงก์ข้ามทุกอุปกรณ์อัตโนมัติ',
+                'Toggle each topic individually — synced across all devices'
+              )}
+            />
           </div>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 600 }}>
             <input
@@ -441,7 +448,7 @@ export const NotificationSettingsCard: React.FC = () => {
                 SoundSynthesizer.playClickSound();
                 updateNotificationSettings({ enabled: e.target.checked });
               }}
-              style={{ width: '17px', height: '17px', accentColor: 'var(--accent-primary)' }}
+              style={{ width: '19px', height: '19px', accentColor: 'var(--accent-primary)' }}
             />
             <span>{notificationSettings.enabled ? bi('เปิดใช้งาน', 'Enabled') : bi('ปิดชั่วคราว', 'Paused')}</span>
           </label>
@@ -452,7 +459,7 @@ export const NotificationSettingsCard: React.FC = () => {
           style={{
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.6rem',
+            gap: '0.45rem',
             opacity: notificationSettings.enabled ? 1 : 0.55,
             pointerEvents: notificationSettings.enabled ? 'auto' : 'none',
           }}
@@ -462,10 +469,10 @@ export const NotificationSettingsCard: React.FC = () => {
               key={row.key}
               style={{
                 display: 'flex',
-                alignItems: 'flex-start',
+                alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: '0.85rem',
-                padding: '0.72rem 0.85rem',
+                gap: '0.75rem',
+                padding: '0.6rem 0.78rem',
                 borderRadius: 'var(--radius-md)',
                 backgroundColor: 'var(--bg-surface-2)',
                 border: '1px solid var(--border-subtle)',
@@ -473,10 +480,10 @@ export const NotificationSettingsCard: React.FC = () => {
               }}
             >
               <div>
-                <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                   {row.title}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.14rem' }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.08rem' }}>
                   {row.desc}
                 </div>
               </div>
@@ -487,7 +494,7 @@ export const NotificationSettingsCard: React.FC = () => {
                   SoundSynthesizer.playClickSound();
                   updateNotificationSettings({ [row.key]: e.target.checked });
                 }}
-                style={{ width: '17px', height: '17px', marginTop: '2px', flexShrink: 0, accentColor: 'var(--accent-primary)' }}
+                style={{ width: '19px', height: '19px', flexShrink: 0, accentColor: 'var(--accent-primary)' }}
               />
             </label>
           ))}

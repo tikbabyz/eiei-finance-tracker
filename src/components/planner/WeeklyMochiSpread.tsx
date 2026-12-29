@@ -389,7 +389,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                 aria-label={bi('สัปดาห์ก่อนหน้า', 'Previous week')}
               >
                 <ChevronLeft size={14} />
-                <span>{bi('สัปดาห์ก่อน', 'Prev')}</span>
+                <span>{bi('ก่อนหน้า', 'Prev')}</span>
               </button>
 
               <button
@@ -413,7 +413,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                 }}
                 aria-label={bi('สัปดาห์ถัดไป', 'Next week')}
               >
-                <span>{bi('สัปดาห์ถัดไป', 'Next')}</span>
+                <span>{bi('ถัดไป', 'Next')}</span>
                 <ChevronRight size={14} />
               </button>
             </div>

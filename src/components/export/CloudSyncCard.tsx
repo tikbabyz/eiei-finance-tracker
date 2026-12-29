@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { Button } from '../ui/Button';
+import { InfoTip } from '../ui/InfoTip';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { useTranslation } from '../../i18n/useTranslation';
 
@@ -115,24 +116,24 @@ export const CloudSyncCard: React.FC = () => {
   };
 
   return (
-    <div className="fintech-card" data-testid="cloud-sync-card" style={{ padding: '1.35rem' }}>
-      {/* Header */}
+    <div className="fintech-card" data-testid="cloud-sync-card" style={{ padding: '1rem' }}>
+      {/* Compact Header */}
       <div
         style={{
           display: 'flex',
-          alignItems: 'flex-start',
+          alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '0.75rem',
-          marginBottom: '1.1rem',
+          gap: '0.55rem',
+          marginBottom: '0.8rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
           <div
             style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '11px',
+              width: '34px',
+              height: '34px',
+              borderRadius: '10px',
               backgroundColor: isCloudMode ? 'var(--color-primary-bg)' : 'var(--bg-surface-2)',
               color: isCloudMode ? 'var(--color-primary)' : 'var(--text-secondary)',
               display: 'flex',
@@ -141,23 +142,25 @@ export const CloudSyncCard: React.FC = () => {
               flexShrink: 0,
             }}
           >
-            {isCloudMode ? <Cloud size={20} aria-hidden="true" /> : <HardDrive size={20} aria-hidden="true" />}
+            {isCloudMode ? <Cloud size={18} aria-hidden="true" /> : <HardDrive size={18} aria-hidden="true" />}
           </div>
-          <div>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>
-              {bi('การซิงก์ Cloud & ความปลอดภัย', 'Cloud Sync & Security')}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>
+              {bi('ซิงก์ Cloud & ความปลอดภัย', 'Cloud Sync & Security')}
             </h3>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-              {isCloudMode
-                ? bi(
-                    'เชื่อมต่อ Cloud Postgres (Neon/Supabase) เพื่อซิงก์ข้อมูลข้ามอุปกรณ์อัตโนมัติ',
-                    'Connected to Cloud Postgres (Neon/Supabase) for automatic cross-device sync'
-                  )
-                : bi(
-                    'จัดเก็บข้อมูลในเบราว์เซอร์เครื่องนี้แบบส่วนตัว 100%',
-                    'Stored 100% privately in this browser on your device'
-                  )}
-            </p>
+            <InfoTip
+              text={
+                isCloudMode
+                  ? bi(
+                      'เชื่อมต่อ Cloud Postgres (Neon/Supabase) เพื่อซิงก์ข้อมูลข้ามอุปกรณ์อัตโนมัติ',
+                      'Connected to Cloud Postgres (Neon/Supabase) for automatic cross-device sync'
+                    )
+                  : bi(
+                      'จัดเก็บข้อมูลในเบราว์เซอร์เครื่องนี้แบบส่วนตัว 100%',
+                      'Stored 100% privately in this browser on your device'
+                    )
+              }
+            />
           </div>
         </div>
 
@@ -165,10 +168,10 @@ export const CloudSyncCard: React.FC = () => {
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '0.35rem',
-            fontSize: '0.78rem',
+            gap: '0.3rem',
+            fontSize: '0.73rem',
             fontWeight: 600,
-            padding: '0.28rem 0.7rem',
+            padding: '0.22rem 0.6rem',
             borderRadius: 'var(--radius-pill)',
             backgroundColor: statusMeta.bg,
             color: statusMeta.color,
@@ -179,61 +182,50 @@ export const CloudSyncCard: React.FC = () => {
         </span>
       </div>
 
-      {/* Live Status Grid */}
+      {/* Live Status Grid (DRY: no repeating Storage Mode already in status pill) */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-          gap: '0.75rem',
-          padding: '0.95rem',
-          borderRadius: '12px',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: '0.65rem',
+          padding: '0.72rem 0.85rem',
+          borderRadius: '11px',
           backgroundColor: 'var(--bg-surface-2)',
           border: '1px solid var(--border-subtle)',
-          marginBottom: '1.1rem',
+          marginBottom: '0.8rem',
         }}
       >
         <div>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-            {bi('โหมดจัดเก็บข้อมูล', 'Storage Mode')}
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            {bi('ซิงก์ล่าสุด', 'Last Synced')}
           </span>
-          <div style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
-            {isCloudMode
-              ? 'Cloud Postgres (Neon/Supabase)'
-              : bi('โหมดในเครื่อง (Offline)', 'Local Mode (Offline)')}
-          </div>
-        </div>
-
-        <div>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-            {bi('ซิงก์ล่าสุดเมื่อ', 'Last Synced')}
-          </span>
-          <div className="stat-number" style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+          <div className="stat-number" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.12rem' }}>
             {isCloudMode
               ? formatSyncTimestamp(lastSyncedAt, locale)
-              : bi('บันทึกทันทีในเครื่อง', 'Saved locally instantly')}
+              : bi('บันทึกในเครื่องทันที', 'Saved locally')}
           </div>
         </div>
 
         <div>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-            {bi('สถานะล็อกรหัสผ่าน', 'Passcode Lock')}
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            {bi('ล็อกรหัสผ่าน', 'Passcode Lock')}
           </span>
           <div
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.35rem',
-              fontSize: '0.92rem',
+              gap: '0.3rem',
+              fontSize: '0.84rem',
               fontWeight: 600,
               color: isPasscodeEnabled ? 'var(--color-income)' : 'var(--text-secondary)',
-              marginTop: '0.2rem',
+              marginTop: '0.12rem',
             }}
           >
-            <ShieldCheck size={15} aria-hidden="true" />
+            <ShieldCheck size={14} aria-hidden="true" />
             <span>
               {isPasscodeEnabled
-                ? bi('เปิดใช้งาน Passcode Lock', 'Passcode Lock Enabled')
-                : bi('ไม่ได้เปิดล็อกรหัสผ่าน', 'Passcode Not Enabled')}
+                ? bi('เปิดล็อกแล้ว', 'Enabled')
+                : bi('ยังไม่เปิด', 'Off')}
             </span>
           </div>
         </div>

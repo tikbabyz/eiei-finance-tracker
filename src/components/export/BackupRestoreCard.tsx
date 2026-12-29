@@ -5,6 +5,7 @@ import { Database, Download, Upload, AlertTriangle, FileJson, Check } from 'luci
 import { useFinance } from '../../context/FinanceContext';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { InfoTip } from '../ui/InfoTip';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { useTranslation } from '../../i18n/useTranslation';
 
@@ -81,13 +82,13 @@ export const BackupRestoreCard: React.FC = () => {
   ];
 
   return (
-    <div className="fintech-card" data-testid="backup-restore-card" style={{ padding: '1.35rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', marginBottom: '1rem' }}>
+    <div className="fintech-card" data-testid="backup-restore-card" style={{ padding: '1rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.75rem' }}>
         <div
           style={{
-            width: '38px',
-            height: '38px',
-            borderRadius: '11px',
+            width: '34px',
+            height: '34px',
+            borderRadius: '10px',
             backgroundColor: 'var(--color-primary-bg)',
             color: 'var(--color-primary)',
             display: 'flex',
@@ -96,28 +97,28 @@ export const BackupRestoreCard: React.FC = () => {
             flexShrink: 0,
           }}
         >
-          <Database size={20} aria-hidden="true" />
+          <Database size={18} aria-hidden="true" />
         </div>
-        <div>
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>
-            {bi('สำรองและกู้คืนข้อมูลครบชุด (JSON Backup v2)', 'Full Backup & Restore (JSON v2)')}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+          <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>
+            {bi('สำรอง & กู้คืน (JSON v2)', 'Backup & Restore (JSON v2)')}
           </h3>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-            {bi(
-              'ย้ายเครื่อง เก็บสำรองข้อมูลทั้งหมดทุกหมวด หรือกู้คืนได้ทั้งไฟล์เวอร์ชัน 1 และ 2',
-              'Move devices, archive all workspace data, or restore v1 & v2 backup files'
+          <InfoTip
+            text={bi(
+              'สำรองข้อมูลครบทุกส่วน (ธุรกรรม หมวดหมู่ งบ เป้าออม หนี้ แผนวัน รายการประจำ แผนเงินเดือน) และรองรับกู้คืนทั้ง v1 และ v2 แบบ Atomic',
+              'Full workspace backup (transactions, categories, budgets, goals, debts, planner, recurring, salary plan). Supports atomic v1 & v2 restore.'
             )}
-          </p>
+          />
         </div>
       </div>
 
-      {/* v2 Complete Coverage Badges */}
+      {/* Compact v2 Coverage Badges */}
       <div
         style={{
           display: 'flex',
           flexWrap: 'wrap',
-          gap: '0.45rem',
-          marginBottom: '1.1rem',
+          gap: '0.35rem',
+          marginBottom: '0.85rem',
         }}
       >
         {coverageItems.map((item) => (
@@ -125,8 +126,8 @@ export const BackupRestoreCard: React.FC = () => {
             key={item.label}
             className="stat-number"
             style={{
-              fontSize: '0.75rem',
-              padding: '0.25rem 0.65rem',
+              fontSize: '0.72rem',
+              padding: '0.18rem 0.55rem',
               borderRadius: 'var(--radius-pill)',
               backgroundColor: 'var(--bg-surface-2)',
               border: '1px solid var(--border-subtle)',
@@ -141,73 +142,57 @@ export const BackupRestoreCard: React.FC = () => {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-          gap: '1rem',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))',
+          gap: '0.65rem',
         }}
       >
         {/* Export Backup JSON */}
         <div
           style={{
-            padding: '1.1rem',
-            borderRadius: '12px',
+            padding: '0.75rem 0.85rem',
+            borderRadius: '11px',
             backgroundColor: 'var(--bg-surface-2)',
             border: '1px solid var(--border-subtle)',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            gap: '0.9rem',
+            gap: '0.55rem',
           }}
         >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600, fontSize: '0.92rem' }}>
-              <Download size={17} color="var(--color-primary)" aria-hidden="true" />
-              <span>{bi('ดาวน์โหลดไฟล์สำรองข้อมูล (v2)', 'Download Backup File (v2)')}</span>
-            </div>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.35rem', lineHeight: 1.5 }}>
-              {bi(
-                'ส่งออกครบทุกส่วน ได้แก่ ธุรกรรม หมวดหมู่ งบประมาณ เป้าหมายออม หนี้สิน แผนชีวิต รายการประจำ แผนเงินเดือน และการตั้งค่า',
-                'Exports everything: transactions, categories, budgets, savings goals, debts, planner tasks, recurring items, salary plan, and preferences'
-              )}
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600, fontSize: '0.84rem' }}>
+            <Download size={15} color="var(--color-primary)" aria-hidden="true" />
+            <span>{bi('สำรองข้อมูลครบชุด', 'Export Backup')}</span>
           </div>
 
           <Button
             variant="outline"
-            size="md"
+            size="sm"
             onClick={() => {
               SoundSynthesizer.playClickSound();
               exportBackupJson();
             }}
-            icon={<FileJson size={16} aria-hidden="true" />}
+            icon={<FileJson size={15} aria-hidden="true" />}
           >
-            {bi('ดาวน์โหลด Backup JSON v2', 'Download Backup JSON v2')}
+            {bi('ดาวน์โหลด JSON v2', 'Download JSON v2')}
           </Button>
         </div>
 
         {/* Restore Backup JSON */}
         <div
           style={{
-            padding: '1.1rem',
-            borderRadius: '12px',
+            padding: '0.75rem 0.85rem',
+            borderRadius: '11px',
             backgroundColor: 'var(--bg-surface-2)',
             border: '1px solid var(--border-subtle)',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            gap: '0.9rem',
+            gap: '0.55rem',
           }}
         >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600, fontSize: '0.92rem' }}>
-              <Upload size={17} color="var(--color-primary)" aria-hidden="true" />
-              <span>{bi('กู้คืนข้อมูลจากไฟล์ JSON', 'Restore from JSON Backup')}</span>
-            </div>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.35rem', lineHeight: 1.5 }}>
-              {bi(
-                'เลือกไฟล์สำรอง JSON (รองรับ v1 และ v2) ระบบตรวจสอบโครงสร้างและกู้คืนแบบ Atomic พร้อมย้อนกลับอัตโนมัติหากไฟล์เสียหาย',
-                'Select a JSON backup (v1 or v2). Validated and restored atomically with automatic rollback if corrupted'
-              )}
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600, fontSize: '0.84rem' }}>
+            <Upload size={15} color="var(--color-primary)" aria-hidden="true" />
+            <span>{bi('กู้คืนจากไฟล์ (v1 / v2)', 'Restore File (v1 / v2)')}</span>
           </div>
 
           <input
@@ -221,14 +206,14 @@ export const BackupRestoreCard: React.FC = () => {
 
           <Button
             variant="secondary"
-            size="md"
+            size="sm"
             onClick={() => {
               SoundSynthesizer.playClickSound();
               fileInputRef.current?.click();
             }}
-            icon={<Upload size={16} aria-hidden="true" />}
+            icon={<Upload size={15} aria-hidden="true" />}
           >
-            {bi('เลือกไฟล์ JSON เพื่อกู้คืน', 'Choose JSON File to Restore')}
+            {bi('เลือกไฟล์ JSON กู้คืน', 'Choose JSON File')}
           </Button>
         </div>
       </div>

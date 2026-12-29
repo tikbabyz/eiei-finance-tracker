@@ -161,45 +161,37 @@ export const TodayPlanWidget: React.FC<TodayPlanWidgetProps> = ({ embedded = fal
           </span>
         </div>
 
-        {/* Compact Estimated Cost vs Safe-to-Spend Strip */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.4rem',
-            padding: '0.42rem 0.65rem',
-            borderRadius: '10px',
-            backgroundColor: isOverDailySafe ? 'var(--color-warning-bg)' : 'var(--bg-surface-2)',
-            border: isOverDailySafe
-              ? '1px solid var(--color-warning-border)'
-              : '1px solid var(--border-subtle)',
-            fontSize: '0.73rem',
-            marginBottom: '0.58rem',
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.28rem', color: 'var(--text-secondary)' }}>
-            <Coins size={12} color={isOverDailySafe ? 'var(--color-warning)' : 'var(--accent-primary)'} aria-hidden="true" />
-            <span>{bi('แผนจ่ายวันนี้:', 'Planned today:')}</span>
+        {/* Compact Planned Expense Strip (DRY: Safe/day is shown once in Hero) */}
+        {todayEstimatedCost > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.4rem',
+              padding: '0.44rem 0.68rem',
+              borderRadius: '10px',
+              backgroundColor: isOverDailySafe ? 'var(--color-warning-bg)' : 'var(--bg-surface-2)',
+              border: isOverDailySafe
+                ? '1px solid var(--color-warning-border)'
+                : '1px solid var(--border-subtle)',
+              fontSize: '0.76rem',
+              marginBottom: '0.58rem',
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: 'var(--text-secondary)' }}>
+              <Coins size={13} color={isOverDailySafe ? 'var(--color-warning)' : 'var(--accent-primary)'} aria-hidden="true" />
+              <span>{bi('แผนจ่ายวันนี้', 'Planned today')}</span>
+            </span>
             <strong
               className="stat-number"
               style={{ color: isOverDailySafe ? 'var(--color-warning)' : 'var(--text-primary)' }}
             >
               {maskCurrency(`฿${todayEstimatedCost.toLocaleString(numLocale)}`, isPrivacyMode)}
             </strong>
-          </span>
-          <span className="stat-number" style={{ color: 'var(--text-muted)' }}>
-            {bi('Safe/วัน:', 'Safe/day:')}{' '}
-            <strong
-              style={{
-                color: safeToSpendPerDay >= 0 ? 'var(--color-income)' : 'var(--color-expense)',
-              }}
-            >
-              {maskCurrency(`฿${Math.round(safeToSpendPerDay).toLocaleString(numLocale)}`, isPrivacyMode)}
-            </strong>
-          </span>
-        </div>
+          </div>
+        )}
 
         {/* Tasks Checklist */}
         {visibleTasks.length === 0 ? (
@@ -213,10 +205,7 @@ export const TodayPlanWidget: React.FC<TodayPlanWidgetProps> = ({ embedded = fal
               fontSize: '0.8rem',
             }}
           >
-            {bi(
-              'ยังไม่มีกิจกรรมในแผนวันนี้ — เพิ่มงานได้ในแท็บแพลนเนอร์',
-              'No tasks planned for today — add one in the Planner tab'
-            )}
+            {bi('ไม่มีแผนค้างวันนี้', 'No tasks planned today')}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>

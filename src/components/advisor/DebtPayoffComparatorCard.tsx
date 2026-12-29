@@ -8,12 +8,12 @@ import {
   ShieldCheck,
   Award,
   CreditCard,
-  ArrowRight,
   SlidersHorizontal,
   Percent,
 } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
+import { InfoTip } from '../ui/InfoTip';
 import { DebtItem } from '../../types/debt';
 import { PayoffStrategyResult } from '../../types/advisor';
 import { DebtPayoffEngine } from '../../services/analytics/DebtPayoffEngine';
@@ -402,30 +402,18 @@ export const DebtPayoffComparatorCard: React.FC<DebtPayoffComparatorCardProps> =
           >
             <CreditCard size={20} />
           </div>
-          <div>
-            <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-              {bi(
-                'จำลองแผนปลดหนี้ (Snowball vs Avalanche) & เตือนผ่อน 0%',
-                'Debt Payoff Simulator (Snowball vs Avalanche) & 0% Tracker'
-              )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+            <h2 style={{ fontSize: '1.06rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+              {bi('แผนปลดหนี้ & ผ่อน 0%', 'Payoff Simulator & 0%')}
             </h2>
-            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-              {bi(
-                'เปรียบเทียบกลยุทธ์ปิดหนี้และลองปรับเงินโปะเพิ่มต่อเดือนแบบเรียลไทม์',
-                'Compare payoff strategies and simulate extra monthly payments in real time'
+            <InfoTip
+              text={bi(
+                'เปรียบเทียบกลยุทธ์ปิดหนี้ (Snowball vs Avalanche) และลองปรับเงินโปะเพิ่มต่อเดือนแบบเรียลไทม์',
+                'Compare Snowball vs Avalanche payoff strategies and simulate extra monthly payments in real time'
               )}
-            </p>
+            />
           </div>
         </div>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          icon={<ArrowRight size={14} />}
-          onClick={() => setActiveTab('planner')}
-        >
-          {bi('จัดการหนี้ในวางแผน', 'Manage in Planner')}
-        </Button>
       </div>
 
       {/* 0% Installment Alert Banner */}

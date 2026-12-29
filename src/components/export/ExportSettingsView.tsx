@@ -9,6 +9,7 @@ import { SensorySettingsCard } from './SensorySettingsCard';
 import { StorageStatusCard } from './StorageStatusCard';
 import { NotificationSettingsCard } from './NotificationSettingsCard';
 import { CategoriesView } from '../categories/CategoriesView';
+import { InfoTip } from '../ui/InfoTip';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { useTranslation } from '../../i18n/useTranslation';
 
@@ -38,32 +39,32 @@ export const ExportSettingsView: React.FC = () => {
   }, []);
 
   const subTabs: Array<{ id: SettingsSubTab; label: string; icon: React.ReactNode }> = [
-    { id: 'data', label: bi('ข้อมูล & ส่งออก', 'Data & Export'), icon: <Database size={15} aria-hidden="true" /> },
-    { id: 'notifications', label: bi('การแจ้งเตือน', 'Notifications'), icon: <Bell size={15} aria-hidden="true" /> },
-    { id: 'categories', label: bi('หมวดหมู่', 'Categories'), icon: <Tag size={15} aria-hidden="true" /> },
-    { id: 'system', label: bi('การแสดงผล & ระบบ', 'Appearance & System'), icon: <Sliders size={15} aria-hidden="true" /> },
+    { id: 'data', label: bi('ข้อมูล & ส่งออก', 'Data & Export'), icon: <Database size={14} aria-hidden="true" /> },
+    { id: 'notifications', label: bi('แจ้งเตือน', 'Alerts'), icon: <Bell size={14} aria-hidden="true" /> },
+    { id: 'categories', label: bi('หมวดหมู่', 'Categories'), icon: <Tag size={14} aria-hidden="true" /> },
+    { id: 'system', label: bi('หน้าตา & ระบบ', 'Display & System'), icon: <Sliders size={14} aria-hidden="true" /> },
   ];
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
-      {/* Unified Settings Hub Header + Sub-Tabs */}
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+      {/* Compact Unified Settings Hub Header + 2x2 Mobile Sub-Tabs */}
       <div
         className="fintech-card"
         style={{
-          padding: '1.1rem 1.4rem',
+          padding: '0.85rem 1rem',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '0.9rem',
+          gap: '0.7rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
           <div
             style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '14px',
+              width: '36px',
+              height: '36px',
+              borderRadius: '11px',
               backgroundColor: 'var(--accent-primary-soft)',
               border: '1.5px solid var(--accent-primary-border)',
               color: 'var(--accent-primary)',
@@ -73,22 +74,26 @@ export const ExportSettingsView: React.FC = () => {
               flexShrink: 0,
             }}
           >
-            <Settings size={20} aria-hidden="true" />
+            <Settings size={18} aria-hidden="true" />
           </div>
-          <div>
-            <h2 style={{ fontSize: '1.08rem', fontWeight: 700, margin: 0 }}>
-              {bi('ตั้งค่า & จัดการข้อมูล', 'Settings & Data Management')}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <h2 style={{ fontSize: '1.02rem', fontWeight: 700, margin: 0 }}>
+              {bi('ตั้งค่า & ข้อมูล', 'Settings & Data')}
             </h2>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-              {bi(
-                'ซิงก์ Cloud ส่งออก Excel สำรองข้อมูล จัดการหมวดหมู่ และปรับแต่งแอป TT Finance',
-                'Cloud sync, Excel reports, backups, categories, and TT Finance preferences'
+            <InfoTip
+              text={bi(
+                'ซิงก์ Cloud ส่งออก Excel สำรองข้อมูล จัดการหมวดหมู่ แจ้งเตือน และปรับแต่งแอป TT Finance',
+                'Cloud sync, Excel reports, backups, categories, alerts, and TT Finance preferences'
               )}
-            </p>
+            />
           </div>
         </div>
 
-        <div className="sub-tabs" role="tablist" aria-label={bi('หมวดการตั้งค่า', 'Settings sections')}>
+        <div
+          className="sub-tabs tt-settings-subtabs"
+          role="tablist"
+          aria-label={bi('หมวดการตั้งค่า', 'Settings sections')}
+        >
           {subTabs.map((tab) => {
             const isActive = subTab === tab.id;
             return (
@@ -116,7 +121,7 @@ export const ExportSettingsView: React.FC = () => {
 
       {/* Sub-Tab 1: Data, Cloud Sync, Excel & Backup */}
       {subTab === 'data' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           <div className="settings-grid-2col">
             <CloudSyncCard />
             <BackupRestoreCard />

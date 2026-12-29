@@ -5,6 +5,7 @@ import { useFinance } from '../../context/FinanceContext';
 import { PlusCircle, Sparkles, PiggyBank, Trash2 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { InfoTip } from '../ui/InfoTip';
 import { BudgetOverviewCard } from './BudgetOverviewCard';
 import { SalaryPlannerCard } from './SalaryPlannerCard';
 import { SavingsGoalCard } from './SavingsGoalCard';
@@ -98,15 +99,15 @@ export const SavingsGoalsSection: React.FC = () => {
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '1rem',
-          marginBottom: '1rem',
+          gap: '0.5rem',
+          marginBottom: '0.65rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
           <div
             style={{
-              width: '40px',
-              height: '40px',
+              width: '34px',
+              height: '34px',
               borderRadius: 'var(--radius-md)',
               backgroundColor: 'var(--color-income-bg)',
               color: 'var(--color-income)',
@@ -116,51 +117,47 @@ export const SavingsGoalsSection: React.FC = () => {
               flexShrink: 0,
             }}
           >
-            <PiggyBank size={22} />
+            <PiggyBank size={18} />
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <h2
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <h2
+              style={{
+                fontSize: '1.05rem',
+                fontWeight: 700,
+                margin: 0,
+                color: 'var(--text-primary)',
+              }}
+            >
+              เป้าหมายการออม
+            </h2>
+            <InfoTip text="สะสมเงินออมเพื่อเป้าหมายสำคัญ พร้อมติดตามความคืบหน้าและฝาก-ถอนได้ตลอดเวลา" />
+            {completedGoalsCount > 0 && (
+              <span
                 style={{
-                  fontSize: '1.15rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.2rem',
+                  padding: '0.12rem 0.48rem',
+                  borderRadius: 'var(--radius-pill)',
+                  backgroundColor: 'var(--color-income-bg)',
+                  color: 'var(--color-income)',
+                  fontSize: '0.72rem',
                   fontWeight: 700,
-                  margin: 0,
-                  color: 'var(--text-primary)',
                 }}
               >
-                เป้าหมายการออมเงิน
-              </h2>
-              {completedGoalsCount > 0 && (
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.25rem',
-                    padding: '0.15rem 0.55rem',
-                    borderRadius: 'var(--radius-pill)',
-                    backgroundColor: 'var(--color-income-bg)',
-                    color: 'var(--color-income)',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                  }}
-                >
-                  <Sparkles size={12} /> สำเร็จแล้ว {completedGoalsCount} เป้าหมาย
-                </span>
-              )}
-            </div>
-            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-              สะสมเงินออมเพื่อเป้าหมายสำคัญ พร้อมติดตามความคืบหน้าและฝาก-ถอนได้ตลอดเวลา
-            </p>
+                <Sparkles size={11} /> สำเร็จ {completedGoalsCount}
+              </span>
+            )}
           </div>
         </div>
 
         <Button
           variant="success"
-          size="md"
-          icon={<PlusCircle size={17} />}
+          size="sm"
+          icon={<PlusCircle size={15} />}
           onClick={handleCreateNewGoal}
         >
-          เพิ่มเป้าหมายใหม่
+          เพิ่มเป้าหมาย
         </Button>
       </div>
 
@@ -169,40 +166,39 @@ export const SavingsGoalsSection: React.FC = () => {
         <div
           className="fintech-card"
           style={{
-            padding: '1rem 1.25rem',
-            marginBottom: '1.25rem',
+            padding: '0.65rem 0.9rem',
+            marginBottom: '0.75rem',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '1rem',
+            gap: '0.5rem 0.9rem',
           }}
         >
-          <div>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              ยอดเงินออมสะสมรวมทุกเป้าหมาย
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.45rem', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+              ออมสะสมรวม
             </span>
-            <div
+            <span
               className="stat-number"
               style={{
-                fontSize: '1.35rem',
+                fontSize: '1.08rem',
                 fontWeight: 700,
                 color: 'var(--color-income)',
-                marginTop: '0.15rem',
               }}
             >
-              ฿{totalSaved.toLocaleString('th-TH')}{' '}
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                / ฿{totalTarget.toLocaleString('th-TH')} (คืบหน้าเฉลี่ย {overallSavingsPct}%)
-              </span>
-            </div>
+              ฿{totalSaved.toLocaleString('th-TH')}
+            </span>
+            <span className="stat-number" style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+              / ฿{totalTarget.toLocaleString('th-TH')} ({overallSavingsPct}%)
+            </span>
           </div>
 
-          <div style={{ minWidth: '180px', flex: 1, maxWidth: '280px' }}>
+          <div style={{ minWidth: '140px', flex: 1, maxWidth: '240px' }}>
             <div
               style={{
                 width: '100%',
-                height: '8px',
+                height: '7px',
                 backgroundColor: 'var(--bg-surface-2)',
                 borderRadius: 'var(--radius-pill)',
                 overflow: 'hidden',
@@ -286,8 +282,8 @@ export const SavingsGoalsSection: React.FC = () => {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(285px, 1fr))',
-            gap: '1.15rem',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(275px, 1fr))',
+            gap: '0.7rem',
           }}
         >
           {savingsGoals.map((goal) => (

@@ -217,11 +217,8 @@ export const UpcomingBillsStrip: React.FC<UpcomingBillsStripProps> = ({
             }}
           >
             <CheckCircle2 size={20} color="var(--color-income)" aria-hidden="true" />
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-              {bi(
-                'ไม่มีบิลหรือค่างวดครบกำหนดใน 7 วันข้างหน้า',
-                'No bills or debt installments due in the next 7 days'
-              )}
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500, margin: 0 }}>
+              {bi('ไม่มีบิลใน 7 วันนี้', 'No bills due in 7 days')}
             </p>
           </div>
         ) : (

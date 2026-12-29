@@ -121,10 +121,11 @@ export const SavingsGoalsCarousel: React.FC<SavingsGoalsCarouselProps> = ({
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.2rem',
-              padding: '0.24rem 0.58rem',
+              gap: '0.22rem',
+              padding: '0.32rem 0.68rem',
+              minHeight: '34px',
               borderRadius: 'var(--radius-pill)',
-              fontSize: '0.72rem',
+              fontSize: '0.74rem',
               fontWeight: 700,
               backgroundColor: 'var(--accent-primary-soft)',
               color: 'var(--accent-primary)',
@@ -265,31 +266,9 @@ export const SavingsGoalsCarousel: React.FC<SavingsGoalsCarouselProps> = ({
               <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
             </span>
             <span>{bi('เป้าหมายใหม่', 'New Goal')}</span>
-            <span style={{ fontSize: '0.7rem', fontWeight: 400, color: 'var(--text-muted)' }}>
-              {bi('แตะเพื่อเริ่มตั้งเป้าออม', 'Tap to start a savings goal')}
-            </span>
           </button>
         )}
       </div>
-
-      {/* Subtle footer hint */}
-      {savingsGoals.length > 0 && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '0.68rem',
-            color: 'var(--text-muted)',
-            paddingTop: '0.05rem',
-          }}
-        >
-          <span>{bi('แตะการ์ดเพื่อฝากเงินออมด่วน', 'Tap a card for quick deposit')}</span>
-          {savingsGoals.length > 2 && (
-            <span>{bi('เลื่อนดูเพิ่ม →', 'Swipe →')}</span>
-          )}
-        </div>
-      )}
 
       {/* Quick Deposit Modal */}
       <SavingsDepositModal

@@ -7,6 +7,7 @@ import { Category, CategoryBucket } from '../../types/category';
 import { TransactionType } from '../../types/transaction';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { InfoTip } from '../ui/InfoTip';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { CategoryFormModal } from './CategoryFormModal';
 import { CategoryDeleteGuardDialog } from './CategoryDeleteGuardDialog';
@@ -103,53 +104,59 @@ export const CategoryList: React.FC = () => {
   };
 
   return (
-    <div className="fintech-card" style={{ padding: '1.35rem' }}>
-      {/* Header and Add Button */}
+    <div className="fintech-card" style={{ padding: '1rem' }}>
+      {/* Compact Header and Add Button */}
       <div
         style={{
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '0.85rem',
-          marginBottom: '1.1rem',
+          gap: '0.6rem',
+          marginBottom: '0.8rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Tag size={19} color="var(--color-primary)" aria-hidden="true" />
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>
-            {bi('จัดการหมวดหมู่', 'Manage Categories')}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <Tag size={18} color="var(--color-primary)" aria-hidden="true" />
+          <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>
+            {bi('จัดการหมวดหมู่', 'Categories')}
           </h3>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            ({categories.length} {bi('หมวดหมู่', 'categories')})
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            ({categories.length})
           </span>
+          <InfoTip
+            text={bi(
+              'หมวดที่มีรายการผูกอยู่จะถูกล็อกไม่ให้ลบโดยตรงเพื่อปกป้องข้อมูล และสามารถตั้งกลุ่มจัดสรร (Needs/Wants/Debt/Savings) ให้ที่ปรึกษาวิเคราะห์ได้แม่นยำขึ้น',
+              'Linked categories are protected from direct deletion. Assign Needs/Wants/Debt/Savings buckets for accurate advisor insights.'
+            )}
+          />
         </div>
 
         <Button
           variant="primary"
           size="sm"
-          icon={<Plus size={16} aria-hidden="true" />}
+          icon={<Plus size={15} aria-hidden="true" />}
           onClick={() => {
             SoundSynthesizer.playClickSound();
             setIsCreating(true);
           }}
         >
-          {bi('เพิ่มหมวดหมู่ใหม่', 'Add Category')}
+          {bi('เพิ่มหมวดหมู่', 'Add')}
         </Button>
       </div>
 
-      {/* Filter Tabs */}
+      {/* Filter Tabs (Full-width 3-col on mobile) */}
       <div
-        className="sub-tabs"
+        className="sub-tabs tt-cat-filter-tabs"
         role="group"
         aria-label={bi('กรองหมวดหมู่ตามประเภท', 'Filter categories by type')}
-        style={{ marginBottom: '1.15rem' }}
+        style={{ marginBottom: '0.85rem' }}
       >
         {(
           [
             { id: 'all', label: bi('ทั้งหมด', 'All') },
-            { id: 'expense', label: bi('หมวดรายจ่าย', 'Expenses') },
-            { id: 'income', label: bi('หมวดรายรับ', 'Income') },
+            { id: 'expense', label: bi('รายจ่าย', 'Expenses') },
+            { id: 'income', label: bi('รายรับ', 'Income') },
           ] as const
         ).map((tab) => {
           const isActive = activeTypeTab === tab.id;
@@ -170,12 +177,12 @@ export const CategoryList: React.FC = () => {
         })}
       </div>
 
-      {/* Categories Grid (flat tiles inside card — zero nested glass-card) */}
+      {/* Categories Grid (compact flat tiles with safely separated Edit/Delete buttons) */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 275px), 1fr))',
-          gap: '0.85rem',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 270px), 1fr))',
+          gap: '0.6rem',
         }}
       >
         {filteredList.map((cat) => {
@@ -194,19 +201,19 @@ export const CategoryList: React.FC = () => {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '0.9rem 1rem',
-                borderRadius: '12px',
+                padding: '0.68rem 0.8rem',
+                borderRadius: '11px',
                 backgroundColor: 'var(--bg-surface-2)',
                 border: '1px solid var(--border-subtle)',
-                gap: '0.75rem',
+                gap: '0.6rem',
               }}
             >
               {/* Category Icon */}
               <div
                 style={{
-                  width: '40px',
-                  height: '40px',
-                  minWidth: '40px',
+                  width: '36px',
+                  height: '36px',
+                  minWidth: '36px',
                   borderRadius: '10px',
                   backgroundColor: `color-mix(in srgb, ${cat.color} 14%, transparent)`,
                   border: `1px solid color-mix(in srgb, ${cat.color} 28%, transparent)`,
@@ -216,16 +223,16 @@ export const CategoryList: React.FC = () => {
                   flexShrink: 0,
                 }}
               >
-                <CategoryIcon icon={cat.icon} size={20} color={cat.color} />
+                <CategoryIcon icon={cat.icon} size={18} color={cat.color} />
               </div>
 
               {/* Category Info */}
-              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.18rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
                   <span
                     style={{
                       fontWeight: 600,
-                      fontSize: '0.9rem',
+                      fontSize: '0.88rem',
                       color: 'var(--text-primary)',
                       lineHeight: 1.3,
                       overflow: 'hidden',
@@ -244,8 +251,8 @@ export const CategoryList: React.FC = () => {
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '2px',
-                        fontSize: '0.65rem',
-                        padding: '0.1rem 0.42rem',
+                        fontSize: '0.64rem',
+                        padding: '0.08rem 0.38rem',
                         borderRadius: 'var(--radius-pill)',
                         backgroundColor: 'var(--bg-card)',
                         border: '1px solid var(--border-subtle)',
@@ -264,8 +271,8 @@ export const CategoryList: React.FC = () => {
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '0.4rem',
-                    fontSize: '0.74rem',
+                    gap: '0.35rem',
+                    fontSize: '0.72rem',
                     color: 'var(--text-muted)',
                     flexWrap: 'wrap',
                   }}
@@ -282,9 +289,9 @@ export const CategoryList: React.FC = () => {
                   {bucketStyle && bucketLabel && (
                     <span
                       style={{
-                        fontSize: '0.68rem',
+                        fontSize: '0.66rem',
                         fontWeight: 600,
-                        padding: '0.08rem 0.45rem',
+                        padding: '0.06rem 0.4rem',
                         borderRadius: 'var(--radius-pill)',
                         backgroundColor: bucketStyle.bg,
                         color: bucketStyle.color,
@@ -301,8 +308,8 @@ export const CategoryList: React.FC = () => {
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
+              {/* Action Buttons (Safe spacing & distinct tint to prevent mis-taps) */}
+              <div className="tt-action-pair">
                 <button
                   type="button"
                   onClick={() => {
@@ -311,16 +318,10 @@ export const CategoryList: React.FC = () => {
                   }}
                   aria-label={bi(`แก้ไขหมวดหมู่ ${catLabel}`, `Edit category ${catLabel}`)}
                   title={bi('แก้ไขหมวดหมู่', 'Edit category')}
+                  className="icon-btn-ghost"
                   style={{
-                    width: '36px',
-                    height: '36px',
-                    borderRadius: '9px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
                     backgroundColor: 'var(--bg-card)',
                     border: '1px solid var(--border-subtle)',
-                    color: 'var(--text-secondary)',
                   }}
                 >
                   <Edit2 size={14} aria-hidden="true" />
@@ -332,15 +333,9 @@ export const CategoryList: React.FC = () => {
                     onClick={() => handleRequestDelete(cat)}
                     aria-label={bi(`ลบหมวดหมู่ ${catLabel}`, `Delete category ${catLabel}`)}
                     title={bi('ลบหมวดหมู่', 'Delete category')}
+                    className="icon-btn-ghost"
                     style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '9px',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
                       backgroundColor: 'var(--color-expense-bg)',
-                      border: '1px solid transparent',
                       color: 'var(--color-expense)',
                     }}
                   >

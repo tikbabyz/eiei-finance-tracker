@@ -192,57 +192,62 @@ export function AdvisorView() {
       style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}
       data-testid="advisor-hub-view"
     >
-      {/* Header + Quick Summary Pills */}
+      {/* Compact Header + Quick Summary Pills */}
       <div
         style={{
           display: 'flex',
-          alignItems: 'flex-end',
+          alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '0.85rem',
+          gap: '0.65rem',
         }}
       >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Sparkles size={20} color="var(--color-primary)" aria-hidden="true" />
-            <h1
-              style={{
-                fontSize: '1.45rem',
-                fontWeight: 700,
-                color: 'var(--text-primary)',
-                margin: 0,
-              }}
-            >
-              {bi('หนี้ & ที่ปรึกษา', 'Debts & Money Plan')}
-            </h1>
-          </div>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.18rem' }}>
-            {bi(
-              `ศูนย์รวมจัดการหนี้สิน ดอกเบี้ย งบประมาณ เงินเดือน เป้าออม และสุขภาพการเงิน (${formatMonth(currentMonth)})`,
-              `Unified hub for debts, interest burn, budgets, salary planning, savings goals & health (${formatMonth(currentMonth)})`
-            )}
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Sparkles size={19} color="var(--color-primary)" aria-hidden="true" />
+          <h1
+            style={{
+              fontSize: '1.22rem',
+              fontWeight: 700,
+              color: 'var(--text-primary)',
+              margin: 0,
+            }}
+          >
+            {bi('หนี้ & ที่ปรึกษา', 'Debts & Plan')}
+          </h1>
+          <span
+            style={{
+              fontSize: '0.72rem',
+              fontWeight: 600,
+              padding: '0.12rem 0.52rem',
+              borderRadius: 'var(--radius-pill)',
+              backgroundColor: 'var(--surface-2)',
+              border: '1px solid var(--border-color)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            {formatMonth(currentMonth)}
+          </span>
         </div>
 
-        {/* Quick Summary Pills */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+        {/* Compact Quick Summary Pills */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
           <span
             className="stat-number"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.32rem',
-              padding: '0.34rem 0.72rem',
+              gap: '0.28rem',
+              padding: '0.28rem 0.62rem',
               borderRadius: 'var(--radius-pill)',
               backgroundColor: 'var(--bg-card)',
               border: '1px solid var(--border-color)',
-              fontSize: '0.78rem',
+              fontSize: '0.74rem',
               fontWeight: 600,
               color: 'var(--text-primary)',
             }}
           >
-            <Activity size={13} color="var(--color-primary)" aria-hidden="true" />
-            {bi('สุขภาพ:', 'Health:')} {healthReport.overallScore}/100
+            <Activity size={12} color="var(--color-primary)" aria-hidden="true" />
+            {healthReport.overallScore}/100
           </span>
 
           <span
@@ -250,12 +255,12 @@ export function AdvisorView() {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.32rem',
-              padding: '0.34rem 0.72rem',
+              gap: '0.28rem',
+              padding: '0.28rem 0.62rem',
               borderRadius: 'var(--radius-pill)',
               backgroundColor: 'var(--bg-card)',
               border: '1px solid var(--border-color)',
-              fontSize: '0.78rem',
+              fontSize: '0.74rem',
               fontWeight: 600,
               color:
                 healthReport.debtServiceRatioPct > 40
@@ -265,8 +270,8 @@ export function AdvisorView() {
                     : 'var(--text-primary)',
             }}
           >
-            <CreditCard size={13} aria-hidden="true" />
-            DSR {healthReport.debtServiceRatioPct.toFixed(1)}% ({activeDebtsCount} {bi('หนี้', 'debts')})
+            <CreditCard size={12} aria-hidden="true" />
+            DSR {healthReport.debtServiceRatioPct.toFixed(0)}%
           </span>
 
           <span
@@ -274,18 +279,17 @@ export function AdvisorView() {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.32rem',
-              padding: '0.34rem 0.72rem',
+              gap: '0.28rem',
+              padding: '0.28rem 0.62rem',
               borderRadius: 'var(--radius-pill)',
               backgroundColor: 'var(--bg-card)',
               border: '1px solid var(--border-color)',
-              fontSize: '0.78rem',
+              fontSize: '0.74rem',
               fontWeight: 600,
               color: 'var(--color-income)',
             }}
           >
-            <PiggyBank size={13} aria-hidden="true" />
-            {bi('กำลังออม', 'Savings')}{' '}
+            <PiggyBank size={12} aria-hidden="true" />
             {maskCurrency(
               `฿${monthlySavingsCapacity.toLocaleString(locale === 'en' ? 'en-US' : 'th-TH')}`,
               isPrivacyMode
@@ -295,8 +299,8 @@ export function AdvisorView() {
         </div>
       </div>
 
-      {/* Cohesive 3-Tab Financial Hub Switcher */}
-      <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+      {/* Full-Width Mobile / Compact Desktop 3-Tab Financial Hub Switcher */}
+      <div style={{ display: 'flex', justifyContent: 'flex-start', width: '100%' }}>
         <div
           className="cpk-advisor-subtabs no-scrollbar"
           role="tablist"

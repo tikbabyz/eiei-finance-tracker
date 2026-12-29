@@ -5,6 +5,7 @@ import { useFinance } from '../../context/FinanceContext';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { InfoTip } from '../ui/InfoTip';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import {
   Sparkles,
@@ -290,23 +291,23 @@ const SalaryPlannerInner: React.FC<SalaryPlannerInnerProps> = ({ salaryPlan }) =
             >
               <Sparkles size={21} />
             </div>
-            <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
               <h2
                 style={{
-                  fontSize: '1.15rem',
+                  fontSize: '1.06rem',
                   fontWeight: 700,
                   margin: 0,
                   color: 'var(--text-primary)',
                 }}
               >
-                {bi('วางแผนจัดสรรเงินเดือน (4-Bucket Salary Planner)', '4-Bucket Salary Allocation Planner')}
+                {bi('จัดสรรเงินเดือน 4 ก้อน', '4-Bucket Salary Plan')}
               </h2>
-              <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
-                {bi(
+              <InfoTip
+                text={bi(
                   'แบ่งสัดส่วนรายจ่ายจำเป็น หนี้สิน เงินออม และความสุขส่วนตัว พร้อมเทียบกับยอดใช้จริง',
                   'Split income into Needs, Debt, Savings & Wants and compare with actual spending'
                 )}
-              </p>
+              />
             </div>
           </div>
 

@@ -55,6 +55,7 @@ import {
 import {
   getCurrentMonthString,
   parseLocalDate,
+  stepMonth,
 } from '../../utils/dateUtils';
 
 const MONTH_TABS = [
@@ -274,6 +275,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
   const [selectedDateState, setSelectedDateState] = useState<string | null>(null);
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
   const [taskModalDate, setTaskModalDate] = useState<string | null>(null);
+  const [isMobileYearPickerOpen, setIsMobileYearPickerOpen] = useState<boolean>(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [stickerPackOverride, setStickerPackOverride] = useState<boolean | null>(null);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
@@ -1206,8 +1208,465 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
     );
   };
 
+  const selectedDayCell = useMemo(
+    () => calendar.days.find((d) => d.date === selectedDate),
+    [calendar.days, selectedDate]
+  );
+
+  const selectedDayStickers = useMemo(
+    () => getPlacedStickersForDate(plannerJournal, selectedDate),
+    [plannerJournal, selectedDate]
+  );
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+      {/* =====================================================================
+          MOBILE (< 768px): Clean Spiral Stationery Calendar + Selected Day Agenda
+          ===================================================================== */}
+      <div className="tt-mcal-shell" data-testid="mobile-spiral-calendar">
+        {/* Spiral Stationery Calendar Card */}
+        <section className="tt-mcal-card" aria-label={bi('ปฏิทินรายเดือน', 'Monthly calendar')}>
+          {/* Pastel Header Banner with Binder Rings */}
+          <div className="tt-mcal-header">
+            <button
+              type="button"
+              className="tt-mcal-nav-btn"
+              aria-label={bi('เดือนก่อนหน้า', 'Previous month')}
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                if (isMobileYearPickerOpen) {
+                  navigateToMonth(`${selectedYear - 1}-${String(selectedMonthNum).padStart(2, '0')}`);
+                } else {
+                  navigateToMonth(stepMonth(selectedMonth, -1));
+                }
+              }}
+            >
+              <ChevronLeft size={17} aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              className="tt-mcal-month-trigger"
+              aria-expanded={isMobileYearPickerOpen}
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                setIsMobileYearPickerOpen((prev) => !prev);
+              }}
+            >
+              <span>
+                {isMobileYearPickerOpen
+                  ? `${selectedYear}`
+                  : `${activeMonthFullLabel} ${selectedYear}`}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="tt-mcal-nav-btn"
+              aria-label={bi('เดือนถัดไป', 'Next month')}
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                if (isMobileYearPickerOpen) {
+                  navigateToMonth(`${selectedYear + 1}-${String(selectedMonthNum).padStart(2, '0')}`);
+                } else {
+                  navigateToMonth(stepMonth(selectedMonth, 1));
+                }
+              }}
+            >
+              <ChevronRight size={17} aria-hidden="true" />
+            </button>
+
+            {/* Cute Stationery Spiral Binder Notches */}
+            <div className="tt-mcal-rings" aria-hidden="true">
+              <span className="tt-mcal-ring" />
+              <span className="tt-mcal-ring" />
+              <span className="tt-mcal-ring" />
+              <span className="tt-mcal-ring" />
+              <span className="tt-mcal-ring" />
+              <span className="tt-mcal-ring" />
+            </div>
+          </div>
+
+          {/* Body: Either 12-Month Year Grid OR 7-Column Clean Day Grid */}
+          {isMobileYearPickerOpen ? (
+            <div className="tt-mcal-year-grid" role="grid" aria-label={bi('เลือกเดือน', 'Select month')}>
+              {MONTH_TABS.map((m) => {
+                const isActive = m.num === selectedMonthNum;
+                const hasActivity = activeMonthsInYear.has(m.num);
+                const targetKey = `${selectedYear}-${String(m.num).padStart(2, '0')}`;
+                return (
+                  <button
+                    key={m.num}
+                    type="button"
+                    className={`tt-mcal-year-cell ${isActive ? 'is-active' : ''}`.trim()}
+                    onClick={() => {
+                      SoundSynthesizer.playClickSound();
+                      navigateToMonth(targetKey);
+                      setIsMobileYearPickerOpen(false);
+                    }}
+                  >
+                    <span>{isEn ? m.shortEn : m.shortTh}</span>
+                    {hasActivity && <span className="tt-mcal-year-dot" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="tt-mcal-body">
+              {/* Weekday Row */}
+              <div className="tt-mcal-weekdays">
+                {weekdayHeaders.map((wd) => (
+                  <span key={wd} className="tt-mcal-weekday">
+                    {wd}
+                  </span>
+                ))}
+              </div>
+
+              {/* Clean Spacious Day Grid */}
+              <div className="tt-mcal-days">
+                {gridCells.map((cell) => {
+                  const isSelected = cell.date === selectedDate;
+                  const hasIncome = cell.actualInflow > 0 || cell.plannedInflow > 0;
+                  const hasExpense = cell.actualOutflow > 0 || cell.hasDebtDue;
+                  const hasTask = cell.taskCount > 0;
+                  const hasReminder = cell.hasOverdue || cell.hasDebtDue;
+                  const dayStickers = getPlacedStickersForDate(plannerJournal, cell.date);
+
+                  let toneClass = '';
+                  if (cell.inCurrentMonth && !isSelected) {
+                    if (hasIncome && hasExpense) toneClass = 'is-mixed';
+                    else if (hasExpense) toneClass = 'is-expense';
+                    else if (hasIncome) toneClass = 'is-income';
+                    else if (hasTask) toneClass = 'is-task';
+                  }
+
+                  return (
+                    <button
+                      key={cell.date}
+                      type="button"
+                      className={`tt-mcal-day-btn ${cell.inCurrentMonth ? '' : 'is-outside'}`.trim()}
+                      aria-label={formatDate(cell.date)}
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        SoundSynthesizer.playClickSound();
+                        if (!cell.inCurrentMonth) {
+                          navigateToMonth(cell.date.slice(0, 7));
+                        }
+                        setSelectedDateState(cell.date);
+                      }}
+                    >
+                      <span
+                        className={`tt-mcal-day-chip ${cell.isToday ? 'is-today' : ''} ${
+                          isSelected ? 'is-selected' : ''
+                        } ${toneClass}`.trim()}
+                      >
+                        <span className="stat-number">{cell.dayOfMonth}</span>
+                        {hasReminder && cell.inCurrentMonth && (
+                          <span className="tt-mcal-reminder-dot" aria-hidden="true" />
+                        )}
+                      </span>
+
+                      {dayStickers.length > 0 && cell.inCurrentMonth && (
+                        <span className="tt-mcal-mini-sticker" aria-hidden="true">
+                          <MochiSticker id={dayStickers[0].stickerId} size={14} decorative />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Compact Legend + Today Jump */}
+              <div className="tt-mcal-legend">
+                <div className="tt-mcal-legend-dots">
+                  <span className="tt-mcal-legend-item">
+                    <i style={{ backgroundColor: 'var(--mochi-income-bg)', border: '1px solid var(--mochi-income)' }} />
+                    {bi('รายรับ', 'Income')}
+                  </span>
+                  <span className="tt-mcal-legend-item">
+                    <i
+                      style={{
+                        backgroundColor:
+                          'color-mix(in srgb, var(--mochi-pink-soft) 52%, var(--mochi-pink-accent) 48%)',
+                        border: '1px solid var(--mochi-pink-accent)',
+                      }}
+                    />
+                    {bi('รายจ่าย/บิล', 'Expense')}
+                  </span>
+                  <span className="tt-mcal-legend-item">
+                    <i style={{ backgroundColor: 'var(--mochi-butter)', border: '1px solid var(--mochi-butter-ink)' }} />
+                    {bi('แผนงาน', 'Task')}
+                  </span>
+                </div>
+                {selectedDate !== todayStr && (
+                  <button
+                    type="button"
+                    className="tt-mcal-today-link"
+                    onClick={() => {
+                      SoundSynthesizer.playClickSound();
+                      navigateToMonth(currentMonth);
+                      setSelectedDateState(todayStr);
+                    }}
+                  >
+                    {bi('วันนี้', 'Today')}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Selected Day Clean Agenda Card (Right below calendar, like reference!) */}
+        <section className="tt-mcal-agenda" aria-label={bi('รายการประจำวันที่เลือก', 'Selected day agenda')}>
+          {/* Selected Date Header + Cashflow Pills + Sticker Studio Button */}
+          <div className="tt-mcal-agenda-head">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', minWidth: 0 }}>
+              <h3 className="tt-mcal-agenda-title">
+                {formatRelativeDate(selectedDate, todayStr)} · {formatDate(selectedDate)}
+              </h3>
+              {(selectedDayCell?.actualInflow ?? 0) > 0 && (
+                <span className="mochi-cal-cashflow-chip is-income" style={{ width: 'auto', padding: '0.12rem 0.48rem' }}>
+                  +฿{Math.round(selectedDayCell!.actualInflow).toLocaleString('th-TH')}
+                </span>
+              )}
+              {(selectedDayCell?.actualOutflow ?? 0) > 0 && (
+                <span className="mochi-cal-cashflow-chip is-expense" style={{ width: 'auto', padding: '0.12rem 0.48rem' }}>
+                  -฿{Math.round(selectedDayCell!.actualOutflow).toLocaleString('th-TH')}
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="mochi-btn mochi-btn-soft mochi-btn-sm"
+              style={{ flexShrink: 0 }}
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                setExpandedDate(selectedDate);
+              }}
+              aria-label={bi('ตกแต่งสติกเกอร์และขยายวัน', 'Stickers and day details')}
+            >
+              <SmilePlus size={14} aria-hidden="true" />
+              <span>{selectedDayStickers.length > 0 ? `${selectedDayStickers.length}` : bi('สติกเกอร์', 'Stickers')}</span>
+            </button>
+          </div>
+
+          {/* Clean Agenda Rows */}
+          {(() => {
+            const dayItems = selectedDayCell?.items ?? [];
+            const dayTasks = dayItems.filter((it) => it.kind === 'daily_task');
+            const dayBills = dayItems.filter(
+              (it) =>
+                it.kind === 'debt_due' ||
+                it.kind === 'recurring_expense' ||
+                it.kind === 'recurring_income'
+            );
+            const dayTxs = dayItems.filter((it) => it.kind === 'actual_transaction');
+            const hasAny = dayTasks.length > 0 || dayBills.length > 0 || dayTxs.length > 0;
+
+            if (!hasAny) {
+              return (
+                <p className="tt-mcal-agenda-empty">
+                  {bi('ยังไม่มีรายการในวันนี้', 'No items for this day')}
+                </p>
+              );
+            }
+
+            return (
+              <div className="tt-mcal-agenda-list">
+                {/* Bills & Installments */}
+                {dayBills.map((item) => {
+                  const isPaid = item.status === 'paid';
+                  const isInflow = item.direction === 'inflow';
+                  const isBusy = busyItemId === item.id;
+                  return (
+                    <div key={item.id} className="tt-mcal-agenda-row">
+                      <span
+                        className="tt-mcal-row-pill-dot"
+                        style={{
+                          backgroundColor: isPaid
+                            ? 'var(--mochi-mint)'
+                            : item.status === 'overdue'
+                              ? 'var(--mochi-expense)'
+                              : 'var(--mochi-pink-accent)',
+                        }}
+                        aria-hidden="true"
+                      />
+                      <div className="tt-mcal-row-text">
+                        <span className={`tt-mcal-row-title ${isPaid ? 'is-done' : ''}`.trim()}>
+                          {item.title}
+                        </span>
+                        <span
+                          className="stat-number"
+                          style={{
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            color: isInflow ? 'var(--mochi-income)' : 'var(--mochi-expense)',
+                          }}
+                        >
+                          {isInflow ? '+' : '-'}฿{item.amount.toLocaleString('th-TH')}
+                        </span>
+                      </div>
+                      {!isPaid && (
+                        <button
+                          type="button"
+                          className="mochi-btn mochi-btn-soft mochi-btn-sm"
+                          disabled={isBusy}
+                          onClick={() => void handleMarkCommitmentPaid(item)}
+                        >
+                          {isInflow ? bi('รับแล้ว', 'Got it') : bi('จ่ายแล้ว', 'Paid')}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {/* Daily Planner Tasks with Reference-Style Toggle Switch */}
+                {dayTasks.map((item) => {
+                  const task = taskById.get(item.sourceId);
+                  const isDone = task ? task.isCompleted : item.status === 'completed';
+                  return (
+                    <div key={item.id} className="tt-mcal-agenda-row">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={isDone}
+                        aria-label={item.title}
+                        className={`tt-mcal-toggle-pill ${isDone ? 'is-done' : ''}`.trim()}
+                        onClick={() => {
+                          SoundSynthesizer.playClickSound();
+                          void togglePlannerTask(item.sourceId);
+                        }}
+                      >
+                        <span className="tt-mcal-toggle-knob" />
+                      </button>
+
+                      <div className="tt-mcal-row-text">
+                        <span className={`tt-mcal-row-title ${isDone ? 'is-done' : ''}`.trim()}>
+                          {item.title}
+                          {item.time ? ` (${item.time})` : ''}
+                        </span>
+                        {item.amount > 0 && (
+                          <span
+                            className="stat-number"
+                            style={{
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                              color:
+                                item.direction === 'inflow'
+                                  ? 'var(--mochi-income)'
+                                  : 'var(--mochi-ink-soft)',
+                            }}
+                          >
+                            {item.direction === 'inflow' ? '+' : '-'}฿
+                            {item.amount.toLocaleString('th-TH')}
+                          </span>
+                        )}
+                      </div>
+
+                      {item.amount > 0 && !item.linkedTransactionId && (
+                        <button
+                          type="button"
+                          className="mochi-btn mochi-btn-soft mochi-btn-sm"
+                          style={
+                            item.direction === 'inflow'
+                              ? {
+                                  backgroundColor: 'var(--mochi-income-bg)',
+                                  color: 'var(--mochi-income)',
+                                  borderColor: 'var(--mochi-mint)',
+                                }
+                              : undefined
+                          }
+                          onClick={() => {
+                            SoundSynthesizer.playCoinSound();
+                            void logPlannerTaskExpense(item.sourceId);
+                          }}
+                        >
+                          {item.direction === 'inflow' ? bi('ลงรับ', 'Log +') : bi('ลงจ่าย', 'Log -')}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {/* Actual Logged Transactions */}
+                {dayTxs.map((tx) => {
+                  const isInflow = tx.direction === 'inflow';
+                  return (
+                    <div key={tx.id} className="tt-mcal-agenda-row">
+                      <span
+                        className="tt-mcal-row-pill-dot"
+                        style={{
+                          backgroundColor: isInflow ? 'var(--mochi-income)' : 'var(--mochi-pink-accent)',
+                        }}
+                        aria-hidden="true"
+                      />
+                      <div className="tt-mcal-row-text">
+                        <span className="tt-mcal-row-title">{tx.title}</span>
+                        <span
+                          className="stat-number"
+                          style={{
+                            fontSize: '0.78rem',
+                            fontWeight: 700,
+                            color: isInflow ? 'var(--mochi-income)' : 'var(--mochi-expense)',
+                          }}
+                        >
+                          {isInflow ? '+' : '-'}฿{tx.amount.toLocaleString('th-TH')}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+
+          {/* Bottom Direct Actions (Just like + new event / add reminder in reference!) */}
+          <div className="tt-mcal-agenda-actions">
+            <button
+              type="button"
+              className="tt-mcal-action-link"
+              onClick={() => {
+                SoundSynthesizer.playClickSound();
+                setTaskModalDate(selectedDate);
+              }}
+            >
+              <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
+              <span>{bi('เพิ่มแผน / กิจกรรมใหม่', 'New event / plan')}</span>
+            </button>
+
+            <div className="tt-mcal-action-money-row">
+              <button
+                type="button"
+                className="tt-mcal-money-btn is-expense"
+                onClick={() => {
+                  SoundSynthesizer.playClickSound();
+                  openQuickAdd({ mode: 'expense', type: 'expense', date: selectedDate });
+                }}
+              >
+                <Wallet size={14} aria-hidden="true" />
+                <span>{bi('- ลงรายจ่าย', '- Expense')}</span>
+              </button>
+              <button
+                type="button"
+                className="tt-mcal-money-btn is-income"
+                onClick={() => {
+                  SoundSynthesizer.playClickSound();
+                  openQuickAdd({ mode: 'income', type: 'income', date: selectedDate });
+                }}
+              >
+                <Wallet size={14} aria-hidden="true" />
+                <span>{bi('+ ลงรายรับ', '+ Income')}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* =====================================================================
+          DESKTOP & IPAD (>= 768px): Full GoodNotes 2-Page Digital Notebook Spread
+          ===================================================================== */}
+      <div className="tt-mcal-desktop-shell">
       {/* Top Notebook Controls Strip (Year + Today + Mobile Notes + Full-Width Focus + Mon/Sun + Sticker Drawer) */}
       <div
         className="mochi-cal-controls-strip"
@@ -2018,6 +2477,7 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
         </div>
       )}
     </div>
+      </div>
 
       {/* Spacious Expanded Day Modal (56px Free-Form Sticker Stage + Full Details + Sticker Pack) */}
       <Modal
