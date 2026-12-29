@@ -265,8 +265,10 @@ export class CashflowPlannerEngine {
       categoryMap
     );
 
-    // 2. รายการธุรกรรมจริงในเดือนนี้
-    const monthTransactions = input.transactions.filter((tx) => tx.date.startsWith(targetMonth));
+    // 2. รายการธุรกรรมจริงในเดือนนี้ (ไม่รวมรายการโอนภายในระหว่างสมุด)
+    const monthTransactions = input.transactions.filter(
+      (tx) => tx.date.startsWith(targetMonth) && tx.transferKind !== 'book_transfer'
+    );
     const actualItems: PlannedCashflowItem[] = monthTransactions.map((tx) => {
       const cat = categoryMap.get(tx.categoryId);
       return {

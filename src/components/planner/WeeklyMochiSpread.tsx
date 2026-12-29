@@ -206,6 +206,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
   const weeklySummary = useMemo(() => {
     let totalTasks = 0;
     let completedTasks = 0;
+    let totalActualIncome = 0;
     let totalActualExpense = 0;
     let unpaidCommitments = 0;
 
@@ -214,6 +215,7 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
       if (!cell) continue;
       totalTasks += cell.taskCount;
       completedTasks += cell.completedTaskCount;
+      totalActualIncome = round2(totalActualIncome + cell.actualInflow);
       totalActualExpense = round2(totalActualExpense + cell.actualOutflow);
       unpaidCommitments += cell.items.filter(
         (it) =>
@@ -222,7 +224,13 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
       ).length;
     }
 
-    return { totalTasks, completedTasks, totalActualExpense, unpaidCommitments };
+    return {
+      totalTasks,
+      completedTasks,
+      totalActualIncome,
+      totalActualExpense,
+      unpaidCommitments,
+    };
   }, [weekDates, dayCellByDate]);
 
   const handleToggleWeekStart = () => {
@@ -325,9 +333,19 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                 }}
               >
                 {bi('เสร็จแล้ว', 'Done')} {weeklySummary.completedTasks}/{weeklySummary.totalTasks}{' '}
-                {bi('แผน', 'tasks')} · {bi('ใช้จ่ายจริงในสัปดาห์', 'Actual spend')}{' '}
+                {bi('แผน', 'tasks')}
+                {weeklySummary.totalActualIncome > 0 && (
+                  <>
+                    {' '}
+                    · {bi('รับจริง', 'In')}{' '}
+                    <strong style={{ color: 'var(--mochi-income)' }}>
+                      +฿{weeklySummary.totalActualIncome.toLocaleString('th-TH')}
+                    </strong>
+                  </>
+                )}{' '}
+                · {bi('จ่ายจริง', 'Out')}{' '}
                 <strong style={{ color: 'var(--mochi-expense)' }}>
-                  ฿{weeklySummary.totalActualExpense.toLocaleString('th-TH')}
+                  -฿{weeklySummary.totalActualExpense.toLocaleString('th-TH')}
                 </strong>
                 {weeklySummary.unpaidCommitments > 0 && (
                   <>
@@ -849,27 +867,45 @@ export const WeeklyMochiSpread: React.FC<WeeklyMochiSpreadProps> = ({ todayStr }
                   )}
                 </div>
 
-                {/* Column Footer: Actual Spend / Inflow Summary */}
-                <div className="mochi-weekly-col-footer">
-                  <span style={{ color: 'var(--mochi-ink-muted)', fontSize: '0.67rem' }}>
-                    {bi('ใช้จริง', 'Actual')}
+                {/* Column Footer: Both Actual Income (+฿) and Actual Expense (-฿) */}
+                <div
+                  className="mochi-weekly-col-footer"
+                  style={{ flexWrap: 'wrap', gap: '0.25rem' }}
+                >
+                  <span style={{ color: 'var(--mochi-ink-muted)', fontSize: '0.66rem' }}>
+                    {bi('สรุปวัน', 'Daily')}
                   </span>
-                  <span
+                  <div
                     style={{
-                      color:
-                        actualOutflow > 0
-                          ? 'var(--mochi-expense)'
-                          : actualInflow > 0
-                            ? 'var(--mochi-income)'
-                            : 'var(--mochi-ink-muted)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.28rem',
+                      flexWrap: 'wrap',
+                      justifyContent: 'flex-end',
                     }}
                   >
-                    {actualOutflow > 0
-                      ? `-฿${actualOutflow.toLocaleString('th-TH')}`
-                      : actualInflow > 0
-                        ? `+฿${actualInflow.toLocaleString('th-TH')}`
-                        : '฿0'}
-                  </span>
+                    {actualInflow > 0 && (
+                      <span
+                        className="mochi-cal-cashflow-chip is-income"
+                        style={{ padding: '0.06rem 0.34rem', fontSize: '0.66rem' }}
+                      >
+                        +฿{actualInflow.toLocaleString('th-TH')}
+                      </span>
+                    )}
+                    {actualOutflow > 0 && (
+                      <span
+                        className="mochi-cal-cashflow-chip is-expense"
+                        style={{ padding: '0.06rem 0.34rem', fontSize: '0.66rem' }}
+                      >
+                        -฿{actualOutflow.toLocaleString('th-TH')}
+                      </span>
+                    )}
+                    {actualInflow === 0 && actualOutflow === 0 && (
+                      <span style={{ color: 'var(--mochi-ink-muted)', fontSize: '0.68rem' }}>
+                        ฿0
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             );

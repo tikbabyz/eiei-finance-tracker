@@ -1882,25 +1882,51 @@ export const CashflowCalendarPanel: React.FC<CashflowCalendarPanelProps> = ({
                           </div>
                         )}
 
-                        {/* Bottom: Compact Cashflow / Due Chip */}
+                        {/* Bottom: Stacked Cashflow & Due Chips (Shows BOTH Income +฿ and Expense -฿!) */}
                         {cell.inCurrentMonth &&
-                          (cell.hasOverdue ? (
-                            <span className="mochi-cal-cashflow-chip is-expense">
-                              {bi('ค้างชำระ', 'Overdue')}
-                            </span>
-                          ) : hasUnpaidDue ? (
-                            <span className="mochi-cal-cashflow-chip is-due">
-                              {bi('ครบกำหนดบิล', 'Bill Due')}
-                            </span>
-                          ) : cell.actualOutflow > 0 ? (
-                            <span className="mochi-cal-cashflow-chip is-expense">
-                              -฿{cell.actualOutflow.toLocaleString('th-TH')}
-                            </span>
-                          ) : cell.actualInflow > 0 ? (
-                            <span className="mochi-cal-cashflow-chip is-income">
-                              +฿{cell.actualInflow.toLocaleString('th-TH')}
-                            </span>
-                          ) : null)}
+                          (cell.hasOverdue ||
+                            hasUnpaidDue ||
+                            cell.actualInflow > 0 ||
+                            cell.plannedInflow > 0 ||
+                            cell.actualOutflow > 0) && (
+                            <div className="mochi-cal-cashflow-stack">
+                              {cell.hasOverdue ? (
+                                <span className="mochi-cal-cashflow-chip is-expense">
+                                  {bi('ค้างชำระ', 'Overdue')}
+                                </span>
+                              ) : hasUnpaidDue ? (
+                                <span className="mochi-cal-cashflow-chip is-due">
+                                  {bi('ครบกำหนดบิล', 'Bill Due')}
+                                </span>
+                              ) : null}
+
+                              {cell.actualInflow > 0 ? (
+                                <span
+                                  className="mochi-cal-cashflow-chip is-income"
+                                  data-testid={`cal-income-chip-${cell.date}`}
+                                >
+                                  +฿{cell.actualInflow.toLocaleString('th-TH')}
+                                </span>
+                              ) : cell.plannedInflow > 0 ? (
+                                <span
+                                  className="mochi-cal-cashflow-chip is-income is-planned"
+                                  data-testid={`cal-planned-income-chip-${cell.date}`}
+                                  title={bi('รายรับคาดการณ์', 'Planned income')}
+                                >
+                                  +฿{cell.plannedInflow.toLocaleString('th-TH')}
+                                </span>
+                              ) : null}
+
+                              {cell.actualOutflow > 0 && (
+                                <span
+                                  className="mochi-cal-cashflow-chip is-expense"
+                                  data-testid={`cal-expense-chip-${cell.date}`}
+                                >
+                                  -฿{cell.actualOutflow.toLocaleString('th-TH')}
+                                </span>
+                              )}
+                            </div>
+                          )}
 
                         {/* Preserve any legacy per-day stickers without losing user data */}
                         {cellPlacedStickers.length > 0 && (

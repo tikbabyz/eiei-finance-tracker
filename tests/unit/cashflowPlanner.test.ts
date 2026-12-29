@@ -446,4 +446,53 @@ describe('CashflowPlannerEngine', () => {
     expect(calendar.overdueItems.some((item) => item.kind === 'daily_task')).toBe(false);
     expect(calendar.overdueItems.some((item) => item.kind === 'recurring_income')).toBe(false);
   });
+
+  it('tracks both actualInflow and actualOutflow on the same day while excluding internal book transfers', () => {
+    const sameDayTxs: Transaction[] = [
+      {
+        id: 'tx-day-in',
+        type: 'income',
+        amount: 25000,
+        date: '2026-12-28',
+        categoryId: 'cat-inc-salary',
+        description: 'เงินเดือน',
+        createdAt: '2026-12-28T09:00:00Z',
+        updatedAt: '2026-12-28T09:00:00Z',
+      },
+      {
+        id: 'tx-day-out',
+        type: 'expense',
+        amount: 8017.41,
+        date: '2026-12-28',
+        categoryId: 'cat-exp-debt',
+        description: 'Shopee + TikTok',
+        createdAt: '2026-12-28T10:00:00Z',
+        updatedAt: '2026-12-28T10:00:00Z',
+      },
+      {
+        id: 'tx-day-transfer',
+        type: 'expense',
+        amount: 3000,
+        date: '2026-12-28',
+        categoryId: 'cat-exp-transfer',
+        description: 'โอนระหว่างสมุด',
+        transferGroupId: 'grp-1',
+        transferKind: 'book_transfer',
+        createdAt: '2026-12-28T11:00:00Z',
+        updatedAt: '2026-12-28T11:00:00Z',
+      },
+    ];
+
+    const calendar = buildMonthlyCashflowCalendar('2026-12', {
+      transactions: sameDayTxs,
+      recurringTransactions: [],
+      debts: [],
+      categories: DEFAULT_CATEGORIES,
+      todayStr: '2026-12-29',
+    });
+
+    const day28 = calendar.days[27];
+    expect(day28.actualInflow).toBe(25000);
+    expect(day28.actualOutflow).toBe(8017.41);
+  });
 });
