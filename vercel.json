@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/schedules/morning-digest/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "src/app/api/schedules/evening-digest/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "morning-digest": {
+      "schedule": "30 8 * * *",
+      "timezone": "Asia/Bangkok",
+      "function": "api/schedules/morning-digest"
+    },
+    "evening-digest": {
+      "schedule": "30 20 * * *",
+      "timezone": "Asia/Bangkok",
+      "function": "api/schedules/evening-digest"
+    }
+  }
+}

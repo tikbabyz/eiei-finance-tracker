@@ -60,6 +60,12 @@ import {
   UpdateRecurringTransactionDTO,
 } from '../types/recurringTransaction';
 import { DEFAULT_SENSORY_SETTINGS, SensorySettings } from '../types/sensory';
+import {
+  AppNotificationItem,
+  DEFAULT_NOTIFICATION_SETTINGS,
+  NotificationSettings,
+  UpdateNotificationSettingsDTO,
+} from '../types/notification';
 import { ColorTheme, Locale, TabType, ThemeMode, ToastMessage, ToastType } from '../types/storage';
 import { isValidColorTheme, isValidLocale } from '../i18n/translations';
 import { ExcelExportItem, ExcelExportPayload } from '../types/excel';
@@ -79,6 +85,12 @@ import { PlannerTaskRepository } from '../services/storage/PlannerTaskRepository
 import { PlannerJournalRepository } from '../services/storage/PlannerJournalRepository';
 import { SalaryPlanRepository } from '../services/storage/SalaryPlanRepository';
 import { RecurringRepository } from '../services/storage/RecurringRepository';
+import { NotificationSettingsRepository } from '../services/storage/NotificationSettingsRepository';
+import {
+  detectNewBudgetThresholdCrossings,
+  evaluateInAppNotifications,
+} from '../services/notifications/NotificationEngine';
+import { notifyBudgetThresholdCrossing } from '../services/notifications/WebPushClient';
 import { RecurringProcessor } from '../services/recurring/RecurringProcessor';
 import { SalaryAdvisorEngine } from '../services/analytics/SalaryAdvisorEngine';
 import { AnalyticsEngine } from '../services/analytics/AnalyticsEngine';
@@ -155,6 +167,10 @@ export interface FinanceContextType {
   salaryPlan: SalaryPlanSettings;
   recurringTransactions: RecurringTransaction[];
   sensorySettings: SensorySettings;
+  notificationSettings: NotificationSettings;
+  notifications: AppNotificationItem[];
+  readNotificationIds: string[];
+  unreadNotificationCount: number;
 
   // UI & Filter State
   selectedBudgetMonth: string;
@@ -323,6 +339,11 @@ export interface FinanceContextType {
 
   // Sensory Settings Actions
   updateSensorySettings: (settings: Partial<SensorySettings>) => void;
+
+  // Notification Actions
+  updateNotificationSettings: (settings: UpdateNotificationSettingsDTO) => void;
+  markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
 
   // Excel, Backup & Reset Actions
   exportExcel: () => Promise<void>;
@@ -518,6 +539,7 @@ function buildWorkspaceSnapshot(): WorkspaceSnapshot {
     recurringTransactions: RecurringRepository.getAll(),
     salaryPlan: SalaryPlanRepository.getSettings(),
     sensorySettings: SoundSynthesizer.getSettings(),
+    notificationSettings: NotificationSettingsRepository.getSettings(),
     theme: StorageService.getTheme(),
     colorTheme: getColorThemeSnapshot(),
     locale: getLocaleSnapshot(),
@@ -567,6 +589,9 @@ function hydrateLocalRepositoriesFromSnapshot(snapshot: WorkspaceSnapshot): void
   RecurringRepository.bulkSet(snapshot.recurringTransactions);
   SalaryPlanRepository.saveSettings(snapshot.salaryPlan);
   SoundSynthesizer.updateSettings(snapshot.sensorySettings);
+  if (snapshot.notificationSettings !== undefined) {
+    NotificationSettingsRepository.saveSettings(snapshot.notificationSettings);
+  }
   StorageService.setTheme(snapshot.theme);
   if (snapshot.colorTheme && isValidColorTheme(snapshot.colorTheme)) {
     StorageService.setRawItem(STORAGE_KEYS.COLOR_THEME, snapshot.colorTheme);
@@ -680,6 +705,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [sensorySettings, setSensorySettings] = useState<SensorySettings>(() => ({
     ...DEFAULT_SENSORY_SETTINGS,
   }));
+  const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>(() => ({
+    ...DEFAULT_NOTIFICATION_SETTINGS,
+  }));
+  const [readNotificationIds, setReadNotificationIds] = useState<string[]>([]);
 
   // UI & Filter State
   const [selectedBudgetMonth, setSelectedBudgetMonth] = useState<string>('');
@@ -777,6 +806,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     setRecurringTransactions(RecurringRepository.getAll());
     setSalaryPlan(SalaryPlanRepository.getSettings());
     setSensorySettings(SoundSynthesizer.getSettings());
+    setNotificationSettings(NotificationSettingsRepository.getSettings());
+    setReadNotificationIds(NotificationSettingsRepository.getReadIds());
 
     if (applyThemeFromStorage) {
       const storedTheme = StorageService.getTheme();
@@ -1090,9 +1121,90 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     return BudgetRepository.calculateSummary(currentBudget, transactions, categories, currentMonth);
   }, [budgets, transactions, categories, isMounted]);
 
+  // 7b. Computed In-App Notifications & Unread Count
+  const notifications = useMemo<AppNotificationItem[]>(() => {
+    if (!isMounted) return [];
+    const todayStr = getTodayDateString();
+    return evaluateInAppNotifications(
+      {
+        transactions,
+        categories,
+        budgets,
+        savingsGoals,
+        debts,
+        plannerTasks,
+        recurringTransactions,
+      },
+      todayStr,
+      notificationSettings,
+      locale
+    );
+  }, [
+    isMounted,
+    transactions,
+    categories,
+    budgets,
+    savingsGoals,
+    debts,
+    plannerTasks,
+    recurringTransactions,
+    notificationSettings,
+    locale,
+  ]);
+
+  const unreadNotificationCount = useMemo(() => {
+    if (notifications.length === 0) return 0;
+    const readSet = new Set(readNotificationIds);
+    return notifications.filter((item) => !readSet.has(item.id)).length;
+  }, [notifications, readNotificationIds]);
+
+  // 7c. Deep-link handler for Push Notification taps (/?tab=planner&quickAdd=1)
+  useEffect(() => {
+    if (!isMounted || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab');
+    const quickAddParam = params.get('quickAdd');
+    const validTabs: readonly TabType[] = [
+      'dashboard',
+      'transactions',
+      'planner',
+      'budget',
+      'advisor',
+      'settings',
+      'categories',
+      'export',
+    ];
+
+    const matchedTab =
+      tabParam && (validTabs as readonly string[]).includes(tabParam)
+        ? (tabParam as TabType)
+        : null;
+    const shouldQuickAdd = quickAddParam === '1' || quickAddParam === 'true';
+
+    if (!matchedTab && !shouldQuickAdd) return;
+
+    const cleanUrl = window.location.pathname + window.location.hash;
+    window.history.replaceState({}, '', cleanUrl);
+
+    const timer = window.setTimeout(() => {
+      if (matchedTab) {
+        setActiveTabState(matchedTab);
+      }
+      if (shouldQuickAdd) {
+        setQuickAddPreset(null);
+        setIsQuickAddOpen(true);
+      }
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isMounted]);
+
   // 8. Transaction Actions
   const addTransaction = useCallback(
     async (dto: CreateTransactionDTO): Promise<boolean> => {
+      const prevTransactions = TransactionRepository.getAll();
       const resolvedBookId =
         dto.bookId?.trim() || (activeBookId !== 'all' ? activeBookId : DEFAULT_BOOK_ID);
       const result = TransactionRepository.create({
@@ -1100,15 +1212,49 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         bookId: resolvedBookId,
       });
       if (result.success) {
-        setTransactions(TransactionRepository.getAll());
+        const nextTransactions = TransactionRepository.getAll();
+        setTransactions(nextTransactions);
         addToast('บันทึกรายการสำเร็จแล้ว', 'success');
+
+        // Instant category budget ceiling alert (75% / 100%)
+        if (
+          dto.type === 'expense' &&
+          notificationSettings.enabled &&
+          notificationSettings.budgetAlerts
+        ) {
+          const txMonth = dto.date.slice(0, 7);
+          const crossings = detectNewBudgetThresholdCrossings(
+            prevTransactions,
+            nextTransactions,
+            BudgetRepository.getAll(),
+            CategoryRepository.getAll(),
+            txMonth
+          );
+          for (const crossing of crossings) {
+            const msg =
+              crossing.threshold === 100
+                ? `เกินเพดานงบหมวด "${crossing.categoryName}" แล้ว (${crossing.percentage}%)`
+                : `งบหมวด "${crossing.categoryName}" แตะ ${crossing.percentage}% แล้ว`;
+            addToast(msg, crossing.threshold === 100 ? 'error' : 'warning', 5200);
+            if (authStatusRef.current.cloudEnabled) {
+              void notifyBudgetThresholdCrossing(crossing);
+            }
+          }
+        }
+
         scheduleCloudPush();
         return true;
       }
       addToast(result.error.message, 'error', 5000);
       return false;
     },
-    [activeBookId, addToast, scheduleCloudPush]
+    [
+      activeBookId,
+      addToast,
+      notificationSettings.budgetAlerts,
+      notificationSettings.enabled,
+      scheduleCloudPush,
+    ]
   );
 
   // 8b. Account Book Actions
@@ -2225,6 +2371,29 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [scheduleCloudPush]
   );
 
+  // 16b. Notification Settings & Read-State Actions
+  const updateNotificationSettings = useCallback(
+    (patch: UpdateNotificationSettingsDTO) => {
+      const updated = NotificationSettingsRepository.updateSettings(patch);
+      setNotificationSettings(updated);
+      scheduleCloudPush();
+    },
+    [scheduleCloudPush]
+  );
+
+  const markNotificationRead = useCallback((id: string) => {
+    setReadNotificationIds((prev) => {
+      if (prev.includes(id)) return prev;
+      return NotificationSettingsRepository.saveReadIds([...prev, id]);
+    });
+  }, []);
+
+  const markAllNotificationsRead = useCallback(() => {
+    const allIds = notifications.map((n) => n.id);
+    if (allIds.length === 0) return;
+    setReadNotificationIds((prev) => NotificationSettingsRepository.saveReadIds([...prev, ...allIds]));
+  }, [notifications]);
+
   // 17. Excel Export, Backup v2 & Reset Actions
   const exportExcel = useCallback(async () => {
     try {
@@ -2481,6 +2650,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         salaryPlan,
         recurringTransactions,
         sensorySettings,
+        notificationSettings,
+        notifications,
+        readNotificationIds,
+        unreadNotificationCount,
         selectedBudgetMonth,
         filter,
         activeTab,
@@ -2571,6 +2744,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         toggleRecurringActive,
         processRecurringTransactions,
         updateSensorySettings,
+        updateNotificationSettings,
+        markNotificationRead,
+        markAllNotificationsRead,
         exportExcel,
         exportBackupJson,
         importBackupJson,

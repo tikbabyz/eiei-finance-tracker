@@ -1,24 +1,45 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Database, Tag, Sliders, Settings } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Bell, Database, Tag, Sliders, Settings } from 'lucide-react';
 import { CloudSyncCard } from './CloudSyncCard';
 import { ExcelExportCard } from './ExcelExportCard';
 import { BackupRestoreCard } from './BackupRestoreCard';
 import { SensorySettingsCard } from './SensorySettingsCard';
 import { StorageStatusCard } from './StorageStatusCard';
+import { NotificationSettingsCard } from './NotificationSettingsCard';
 import { CategoriesView } from '../categories/CategoriesView';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { useTranslation } from '../../i18n/useTranslation';
 
-type SettingsSubTab = 'data' | 'categories' | 'system';
+type SettingsSubTab = 'data' | 'notifications' | 'categories' | 'system';
 
 export const ExportSettingsView: React.FC = () => {
   const { bi } = useTranslation();
   const [subTab, setSubTab] = useState<SettingsSubTab>('data');
 
+  useEffect(() => {
+    const handleOpenSubTab = (event: Event) => {
+      const customEvent = event as CustomEvent<string>;
+      const target = customEvent.detail;
+      if (
+        target === 'data' ||
+        target === 'notifications' ||
+        target === 'categories' ||
+        target === 'system'
+      ) {
+        setSubTab(target);
+      }
+    };
+    window.addEventListener('tt:open-settings-subtab', handleOpenSubTab);
+    return () => {
+      window.removeEventListener('tt:open-settings-subtab', handleOpenSubTab);
+    };
+  }, []);
+
   const subTabs: Array<{ id: SettingsSubTab; label: string; icon: React.ReactNode }> = [
     { id: 'data', label: bi('ข้อมูล & ส่งออก', 'Data & Export'), icon: <Database size={15} aria-hidden="true" /> },
+    { id: 'notifications', label: bi('การแจ้งเตือน', 'Notifications'), icon: <Bell size={15} aria-hidden="true" /> },
     { id: 'categories', label: bi('หมวดหมู่', 'Categories'), icon: <Tag size={15} aria-hidden="true" /> },
     { id: 'system', label: bi('การแสดงผล & ระบบ', 'Appearance & System'), icon: <Sliders size={15} aria-hidden="true" /> },
   ];
@@ -104,7 +125,10 @@ export const ExportSettingsView: React.FC = () => {
         </div>
       )}
 
-      {/* Sub-Tab 2: Categories Management */}
+      {/* Sub-Tab 2: Notifications & Push Settings */}
+      {subTab === 'notifications' && <NotificationSettingsCard />}
+
+      {/* Sub-Tab 3: Categories Management */}
       {subTab === 'categories' && <CategoriesView />}
 
       {/* Sub-Tab 3: Sensory, Theme & Storage Health */}

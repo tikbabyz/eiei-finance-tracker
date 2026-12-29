@@ -15,6 +15,11 @@ import {
   type PlannerJournalState,
 } from '../../types/planner';
 import { AccountBookSchema, type AccountBook } from '../../types/book';
+import {
+  DEFAULT_NOTIFICATION_SETTINGS,
+  NotificationSettingsSchema,
+  type NotificationSettings,
+} from '../../types/notification';
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_REGEX = /^\d{4}-\d{2}$/;
@@ -256,6 +261,9 @@ export type SyncPlacedSticker = PlacedSticker;
 export const SyncPlannerJournalSchema = PlannerJournalStateSchema;
 export type SyncPlannerJournal = PlannerJournalState;
 
+export const SyncNotificationSettingsSchema = NotificationSettingsSchema;
+export type SyncNotificationSettings = NotificationSettings;
+
 export const WorkspaceSnapshotSchema = z.object({
   categories: z.array(SyncCategorySchema),
   books: SyncAccountBooksListSchema.optional(),
@@ -268,6 +276,7 @@ export const WorkspaceSnapshotSchema = z.object({
   recurringTransactions: z.array(SyncRecurringTransactionSchema),
   salaryPlan: SyncSalaryPlanSchema,
   sensorySettings: SyncSensorySettingsSchema,
+  notificationSettings: SyncNotificationSettingsSchema.optional(),
   theme: SyncThemeSchema,
   colorTheme: SyncColorThemeSchema.optional(),
   locale: SyncLocaleSchema.optional(),
@@ -296,3 +305,5 @@ export const DEFAULT_SYNC_COLOR_THEME: SyncColorTheme = 'rose';
 export const DEFAULT_SYNC_LOCALE: SyncLocale = 'th';
 
 export const DEFAULT_SYNC_PLANNER_JOURNAL: SyncPlannerJournal = DEFAULT_PLANNER_JOURNAL_STATE;
+export const DEFAULT_SYNC_NOTIFICATION_SETTINGS: SyncNotificationSettings =
+  DEFAULT_NOTIFICATION_SETTINGS;

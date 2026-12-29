@@ -18,6 +18,7 @@ import { useFinance } from '../../context/FinanceContext';
 import { useTranslation } from '../../i18n/useTranslation';
 import { COLOR_THEME_META } from '../../i18n/translations';
 import { PwaInstallButton } from '../pwa/PwaInstaller';
+import { NotificationBell } from '../notifications/NotificationBell';
 import { SoundSynthesizer } from '../../services/sound/SoundSynthesizer';
 import { MochiSticker } from '../planner/MochiStickers';
 
@@ -432,6 +433,9 @@ export const AppHeader: React.FC = () => {
               </div>
             )}
           </div>
+
+          {/* Notification Center Bell */}
+          <NotificationBell />
 
           {/* Passcode Lock Button (only when passcode auth is active & unlocked) */}
           {showLockButton && (

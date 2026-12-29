@@ -14,6 +14,7 @@ import {
   SyncDebtTypeSchema,
   SyncLifeCategorySchema,
   SyncLocaleSchema,
+  SyncNotificationSettingsSchema,
   SyncPlannerJournalSchema,
   SyncRecurringFrequencySchema,
   SyncSalaryPlanSchema,
@@ -200,6 +201,22 @@ const SCHEMA_STATEMENTS: readonly string[] = [
   `INSERT INTO cpk_sync_meta (id, revision, updated_at)
     VALUES (1, 0, NOW())
     ON CONFLICT (id) DO NOTHING`,
+  `CREATE TABLE IF NOT EXISTS cpk_push_subscriptions (
+    id TEXT PRIMARY KEY,
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    device_name TEXT NOT NULL DEFAULT 'My Device',
+    user_agent TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_used_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS cpk_notification_deliveries (
+    dedupe_key TEXT PRIMARY KEY,
+    execution_id TEXT,
+    channel TEXT NOT NULL DEFAULT 'web_push',
+    sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
 ];
 
 /**
@@ -746,6 +763,12 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
     const parsedBooks =
       rawBooks !== undefined ? SyncAccountBooksListSchema.safeParse(rawBooks) : null;
 
+    const rawNotificationSettings = settingsMap.get('notificationSettings');
+    const parsedNotificationSettings =
+      rawNotificationSettings !== undefined
+        ? SyncNotificationSettingsSchema.safeParse(rawNotificationSettings)
+        : null;
+
     return {
       revision,
       updatedAt: toIsoString(metaRow.updated_at),
@@ -761,6 +784,9 @@ export async function readWorkspaceFromDb(): Promise<WorkspaceReadResult> {
         recurringTransactions,
         salaryPlan,
         sensorySettings,
+        ...(parsedNotificationSettings?.success
+          ? { notificationSettings: parsedNotificationSettings.data }
+          : {}),
         theme,
         ...(parsedColorTheme?.success ? { colorTheme: parsedColorTheme.data } : {}),
         ...(parsedLocale?.success ? { locale: parsedLocale.data } : {}),
@@ -1077,6 +1103,10 @@ export async function writeWorkspaceToDb(data: WorkspaceSnapshot): Promise<Works
       settingsEntries.push(['books', parsed.books]);
     }
 
+    if (parsed.notificationSettings !== undefined) {
+      settingsEntries.push(['notificationSettings', parsed.notificationSettings]);
+    }
+
     for (const [key, value] of settingsEntries) {
       await client.query(
         `INSERT INTO cpk_app_settings (key, value, updated_at)
@@ -1130,4 +1160,134 @@ export async function checkDbHealth(): Promise<DbHealthResult> {
       error: sanitizeDbError(err),
     };
   }
+}
+
+export interface StoredPushSubscriptionRow {
+  id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  deviceName: string;
+  userAgent: string;
+  createdAt: string;
+  lastUsedAt: string;
+}
+
+interface RawPushSubRow {
+  id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  device_name: string;
+  user_agent: string;
+  created_at: Date | string;
+  last_used_at: Date | string;
+}
+
+export async function listPushSubscriptionsFromDb(): Promise<StoredPushSubscriptionRow[]> {
+  await ensureSchema();
+  const res = await getPool().query<RawPushSubRow>(
+    `SELECT id, endpoint, p256dh, auth, device_name, user_agent, created_at, last_used_at
+     FROM cpk_push_subscriptions
+     ORDER BY last_used_at DESC`
+  );
+  return res.rows.map((row) => ({
+    id: row.id,
+    endpoint: row.endpoint,
+    p256dh: row.p256dh,
+    auth: row.auth,
+    deviceName: row.device_name,
+    userAgent: row.user_agent,
+    createdAt: toIsoString(row.created_at),
+    lastUsedAt: toIsoString(row.last_used_at),
+  }));
+}
+
+export async function upsertPushSubscriptionInDb(input: {
+  id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  deviceName: string;
+  userAgent: string;
+}): Promise<StoredPushSubscriptionRow> {
+  await ensureSchema();
+  const res = await getPool().query<RawPushSubRow>(
+    `INSERT INTO cpk_push_subscriptions (id, endpoint, p256dh, auth, device_name, user_agent, created_at, last_used_at)
+     VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+     ON CONFLICT (endpoint) DO UPDATE
+       SET p256dh = EXCLUDED.p256dh,
+           auth = EXCLUDED.auth,
+           device_name = EXCLUDED.device_name,
+           user_agent = EXCLUDED.user_agent,
+           last_used_at = NOW()
+     RETURNING id, endpoint, p256dh, auth, device_name, user_agent, created_at, last_used_at`,
+    [input.id, input.endpoint, input.p256dh, input.auth, input.deviceName, input.userAgent]
+  );
+  const row = res.rows[0];
+  return {
+    id: row.id,
+    endpoint: row.endpoint,
+    p256dh: row.p256dh,
+    auth: row.auth,
+    deviceName: row.device_name,
+    userAgent: row.user_agent,
+    createdAt: toIsoString(row.created_at),
+    lastUsedAt: toIsoString(row.last_used_at),
+  };
+}
+
+export async function deletePushSubscriptionFromDb(params: {
+  id?: string;
+  endpoint?: string;
+}): Promise<number> {
+  await ensureSchema();
+  if (params.id) {
+    const res = await getPool().query(`DELETE FROM cpk_push_subscriptions WHERE id = $1`, [
+      params.id,
+    ]);
+    return res.rowCount ?? 0;
+  }
+  if (params.endpoint) {
+    const res = await getPool().query(`DELETE FROM cpk_push_subscriptions WHERE endpoint = $1`, [
+      params.endpoint,
+    ]);
+    return res.rowCount ?? 0;
+  }
+  return 0;
+}
+
+export async function touchPushSubscriptionInDb(endpoint: string): Promise<void> {
+  await ensureSchema();
+  await getPool().query(
+    `UPDATE cpk_push_subscriptions SET last_used_at = NOW() WHERE endpoint = $1`,
+    [endpoint]
+  );
+}
+
+/**
+ * Atomically records a delivery dedupeKey. Returns true if this is a brand-new delivery,
+ * or false if it was already sent previously (idempotency guard).
+ */
+export async function claimNotificationDeliveryInDb(
+  dedupeKey: string,
+  executionId?: string,
+  channel: string = 'web_push'
+): Promise<boolean> {
+  await ensureSchema();
+  const res = await getPool().query(
+    `INSERT INTO cpk_notification_deliveries (dedupe_key, execution_id, channel, sent_at)
+     VALUES ($1, $2, $3, NOW())
+     ON CONFLICT (dedupe_key) DO NOTHING
+     RETURNING dedupe_key`,
+    [dedupeKey, executionId ?? null, channel]
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
+export async function releaseNotificationDeliveryInDb(dedupeKey: string): Promise<void> {
+  await ensureSchema();
+  await getPool().query(`DELETE FROM cpk_notification_deliveries WHERE dedupe_key = $1`, [
+    dedupeKey,
+  ]);
 }

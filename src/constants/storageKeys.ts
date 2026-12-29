@@ -10,6 +10,8 @@ export const STORAGE_KEYS = {
   SALARY_SETTINGS: 'cpk_salary_settings_v1',
   RECURRING: 'cpk_recurring_v1',
   SENSORY_SETTINGS: 'cpk_sensory_settings_v1',
+  NOTIFICATION_SETTINGS: 'cpk_notification_settings_v1',
+  NOTIFICATION_READ_IDS: 'cpk_notification_read_ids_v1',
   PRIVACY_MODE: 'cpk_privacy_mode',
   THEME: 'cpk_theme',
   COLOR_THEME: 'cpk_color_theme',
